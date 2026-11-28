@@ -532,6 +532,8 @@ pub struct CadenceApp {
     recent_files: Vec<PathBuf>,
     schedule: Result<Schedule, String>,
     dark: bool,
+    /// UI density: Compact, Standard, or Comfortable.
+    density: design_tokens::Density,
     stack: CommandStack,
     selected: Option<ActivityId>,
     sort_key: SortKey,
@@ -768,7 +770,10 @@ impl CadenceApp {
         let registry = design::theme_registry();
         let guard = registry.lock().unwrap();
         let theme = guard.active_theme(self.dark);
-        DesignTokens::from_theme(theme)
+        let mut tokens = DesignTokens::from_theme(theme);
+        // Override theme density with user preference
+        tokens.density = self.density;
+        tokens
     }
 
     /// Select the top-level view to show (used by embedding hosts and tests).
@@ -827,6 +832,7 @@ impl CadenceApp {
             recent_files: Vec::new(),
             schedule,
             dark: true,
+            density: design_tokens::Density::Standard,
             stack: CommandStack::new(),
             selected: None,
             sort_key: SortKey::Name,
@@ -2816,6 +2822,14 @@ impl CadenceApp {
             apply_theme(&ctx, self.dark);
         }
 
+        // Ctrl+Shift+D cycles UI density (Compact → Standard → Comfortable → Compact).
+        if !dialog_open
+            && ctx.input(|input| input.key_pressed(egui::Key::D) && input.modifiers.ctrl && input.modifiers.shift)
+        {
+            self.density = self.density.next();
+            apply_theme(&ctx, self.dark);
+        }
+
         // Ctrl+S saves, Ctrl+O opens. These act everywhere, including while a
         // text field has focus (a save never touches the focused text), but
         // not behind a modal dialog.
@@ -3186,6 +3200,10 @@ impl CadenceApp {
                         ui.separator();
                         if ui.button("Toggle theme (Ctrl+D)").clicked() {
                             self.dark = !self.dark;
+                            apply_theme(&ctx, self.dark);
+                        }
+                        if ui.button(format!("Density: {:?} (Ctrl+Shift+D)", self.density)).clicked() {
+                            self.density = self.density.next();
                             apply_theme(&ctx, self.dark);
                         }
                     });
