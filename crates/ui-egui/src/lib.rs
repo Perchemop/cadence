@@ -6759,14 +6759,13 @@ impl CadenceApp {
                 self.show_release_notes = false;
             }
         }
-    }
 
-    // ─── COMMAND PALETTE ───
-    // Render the command palette (Ctrl+K) as a modal overlay on top of everything.
-    // This must be called after all other UI so it appears on top.
-    let ctx = ui.ctx().clone();
-    self.command_palette.show(&ctx, self);
-}
+        // ─── COMMAND PALETTE ───
+        // Render the command palette (Ctrl+K) as a modal overlay on top of everything.
+        // This must be called after all other UI so it appears on top.
+        let ctx = ui.ctx().clone();
+        self.command_palette.show(&ctx, self);
+    }
 
 impl eframe::App for CadenceApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
