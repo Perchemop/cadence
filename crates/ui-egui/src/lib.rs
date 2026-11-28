@@ -597,6 +597,14 @@ pub struct CadenceApp {
     last_rel: Option<cadence_core::model::RelationshipId>,
     name_buffer: String,
     duration_buffer: String,
+    /// Inline table editing state: which cell (row index, column) is being edited.
+    table_editing_cell: Option<(usize, SortKey)>,
+    /// Buffer for inline cell editing.
+    table_edit_buffer: String,
+    /// Row index of the cell being double-clicked (to start editing next frame).
+    table_double_click_row: Option<usize>,
+    /// Column key of the cell being double-clicked.
+    table_double_click_col: Option<SortKey>,
     constraint_kind: usize,
     constraint_date_buffer: String,
     progress_buffer: String,
@@ -860,6 +868,10 @@ impl CadenceApp {
             last_rel: None,
             name_buffer: String::new(),
             duration_buffer: String::new(),
+            table_editing_cell: None,
+            table_edit_buffer: String::new(),
+            table_double_click_row: None,
+            table_double_click_col: None,
             constraint_kind: 0,
             constraint_date_buffer: String::new(),
             progress_buffer: String::new(),
@@ -4128,7 +4140,64 @@ impl CadenceApp {
                                                     }
                                                 }
                                                 Some(SortKey::Name) => {
-                                                    if ui
+                                                    // Inline editing: if this cell is being edited,
+                                                    // show a text input; otherwise show a button
+                                                    // that can be double-clicked to start editing.
+                                                    let is_editing =
+                                                        self.table_editing_cell
+                                                            == Some((index, SortKey::Name));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
+                                                            )
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        if response.lost_focus()
+                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                        {
+                                                            let new_name =
+                                                                self.table_edit_buffer.trim().to_string();
+                                                            if !new_name.is_empty()
+                                                                && new_name != activity.name
+                                                            {
+                                                                let _ = self.stack.execute(
+                                                                    &mut self.project,
+                                                                    Box::new(
+                                                                        cadence_commands::RenameActivity {
+                                                                            activity: activity.id,
+                                                                            name: new_name,
+                                                                        },
+                                                                    ),
+                                                                );
+                                                                self.recompute();
+                                                            }
+                                                            self.table_editing_cell = None;
+                                                        } else if ui
+                                                            .input(|i| i.key_pressed(egui::Key::Escape))
+                                                        {
+                                                            self.table_edit_buffer =
+                                                                activity.name.clone();
+                                                            self.table_editing_cell = None;
+                                                        }
+                                                    } else if ui
+                                                        .add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::Button::new(
+                                                                activity.name.as_str(),
+                                                            )
+                                                            .selected(selected)
+                                                            .frame(selected)
+                                                            .truncate(),
+                                                        )
+                                                        .double_clicked()
+                                                    {
+                                                        self.table_editing_cell =
+                                                            Some((index, SortKey::Name));
+                                                        self.table_edit_buffer =
+                                                            activity.name.clone();
+                                                    } else if ui
                                                         .add_sized(
                                                             [widths[col], row_height],
                                                             egui::Button::new(
@@ -4144,17 +4213,61 @@ impl CadenceApp {
                                                     }
                                                 }
                                                 Some(SortKey::Duration) => {
-                                                    ui.add_sized(
-                                                        [widths[col], row_height],
-                                                        egui::Label::new(
-                                                            egui::RichText::new(
-                                                                activity
-                                                                    .original_duration
-                                                                    .to_string(),
+                                                    let is_editing =
+                                                        self.table_editing_cell
+                                                            == Some((index, SortKey::Duration));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
                                                             )
-                                                            .monospace(),
-                                                        ),
-                                                    );
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        if response.lost_focus()
+                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                        {
+                                                            if let Ok(days) =
+                                                                self.table_edit_buffer.trim().parse::<u32>()
+                                                            {
+                                                                if days > 0
+                                                                    && days
+                                                                        != activity
+                                                                            .original_duration
+                                                                {
+                                                                    let _ = self.stack.execute(
+                                                                        &mut self.project,
+                                                                        Box::new(
+                                                                            cadence_commands::SetActivityDuration {
+                                                                                activity: activity.id,
+                                                                                duration: days,
+                                                                            },
+                                                                        ),
+                                                                    );
+                                                                    self.recompute();
+                                                                }
+                                                            }
+                                                            self.table_editing_cell = None;
+                                                        } else if ui
+                                                            .input(|i| i.key_pressed(egui::Key::Escape))
+                                                        {
+                                                            self.table_edit_buffer =
+                                                                activity.original_duration.to_string();
+                                                            self.table_editing_cell = None;
+                                                        }
+                                                    } else {
+                                                        ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::Label::new(
+                                                                egui::RichText::new(
+                                                                    activity
+                                                                        .original_duration
+                                                                        .to_string(),
+                                                                )
+                                                                .monospace(),
+                                                            ),
+                                                        );
+                                                    }
                                                 }
                                                 Some(SortKey::Start) => {
                                                     ui.add_sized(
