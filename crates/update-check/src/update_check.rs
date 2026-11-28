@@ -148,6 +148,9 @@ fn fetch_latest_release() -> Result<GitHubRelease, String> {
 }
 
 fn write_cache(status: &UpdateStatus) {
+    if !status.is_cachable() {
+        return;
+    }
     let checked_at = OffsetDateTime::now_utc().unix_timestamp();
     let cached = match status {
         UpdateStatus::UpToDate => CachedStatus {
@@ -162,9 +165,7 @@ fn write_cache(status: &UpdateStatus) {
             version: Some(version.clone()),
             url: Some(url.clone()),
         },
-        UpdateStatus::Checking
-        | UpdateStatus::NotChecked
-        | UpdateStatus::Unavailable(_) => return,
+        _ => unreachable!(),
     };
     if let Ok(text) = serde_json::to_string(&cached) {
         let _ = std::fs::write(cache_path(), text);
