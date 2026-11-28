@@ -4191,7 +4191,6 @@ impl CadenceApp {
                                                                 );
                                                                 self.recompute();
                                                             }
-                                                            self.table_editing_cell = None;
                                                         } else if ui
                                                             .input(|i| i.key_pressed(egui::Key::Escape))
                                                         {
