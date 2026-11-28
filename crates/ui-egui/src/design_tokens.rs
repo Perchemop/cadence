@@ -1578,7 +1578,12 @@ impl ContrastRatio {
         let b2 = srgb_to_linear(bg.b() as f32 / 255.0);
         let l1 = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1;
         let l2 = 0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2;
-        (l1 + 0.05) / (l2 + 0.05).max(1.0 / 21.0 / (l1 + 0.05) * (l2 + 0.05))
+        let ratio = if l1 >= l2 {
+            (l1 + 0.05) / (l2 + 0.05)
+        } else {
+            (l2 + 0.05) / (l1 + 0.05)
+        };
+        ratio
     }
 }
 
