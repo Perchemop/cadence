@@ -4191,7 +4191,7 @@ impl CadenceApp {
                                                                 );
                                                                 self.recompute();
                                                             }
-                                                        } else if ui
+                                                        else if ui
                                                             .input(|i| i.key_pressed(egui::Key::Escape))
                                                         {
                                                             self.table_edit_buffer =
