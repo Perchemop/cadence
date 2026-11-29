@@ -19,8 +19,6 @@ proptest = "1"
 eframe = "0.36"
 egui = "0.36"
 ugrep = { version = "2.12", default-features = false, features = ["tls"] }
-cadence-ui-egui = { path = "crates/ui-egui", version = "0.19.0" }
-cadence-assistant = { path = "crates/assistant", version = "0.19.0" }
 cadence-update-check = { path = "crates/update-check", version = "0.19.0" }
 # Add egui_gantt dependency for Gantt chart functionality
 egui-gantt = { git = "https://github.com/sandraschi/egui-gantt", rev = "main" }
