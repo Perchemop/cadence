@@ -1,4 +1,5 @@
 [workspace]
+resolver = "2"
 members = [
     "crates/core",
     "crates/commands",
@@ -14,6 +15,9 @@ members = [
 edition = "2024"
 rust-version = "1.85"
 version = "0.19.0"
+license = "MIT OR Apache-2.0"
+authors = ["Cadence contributors"]
+repository = "https://github.com/Perchemop/cadence"
 
 [workspace.dependencies]
 # The internal crates carry an explicit version even though `path` wins inside
@@ -39,3 +43,7 @@ ugrep = { version = "2.12", default-features = false, features = ["tls"] }
 cadence-update-check = { path = "crates/update-check", version = "0.19.0" }
 # Add egui_gantt dependency for Gantt chart functionality
 egui-gantt = { git = "https://github.com/sandraschi/egui-gantt", rev = "main" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
