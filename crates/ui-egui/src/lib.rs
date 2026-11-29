@@ -736,6 +736,32 @@ pub struct CadenceApp {
     show_export_dialog: bool,
     /// Command palette state (Ctrl+K)
     command_palette: CommandPaletteState,
+    /// Active toast notifications, oldest first (GUI-006). The stack is
+    /// capped at [`MAX_TOASTS`]; a newly pushed toast dismisses the oldest.
+    toasts: Vec<ActiveToast>,
+    /// Monotonic counter handing each toast a unique id, so dismissing one
+    /// toast never dismisses a newer toast that reused the same text.
+    next_toast_id: u64,
+    /// Show the longest path / driving chain in the Gantt view (GUI-007).
+    /// Persisted in the global settings so the preference survives a restart.
+    show_driving_chain: bool,
+    /// Id of the currently displayed schedule-error toast, so we can dismiss
+    /// it when the schedule recovers (GUI-006/008 integration).
+    schedule_error_toast_id: Option<String>,
+}
+
+/// Maximum simultaneously visible toasts. A push beyond this retires the
+/// oldest, so rapid actions queue instead of covering the whole window.
+const MAX_TOASTS: usize = 4;
+
+/// A toast in the active stack: the spec plus the timing the lifecycle
+/// needs. Pure data so the dismiss rules can be unit-tested without a
+/// context, and the render pass stays a projection of this value.
+#[derive(Debug, Clone)]
+struct ActiveToast {
+    spec: design_tokens::Toast,
+    shown_at: Instant,
+    expires_at: Option<Instant>,
 }
 
 /// Whether an activity passes the table filter: a case-insensitive substring
@@ -820,6 +846,9 @@ impl CadenceApp {
         let project_settings = cadence_core::settings::ProjectSettings::default();
         let settings_context =
             cadence_core::settings::SettingsContext::new(global_settings, project_settings);
+        // Read the persisted Gantt preference before `settings_context` moves
+        // into the struct below.
+        let show_driving_chain = settings_context.global.show_driving_chain;
 
         let schedule = schedule(&project).map_err(|error| error.to_string());
         let crash_log = crash::read_log().unwrap_or_default();
@@ -980,6 +1009,10 @@ impl CadenceApp {
             show_import_dialog: false,
             show_export_dialog: false,
             command_palette: CommandPaletteState::default(),
+            toasts: Vec::new(),
+            next_toast_id: 1,
+            show_driving_chain,
+            schedule_error_toast_id: None,
         }
     }
 
@@ -1193,6 +1226,81 @@ impl CadenceApp {
         }
     }
 
+    /// Queue a toast (GUI-006). The newest toast always shows; when the stack
+    /// is full the oldest retires first, so a burst of actions never buries
+    /// the message the user just caused. Returns the toast's id so a caller
+    /// can dismiss it later if it holds a handle to the underlying action.
+    fn set_toast(&mut self, spec: design_tokens::Toast) -> String {
+        let id = spec.id.clone();
+        let now = Instant::now();
+        let expires_at = spec
+            .timeout
+            .filter(|timeout| !timeout.is_zero())
+            .map(|timeout| now + timeout);
+        self.toasts.push(ActiveToast {
+            spec,
+            shown_at: now,
+            expires_at,
+        });
+        // Retire from the oldest end while over the cap so the newest toast
+        // is always visible.
+        while self.toasts.len() > MAX_TOASTS {
+            self.toasts.remove(0);
+        }
+        id
+    }
+
+    /// Queue a toast from its parts, giving it a fresh unique id.
+    fn push_toast(
+        &mut self,
+        kind: design_tokens::ToastType,
+        title: impl Into<String>,
+        message: impl Into<String>,
+        timeout: Option<Duration>,
+    ) -> String {
+        self.next_toast_id = self.next_toast_id.wrapping_add(1);
+        let spec = design_tokens::Toast {
+            id: format!("toast-{}", self.next_toast_id),
+            r#type: kind,
+            title: title.into(),
+            message: message.into(),
+            timeout,
+            show_undo: false,
+            undo_action: None,
+        };
+        self.set_toast(spec)
+    }
+
+    /// Queue an undo-offer toast for a reversible action: it persists for the
+    /// undo window and offers the undo button, so a destructive edit is never
+    /// a one-way door.
+    fn push_undo_toast(&mut self, title: impl Into<String>, message: impl Into<String>) -> String {
+        self.next_toast_id = self.next_toast_id.wrapping_add(1);
+        let spec = design_tokens::Toast {
+            id: format!("toast-{}", self.next_toast_id),
+            r#type: design_tokens::ToastType::Undo,
+            title: title.into(),
+            message: message.into(),
+            timeout: Some(Duration::from_millis(design_tokens::TOAST_UNDO_MS)),
+            show_undo: true,
+            undo_action: Some("Undo".to_string()),
+        };
+        self.set_toast(spec)
+    }
+
+    /// Drop every toast whose timeout has elapsed, and clear the undo offer on
+    /// any that outlived its window. Persistent toasts (no timeout) stay until
+    /// dismissed. Pure with respect to rendering: it only mutates the stack.
+    fn maybe_clear_toasts(&mut self, now: Instant) {
+        self.toasts
+            .retain(|toast| toast.expires_at.is_none_or(|expires_at| now < expires_at));
+    }
+
+    /// Dismiss one toast by id; a newer toast is never caught by an older id.
+    fn dismiss_toast(&mut self, id: &str) {
+        self.toasts.retain(|toast| toast.spec.id != id);
+    }
+
     fn recompute(&mut self) {
         self.edit_version = self.edit_version.wrapping_add(1);
         self.schedule = schedule(&self.project).map_err(|error| error.to_string());
@@ -1213,8 +1321,14 @@ impl CadenceApp {
         // Cache the critical-activity count so the status bar does not rescan
         // every frame.
         let schedule = match self.schedule.as_ref() {
-            Ok(schedule) => schedule,
-            Err(_) => {
+            Ok(schedule) => {
+                // Schedule recovered: dismiss any schedule-error toast.
+                if let Some(id) = self.schedule_error_toast_id.take() {
+                    self.dismiss_toast(&id);
+                }
+                schedule
+            }
+            Err(error) => {
                 self.critical_count = 0;
                 // An unschedulable programme has no conflicts, no usage and no
                 // lookahead; clear the caches so the views reflect that.
@@ -1224,6 +1338,17 @@ impl CadenceApp {
                 });
                 self.conflicts_version = self.edit_version;
                 self.histogram_version = self.edit_version;
+                // Push a persistent error toast for the schedule failure if we
+                // don't already have one for this error message (GUI-006/008).
+                if self.schedule_error_toast_id.is_none() {
+                    let id = self.push_toast(
+                        design_tokens::ToastType::Error,
+                        "Schedule error",
+                        format!("The schedule cannot be computed: {error}"),
+                        None, // no auto-dismiss
+                    );
+                    self.schedule_error_toast_id = Some(id);
+                }
                 return;
             }
         };
@@ -1455,6 +1580,12 @@ impl CadenceApp {
             self.multi_selected.clear();
             self.refresh_selection();
             self.set_status("Selected activities deleted.");
+            // Destructive, but reversible: offer the undo for the window
+            // rather than making deletion a one-way door (GUI-006).
+            self.push_undo_toast(
+                "Activities deleted",
+                "Undo restores them in one step.",
+            );
         }
     }
 
@@ -3347,6 +3478,7 @@ impl CadenceApp {
                     // glyph, so the state never rides on colour alone.
                     let now = Instant::now();
                     self.maybe_clear_status(now);
+                    self.maybe_clear_toasts(now);
                     let message = self.status_message.clone();
                     match message {
                         Some(message) => {
@@ -3880,6 +4012,7 @@ impl CadenceApp {
                                 self.dark,
                                 gantt_selected,
                                 &mut gantt_selected,
+                                self.show_driving_chain,
                             );
                         });
                     if let Some(id) = gantt_selected {
@@ -4049,12 +4182,44 @@ impl CadenceApp {
 
                         if sorted.is_empty() {
                             ui.add_space(8.0);
-                            let message = if !filter_text.trim().is_empty() || critical_only {
-                                "No activities match the filter. Clear the filter to see them all."
+                            if !filter_text.trim().is_empty() || critical_only {
+                                // Empty filtered table: show message + clear filter CTA (GUI-008).
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        egui::RichText::new("No activities match the filter.")
+                                            .weak()
+                                            .small(),
+                                    );
+                                    if ui.button("Clear filter").clicked() {
+                                        self.table_filter_buffer.clear();
+                                        self.table_critical_only = false;
+                                        self.refresh_table_rows("", false);
+                                    }
+                                });
                             } else {
-                                "No activities yet. Use New activity (Ctrl+N) to add the first one."
-                            };
-                            ui.label(egui::RichText::new(message).weak().small());
+                                // Empty project: CTA to create first activity (GUI-008).
+                                ui.vertical_centered(|ui| {
+                                    ui.add_space(16.0);
+                                    ui.label(
+                                        egui::RichText::new("No activities yet.")
+                                            .heading()
+                                            .color(design::palette(self.dark).text_muted),
+                                    );
+                                    ui.add_space(8.0);
+                                    ui.label(
+                                        egui::RichText::new("Create your first activity to start planning.")
+                                            .weak()
+                                            .small(),
+                                    );
+                                    ui.add_space(16.0);
+                                    if ui
+                                        .button(egui::RichText::new("+  Create activity").size(14.0))
+                                        .clicked()
+                                    {
+                                        self.command_palette.execute_action("new_activity");
+                                    }
+                                });
+                            }
                         } else {
                             let selected_index = selected_id.and_then(|id| {
                                 sorted.iter().position(|activity| activity.id == id)
@@ -4429,6 +4594,61 @@ impl CadenceApp {
             ViewMode::Gantt => {
                 let mut gantt_changed = false;
                 let mut selected_id = self.selected;
+
+                // ─── GANTT TOOLBAR ───
+                // A view-scoped toolbar for Gantt-specific controls (GUI-007:
+                // longest path / driving chain toggle). Rendered as a top panel
+                // so it never borrows `self` inside the central Gantt panel.
+                let palette = design::palette(self.dark);
+                egui::Panel::top("gantt_toolbar")
+                    .frame(egui::Frame::new().fill(palette.panel))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            let driving_response = ui.checkbox(
+                                &mut self.show_driving_chain,
+                                "Show driving chain (longest path)",
+                            );
+                            driving_response.on_hover_text(
+                                "Highlight the driving chain from project start to finish.\n\
+                                 The driving chain is the sequence of activities that determines\n\
+                                 the project duration — distinct from the critical path (zero float).",
+                            );
+                            if driving_response.changed() {
+                                // Persist the preference to global settings.
+                                self.settings.global.show_driving_chain =
+                                    self.show_driving_chain;
+                                let _ =
+                                    cadence_core::settings::save_global_settings(
+                                        &self.settings.global,
+                                    );
+                                self.set_status(if self.show_driving_chain {
+                                    "Driving chain shown."
+                                } else {
+                                    "Driving chain hidden."
+                                });
+                            }
+                            // Show whether critical path is also visible (driving
+                            // chain activities that are also on the critical path
+                            // are highlighted with the critical colour).
+                            if self.show_driving_chain {
+                                ui.label(
+                                    egui::RichText::new("Critical path activities are red; driving chain uses the accent.")
+                                        .small()
+                                        .weak(),
+                                );
+                            }
+                            ui.separator();
+                            // Zoom readout (moved from the old toolbar).
+                            let zoom_pct = (self.pixels_per_day / 14.0 * 100.0).round() as i32;
+                            ui.label(
+                                egui::RichText::new(format!("Zoom: {zoom_pct}%"))
+                                    .small()
+                                    .weak(),
+                            );
+                        });
+                    });
+
                 egui::Panel::right("gantt_inspector")
                     .default_size(260.0)
                     .show(ui, |ui| {
@@ -4503,14 +4723,27 @@ impl CadenceApp {
                 egui::CentralPanel::default().show(ui, |ui| {
                     if gantt_activities.is_empty() {
                         ui.add_space(8.0);
-                        ui.label(
-                            egui::RichText::new(
-                                "No activities yet. Use New activity (Ctrl+N) to add the first \
-                                 one, or open the Table view to start planning.",
-                            )
-                            .weak()
-                            .small(),
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("No activities yet.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Create your first activity to start planning.")
+                                    .weak()
+                                    .small(),
+                            );
+                            ui.add_space(16.0);
+                            if ui
+                                .button(egui::RichText::new("+  Create activity").size(14.0))
+                                .clicked()
+                            {
+                                self.command_palette.execute_action("new_activity");
+                            }
+                        });
                     } else {
                         let px = self.pixels_per_day;
                         gantt_changed = render_gantt(
@@ -4529,6 +4762,7 @@ impl CadenceApp {
                             self.dark,
                             selected_id,
                             &mut selected_id,
+                            self.show_driving_chain,
                         );
                     }
                 });
@@ -4617,7 +4851,29 @@ impl CadenceApp {
                     Ok(schedule) => {
                         ui.heading("Resource dictionary");
                         if resources.is_empty() {
-                            ui.label("No resources yet. Add one in the panel on the right.");
+                            ui.vertical_centered(|ui| {
+                                ui.add_space(16.0);
+                                ui.label(
+                                    egui::RichText::new("No resources yet.")
+                                        .heading()
+                                        .color(design::palette(self.dark).text_muted),
+                                );
+                                ui.add_space(8.0);
+                                ui.label(
+                                    egui::RichText::new("Create a resource to assign work.")
+                                        .weak()
+                                        .small(),
+                                );
+                                ui.add_space(16.0);
+                                if ui
+                                    .button(egui::RichText::new("+  Create resource").size(14.0))
+                                    .clicked()
+                                {
+                                    self.command_palette.execute_action("new_resource");
+                                }
+                            });
+                        } else {
+                            ui.label("Add resources in the panel on the right.");
                         }
                         Grid::new("resource_rows")
                             .striped(true)
@@ -4786,6 +5042,15 @@ impl CadenceApp {
                                         if bad_units {
                                             self.set_status("Assignment units must be a number.");
                                         }
+                                        // Inline validation error below the field (GUI-008).
+                                        if bad_units {
+                                            let palette = design::palette(self.dark);
+                                            ui.label(
+                                                egui::RichText::new("Must be a number (e.g. 100.00)")
+                                                    .small()
+                                                    .color(palette.critical),
+                                            );
+                                        }
                                         // The buffer borrow has ended, so the
                                         // project may be mutated and repainted.
                                         if let Some((activity_id, resource_id, units)) =
@@ -4872,14 +5137,29 @@ impl CadenceApp {
                         let baselines = self.project.baselines.clone();
                         if baselines.is_empty() {
                             ui.add_space(8.0);
-                            ui.label(
-                                egui::RichText::new(
-                                    "No baselines captured yet. Use Capture baseline to record \
-                                     the current schedule as a baseline to compare against.",
-                                )
-                                .weak()
-                                .small(),
-                            );
+                            ui.vertical_centered(|ui| {
+                                ui.add_space(16.0);
+                                ui.label(
+                                    egui::RichText::new("No baselines captured yet.")
+                                        .heading()
+                                        .color(design::palette(self.dark).text_muted),
+                                );
+                                ui.add_space(8.0);
+                                ui.label(
+                                    egui::RichText::new(
+                                        "Capture the current schedule as a baseline to compare against.",
+                                    )
+                                    .weak()
+                                    .small(),
+                                );
+                                ui.add_space(16.0);
+                                if ui
+                                    .button(egui::RichText::new("Capture baseline").size(14.0))
+                                    .clicked()
+                                {
+                                    self.capture_baseline_now();
+                                }
+                            });
                         }
                         for baseline in &baselines {
                             let selected = self.selected_baseline == Some(baseline.id);
@@ -5073,9 +5353,27 @@ impl CadenceApp {
                 egui::CentralPanel::default().show(ui, |ui| {
                     ui.heading("Named calendars");
                     if calendars.is_empty() {
-                        ui.label(
-                            "No named calendars yet; the project uses one shared working week.",
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("No named calendars yet.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Add a calendar to customise working days for specific activities.")
+                                    .weak()
+                                    .small(),
+                            );
+                            ui.add_space(16.0);
+                            if ui
+                                .button(egui::RichText::new("+  Add calendar").size(14.0))
+                                .clicked()
+                            {
+                                self.command_palette.execute_action("new_calendar");
+                            }
+                        });
                     }
                     Grid::new("calendar_rows")
                         .striped(true)
@@ -5301,10 +5599,20 @@ impl CadenceApp {
                     ));
                     ui.separator();
                     if entries.is_empty() {
-                        ui.label(
-                            "Nothing is scheduled in this window yet; move the \
-                             window or add work in the table.",
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("Nothing scheduled in this window.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Move the window or add activities in the Table view.")
+                                    .weak()
+                                    .small(),
+                            );
+                        });
                         return;
                     }
                     Grid::new("lookahead_rows")
@@ -5694,14 +6002,20 @@ impl CadenceApp {
                     notes.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)));
                     if notes.is_empty() {
                         ui.add_space(8.0);
-                        ui.label(
-                            egui::RichText::new(
-                                "No diary notes yet. Add a dated note above to record what \
-                                 happened on site (Ctrl+8 opens this view).",
-                            )
-                            .weak()
-                            .small(),
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("No diary notes yet.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Add a dated note above to record what happened on site.")
+                                    .weak()
+                                    .small(),
+                            );
+                        });
                     }
                     let mut jump_to_activity: Option<ActivityId> = None;
                     for (id, date, content, activity_id, window) in &notes {
@@ -5801,8 +6115,19 @@ impl CadenceApp {
                             &mut self.production_date_buffer,
                         );
                         let prod_percent_label = ui.label("Percent");
-                        ui.text_edit_singleline(&mut self.production_percent_buffer)
+                        let percent_response = ui.text_edit_singleline(&mut self.production_percent_buffer)
                             .labelled_by(prod_percent_label.id);
+                        // Inline validation for percent field (GUI-008).
+                        let bad_percent = percent_response.lost_focus()
+                            && self.production_percent_buffer.trim().parse::<i64>().is_err();
+                        if bad_percent {
+                            let palette = design::palette(self.dark);
+                            ui.label(
+                                egui::RichText::new("Must be a whole number (0–100)")
+                                    .small()
+                                    .color(palette.critical),
+                            );
+                        }
                         if ui.button("Record").clicked() {
                             if let Ok(activity_id) = self.production_activity_buffer.parse::<u64>()
                             {
@@ -5843,26 +6168,45 @@ impl CadenceApp {
                     });
                     ui.separator();
                     if self.project.activities.is_empty() {
-                        ui.label(
-                            egui::RichText::new(
-                                "No activities yet — add one in the Table view (Ctrl+N) before \
-                                 recording production.",
-                            )
-                            .weak()
-                            .small(),
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("No activities yet.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Add an activity in the Table view before recording production.")
+                                    .weak()
+                                    .small(),
+                            );
+                            ui.add_space(16.0);
+                            if ui
+                                .button(egui::RichText::new("+  Create activity").size(14.0))
+                                .clicked()
+                            {
+                                self.command_palette.execute_action("new_activity");
+                            }
+                        });
                     }
                     ui.separator();
                     ui.heading("Entries");
                     if self.project.production_entries.is_empty() {
-                        ui.label(
-                            egui::RichText::new(
-                                "No production recorded yet. Pick an activity above and add the \
-                                 first entry.",
-                            )
-                            .weak()
-                            .small(),
-                        );
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(16.0);
+                            ui.label(
+                                egui::RichText::new("No production recorded yet.")
+                                    .heading()
+                                    .color(design::palette(self.dark).text_muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new("Pick an activity above and add the first entry.")
+                                    .weak()
+                                    .small(),
+                            );
+                        });
                     }
                     for entry in &self.project.production_entries {
                         ui.horizontal(|ui| {
@@ -6133,6 +6477,10 @@ impl CadenceApp {
                                     self.recompute();
                                     self.selected = None;
                                     self.set_status("Activity deleted.");
+                                    self.push_undo_toast(
+                                        "Activity deleted",
+                                        "Undo restores it in one step.",
+                                    );
                                 }
                             }
                             self.confirm_delete_activity = false;
@@ -6895,6 +7243,110 @@ impl CadenceApp {
         // This must be called after all other UI so it appears on top.
         let ctx = ui.ctx().clone();
         self.command_palette.show(&ctx, self);
+
+        // ─── TOAST STACK ───
+        // Last in the frame, so the toasts float over every panel and view
+        // and are never clipped by a view's own scroll area (GUI-006).
+        self.render_toasts(&ctx);
+    }
+
+    /// Render the toast stack in the top-right corner (GUI-006). Drawn in an
+    /// `Area` with `Order::Foreground` so it floats above every panel and
+    /// view, and last in the frame so it is never clipped by a view's own
+    /// scroll area. The toast types each have a semantic icon and colour so
+    /// the state never rides on colour alone; the undo-offer toast carries an
+    /// "Undo" button that reverts the most recent command.
+    fn render_toasts(&mut self, ctx: &Context) {
+        if self.toasts.is_empty() {
+            return;
+        }
+        let palette = design::palette(self.dark);
+        let mut undo_requested = false;
+        let mut dismiss_id: Option<String> = None;
+
+        egui::Area::new(egui::Id::new("toast_stack"))
+            .anchor(egui::Align2::RIGHT_TOP, egui::Vec2::new(-12.0, 12.0))
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                ui.set_max_width(320.0);
+                // Snapshot so we can mutate self after the Area closes.
+                let toasts = self.toasts.clone();
+                for toast in &toasts {
+                    let (glyph, color) = match toast.spec.r#type {
+                        design_tokens::ToastType::Success => {
+                            (egui_phosphor::regular::CHECK_CIRCLE, palette.ok)
+                        }
+                        design_tokens::ToastType::Info => {
+                            (egui_phosphor::regular::INFO, palette.text_muted)
+                        }
+                        design_tokens::ToastType::Warning => {
+                            (egui_phosphor::regular::WARNING, palette.warn)
+                        }
+                        design_tokens::ToastType::Error => {
+                            (egui_phosphor::regular::X_CIRCLE, palette.critical)
+                        }
+                        design_tokens::ToastType::Undo => {
+                            (egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE, palette.accent)
+                        }
+                    };
+                    let frame = egui::Frame::new()
+                        .fill(palette.panel)
+                        .stroke(egui::Stroke::new(1.0, palette.border_strong))
+                        .inner_margin(10.0)
+                        .corner_radius(6.0);
+                    frame.show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            ui.label(egui::RichText::new(glyph).color(color).size(16.0));
+                            ui.vertical(|ui| {
+                                if !toast.spec.title.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new(&toast.spec.title)
+                                            .strong()
+                                            .color(palette.text_primary),
+                                    );
+                                }
+                                if !toast.spec.message.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new(&toast.spec.message)
+                                            .small()
+                                            .color(palette.text_secondary),
+                                    );
+                                }
+                                if toast.spec.show_undo {
+                                    ui.add_space(4.0);
+                                    if ui.button("Undo").clicked() {
+                                        undo_requested = true;
+                                    }
+                                }
+                            });
+                            ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
+                                if ui
+                                    .small_button("✕")
+                                    .on_hover_text("Dismiss")
+                                    .clicked()
+                                {
+                                    dismiss_id = Some(toast.spec.id.clone());
+                                }
+                            });
+                        });
+                    });
+                    ui.add_space(6.0);
+                }
+            });
+
+        if undo_requested {
+            let _ = self.stack.undo(&mut self.project);
+            self.recompute();
+            self.refresh_selection();
+            // Dismiss the undo toast after it's acted on.
+            if let Some(id) = dismiss_id {
+                self.dismiss_toast(&id);
+            }
+        }
+        if let Some(id) = dismiss_id {
+            self.dismiss_toast(&id);
+        }
     }
 
 impl eframe::App for CadenceApp {
@@ -7396,6 +7848,8 @@ fn render_gantt(
     dark: bool,
     selected_id: Option<ActivityId>,
     selected_out: &mut Option<ActivityId>,
+    /// Whether to highlight the longest path / driving chain (GUI-007).
+    show_driving_chain: bool,
 ) -> bool {
     let tokens = DesignTokens::for_dark(dark);
     let current_schedule = match schedule.as_ref() {
@@ -7405,6 +7859,87 @@ fn render_gantt(
             return false;
         }
     };
+
+    // ─── DRIVING CHAIN COMPUTATION (GUI-007) ───
+    // If the toggle is on, compute the set of activities on the longest
+    // path / driving chain from project start to finish. This is the chain
+    // of activities where each drives the next — distinct from the critical
+    // path (zero total float). We find it by starting from terminal
+    // activities (no successors) that finish at the project finish, then
+    // walking backwards through "driving" relationships: a link drives its
+    // successor when the successor's early date equals the predecessor's
+    // early date for that link type (FS: succ.early_start == pred.early_finish;
+    // SS: succ.early_start == pred.early_start; FF: succ.early_finish ==
+    // pred.early_finish; SF: succ.early_finish == pred.early_start).
+    let driving_chain: std::collections::HashSet<ActivityId> = if show_driving_chain {
+        use std::collections::{HashMap, HashSet};
+        let schedule_map: HashMap<ActivityId, &cadence_core::engine::ActivitySchedule> = current_schedule
+            .activities
+            .iter()
+            .map(|a| (a.id, a))
+            .collect();
+        // Build successor map for each activity (from project relationships).
+        let mut succ_map: HashMap<ActivityId, Vec<&cadence_core::model::Relationship>> = HashMap::new();
+        for rel in &project.relationships {
+            succ_map.entry(rel.predecessor).or_default().push(rel);
+        }
+        // Find terminal activities: those with no successors in the project,
+        // or those that finish at the project finish (the "end" of the chain).
+        let mut terminals: Vec<ActivityId> = current_schedule
+            .activities
+            .iter()
+            .filter(|a| {
+                !succ_map.contains_key(&a.id)
+                    || a.early_finish == current_schedule.project_finish
+            })
+            .map(|a| a.id)
+            .collect();
+        // If no terminals found (should not happen), fall back to all activities.
+        if terminals.is_empty() {
+            terminals = current_schedule.activities.iter().map(|a| a.id).collect();
+        }
+        let mut visited = HashSet::new();
+        // Walk backwards from each terminal through driving predecessors.
+        for terminal in terminals {
+            let mut stack = vec![terminal];
+            while let Some(current) = stack.pop() {
+                if !visited.insert(current) {
+                    continue;
+                }
+                // Look at all predecessors of this activity.
+                for rel in &project.relationships {
+                    if rel.successor == current {
+                        if let (Some(pred_sched), Some(succ_sched)) = (
+                            schedule_map.get(&rel.predecessor),
+                            schedule_map.get(&rel.successor),
+                        ) {
+                            let drives = match rel.link_type {
+                                cadence_core::model::LinkType::Fs => {
+                                    succ_sched.early_start == pred_sched.early_finish
+                                }
+                                cadence_core::model::LinkType::Ss => {
+                                    succ_sched.early_start == pred_sched.early_start
+                                }
+                                cadence_core::model::LinkType::Ff => {
+                                    succ_sched.early_finish == pred_sched.early_finish
+                                }
+                                cadence_core::model::LinkType::Sf => {
+                                    succ_sched.early_finish == pred_sched.early_start
+                                }
+                            };
+                            if drives {
+                                stack.push(rel.predecessor);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        visited
+    } else {
+        HashSet::new()
+    };
+
     let origin = project.start_date;
     let finish = current_schedule.project_finish;
     let total_days = (finish.to_julian_day() - origin.to_julian_day()).max(1) as f32 + 2.0;
@@ -7917,12 +8452,19 @@ fn render_gantt(
                 } else {
                     bar
                 };
+                // Driving chain gets a distinct visual: accent fill with a
+                // heavier chain stroke so it reads as one path. Critical
+                // activities keep their red; non-critical driving-chain
+                // activities get the accent fill.
+                let on_driving_chain = driving_chain.contains(&activity.id);
                 let color = if selected_id == Some(activity.id) {
                     tokens.accent
                 } else if is_summary {
                     tokens.normal
                 } else if result.critical {
                     tokens.critical
+                } else if on_driving_chain {
+                    tokens.accent
                 } else {
                     tokens.normal
                 };
@@ -7937,18 +8479,40 @@ fn render_gantt(
                         Pos2::new(cx, cy + half),
                         Pos2::new(cx - half, cy),
                     ];
+                    // Driving chain milestones get the accent colour so they join
+                    // the visual chain.
+                    let on_driving_chain = driving_chain.contains(&activity.id);
                     let milestone_color = if result.critical {
                         tokens.critical
+                    } else if on_driving_chain {
+                        tokens.accent
                     } else {
                         tokens.normal
+                    };
+                    let milestone_stroke = if on_driving_chain && !result.critical {
+                        egui::Stroke::new(
+                            design_tokens::PathStyle::DrivingChain.chain_stroke_width(),
+                            tokens.accent,
+                        )
+                    } else {
+                        egui::Stroke::new(2.0, palette.panel)
                     };
                     painter.add(egui::Shape::Path(egui::epaint::PathShape::convex_polygon(
                         points,
                         milestone_color,
-                        egui::epaint::PathStroke::new(2.0, palette.panel),
+                        egui::epaint::PathStroke::new(milestone_stroke.width, milestone_stroke.color),
                     )));
                 } else {
                     painter.rect_filled(bar, 2.0, color);
+                    // Driving chain (non-critical): render a heavier accent
+                    // border so the chain reads as one continuous path.
+                    if on_driving_chain && !result.critical {
+                        let chain_stroke = egui::Stroke::new(
+                            design_tokens::PathStyle::DrivingChain.chain_stroke_width(),
+                            tokens.accent,
+                        );
+                        painter.rect_stroke(bar, 2.0, chain_stroke);
+                    }
                     if is_summary {
                         painter.line_segment(
                             [

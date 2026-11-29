@@ -728,6 +728,61 @@ impl Default for RadiusSet {
     }
 }
 
+/// Type of toast notification
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastType {
+    Success,      // operation completed successfully
+    Info,         // informational message
+    Warning,      // cautionary message
+    Error,        // error condition
+    Undo,         // undo offer for destructive operation
+}
+
+/// A toast notification shown in the top-right corner.
+#[derive(Debug, Clone)]
+pub struct Toast {
+    pub id: String,               // unique identifier
+    pub r#type: ToastType,        // type of notification
+    pub title: String,            // brief title
+    pub message: String,          // detailed message
+    pub timeout: Option<Duration>, // auto-dismiss timeout (None = persistent)
+    pub show_undo: bool,          // whether undo offer is shown
+    pub undo_action: Option<String>, // action to undo
+}
+
+/// Duration constants for toast auto-dismissal
+pub const TOAST_SUCCESS_MS: u64 = 3000;   // success auto-dismisses after 3s
+pub const TOAST_INFO_MS: u64 = 5000;     // info auto-dismisses after 5s
+pub const TOAST_WARNING_MS: u64 = 0;      // warnings persist until dismissed
+pub const TOAST_ERROR_MS: u64 = 0;        // errors persist until dismissed
+pub const TOAST_UNDO_MS: u64 = 5000;     // undo offers persist 5s
+
+/// Visual style for a path over the Gantt chart.
+///
+/// The critical path (zero total float) and the longest path / driving chain
+/// are different facts about the same network, so each reads differently:
+/// the critical path keeps the semantic critical colour, while the driving
+/// chain gets a distinct accent treatment and a chain-and-link rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathStyle {
+    /// Zero-total-float activities — the critical path.
+    Critical,
+    /// The driving chain from the project start to its finish.
+    DrivingChain,
+}
+
+impl PathStyle {
+    /// Stroke used to render the chain links for this style: the driving
+    /// chain is drawn as a continuous accent line so the chain reads as one
+    /// path rather than a set of bars.
+    pub fn chain_stroke_width(self) -> f32 {
+        match self {
+            Self::Critical => 1.0,
+            Self::DrivingChain => 2.0,
+        }
+    }
+}
+
 /// Custom serde for an elevation shadow `(dx, dy, blur, colour)` —
 /// serializes as `[dx, dy, blur, "#RRGGBBAA"]` so a serde roundtrip is
 /// lossless.

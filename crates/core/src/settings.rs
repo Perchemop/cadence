@@ -239,6 +239,12 @@ pub struct GlobalSettings {
     /// Reduced motion preference to minimize animations.
     #[serde(default = "default_true")]
     pub reduced_motion: bool,
+    /// Show the longest path / driving chain in the Gantt view. Session-level
+    /// UI preference, persisted so the toggle survives a restart (GUI-007).
+    /// Additive: a settings file written before this field deserialises with
+    /// `false`, matching the documented additive-migration policy.
+    #[serde(default)]
+    pub show_driving_chain: bool,
     /// Schema version for migration.
     #[serde(default = "default_zero_u32")]
     pub schema_version: u32,
@@ -254,6 +260,7 @@ impl Default for GlobalSettings {
             update_channel: default_update_channel(),
             high_contrast: true,
             reduced_motion: true,
+            show_driving_chain: false,
             schema_version: 10,
         }
     }

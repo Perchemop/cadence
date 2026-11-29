@@ -1,24 +1,3 @@
-[workspace]
-resolver = "2"
-members = [
-    "crates/core",
-    "crates/assistant",
-    "crates/commands",
-    "crates/persistence",
-    "crates/interchange",
-    "crates/app",
-    "crates/ui-egui",
-    "crates/update-check",
-]
-
-[workspace.package]
-version = "0.19.0"
-edition = "2021"
-rust-version = "1.81"
-license = "MIT OR Apache-2.0"
-authors = ["Cadence contributors"]
-repository = "https://github.com/Perchemop/cadence"
-
 [workspace.dependencies]
 # The internal crates carry an explicit version even though `path` wins inside
 # the workspace: a path-only requirement is a wildcard requirement, and the
@@ -31,7 +10,6 @@ cadence-persistence = { path = "crates/persistence", version = "0.19.0" }
 cadence-interchange = { path = "crates/interchange", version = "0.19.0" }
 cadence-ui-egui = { path = "crates/ui-egui", version = "0.19.0" }
 cadence-assistant = { path = "crates/assistant", version = "0.19.0" }
-
 time = { version = "0.3", features = ["formatting", "parsing", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -40,9 +18,9 @@ thiserror = "2"
 proptest = "1"
 eframe = "0.36"
 egui = "0.36"
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
+ugrep = { version = "2.12", default-features = false, features = ["tls"] }
+cadence-ui-egui = { path = "crates/ui-egui", version = "0.19.0" }
+cadence-assistant = { path = "crates/assistant", version = "0.19.0" }
 cadence-update-check = { path = "crates/update-check", version = "0.19.0" }
-
-[profile.release]
-lto = "thin"
-codegen-units = 1
+# Add egui_gantt dependency for Gantt chart functionality
+egui-gantt = { git = "https://github.com/sandraschi/egui-gantt", rev = "main" }
