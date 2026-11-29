@@ -1,3 +1,14 @@
+[workspace]
+members = [
+    "crates/core",
+    "crates/commands",
+    "crates/persistence",
+    "crates/interchange",
+    "crates/ui-egui",
+    "crates/assistant",
+    "crates/update-check",
+]
+
 [workspace.dependencies]
 # The internal crates carry an explicit version even though `path` wins inside
 # the workspace: a path-only requirement is a wildcard requirement, and the
