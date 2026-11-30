@@ -53,52 +53,92 @@ pub enum PaletteAction {
 
 impl PaletteEntry {
     /// Create a view switcher entry.
-    pub fn view(mode: ViewMode, label: &str, tooltip: &str, shortcut: &str, icon: &'static str) -> Self {
+    pub fn view(
+        mode: ViewMode,
+        label: &str,
+        tooltip: &str,
+        shortcut: &str,
+        icon: &'static str,
+    ) -> Self {
         Self {
             id: format!("view:{}", label.to_ascii_lowercase().replace(' ', "-")),
             label: label.to_string(),
             description: Some(tooltip.to_string()),
             category: PaletteCategory::Views,
-            shortcut: if shortcut.is_empty() { None } else { Some(shortcut.to_string()) },
+            shortcut: if shortcut.is_empty() {
+                None
+            } else {
+                Some(shortcut.to_string())
+            },
             icon: Some(icon),
             action: PaletteAction::SetView(mode),
         }
     }
 
     /// Create a command entry.
-    pub fn command(id: &str, label: &str, description: &str, shortcut: &str, icon: &'static str) -> Self {
+    pub fn command(
+        id: &str,
+        label: &str,
+        description: &str,
+        shortcut: &str,
+        icon: &'static str,
+    ) -> Self {
         Self {
             id: format!("cmd:{}", id),
             label: label.to_string(),
             description: Some(description.to_string()),
             category: PaletteCategory::Help,
-            shortcut: if shortcut.is_empty() { None } else { Some(shortcut.to_string()) },
+            shortcut: if shortcut.is_empty() {
+                None
+            } else {
+                Some(shortcut.to_string())
+            },
             icon: Some(icon),
             action: PaletteAction::Command(id.to_string()),
         }
     }
 
     /// Create a dialog entry.
-    pub fn dialog(id: &str, label: &str, description: &str, shortcut: &str, icon: &'static str) -> Self {
+    pub fn dialog(
+        id: &str,
+        label: &str,
+        description: &str,
+        shortcut: &str,
+        icon: &'static str,
+    ) -> Self {
         Self {
             id: format!("dialog:{}", id),
             label: label.to_string(),
             description: Some(description.to_string()),
             category: PaletteCategory::Settings,
-            shortcut: if shortcut.is_empty() { None } else { Some(shortcut.to_string()) },
+            shortcut: if shortcut.is_empty() {
+                None
+            } else {
+                Some(shortcut.to_string())
+            },
             icon: Some(icon),
             action: PaletteAction::OpenDialog(id.to_string()),
         }
     }
 
     /// Create a toggle entry.
-    pub fn toggle(id: &str, label: &str, description: &str, shortcut: &str, icon: &'static str) -> Self {
+    pub fn toggle(
+        id: &str,
+        label: &str,
+        description: &str,
+        shortcut: &str,
+        icon: &'static str,
+    ) -> Self {
         Self {
             id: format!("toggle:{}", id),
             label: label.to_string(),
             description: Some(description.to_string()),
             category: PaletteCategory::Settings,
-            shortcut: if shortcut.is_empty() { None } else { Some(shortcut.to_string()) },
+            shortcut: if shortcut.is_empty() {
+                None
+            } else {
+                Some(shortcut.to_string())
+            },
             icon: Some(icon),
             action: PaletteAction::Toggle(id.to_string()),
         }
@@ -131,14 +171,17 @@ impl CommandPaletteState {
     }
 
     /// Rebuild all palette entries based on current application state.
-    pub fn rebuild_entries(&mut self, selected_activity_id: Option<cadence_core::model::ActivityId>, project: &cadence_core::model::Project) {
+    pub fn rebuild_entries(
+        &mut self,
+        selected_activity_id: Option<cadence_core::model::ActivityId>,
+        project: &cadence_core::model::Project,
+    ) {
         self.entries.clear();
 
         // --- Views ---
         for (mode, label, tooltip, icon, _group, shortcut) in crate::VIEW_META {
-            self.entries.push(PaletteEntry::view(
-                mode, label, tooltip, shortcut, icon,
-            ));
+            self.entries
+                .push(PaletteEntry::view(mode, label, tooltip, shortcut, icon));
         }
 
         // --- Gantt Operations ---
@@ -489,7 +532,10 @@ impl CommandPaletteState {
                 self.entries.push(PaletteEntry {
                     id: format!("activity:{}", activity.id.0),
                     label: format!("Activity: {}", activity.name),
-                    description: Some(format!("ID: {} | Duration: {} days", activity.id.0, activity.original_duration)),
+                    description: Some(format!(
+                        "ID: {} | Duration: {} days",
+                        activity.id.0, activity.original_duration
+                    )),
                     category: PaletteCategory::Activity,
                     shortcut: None,
                     icon: Some(phos::PLUS),
@@ -508,7 +554,10 @@ impl CommandPaletteState {
         self.selected_index = 0;
 
         let query_lower = query.to_ascii_lowercase();
-        let query_words: Vec<&str> = query_lower.split_whitespace().filter(|w| !w.is_empty()).collect();
+        let query_words: Vec<&str> = query_lower
+            .split_whitespace()
+            .filter(|w| !w.is_empty())
+            .collect();
 
         for (idx, entry) in self.entries.iter().enumerate() {
             if query.is_empty() || self.matches_query(entry, &query_words) {
@@ -520,9 +569,17 @@ impl CommandPaletteState {
     /// Check if an entry matches the query words (fuzzy matching).
     fn matches_query(&self, entry: &PaletteEntry, words: &[&str]) -> bool {
         let label_lower = entry.label.to_ascii_lowercase();
-        let desc_lower = entry.description.as_ref().map(|d| d.to_ascii_lowercase()).unwrap_or_default();
+        let desc_lower = entry
+            .description
+            .as_ref()
+            .map(|d| d.to_ascii_lowercase())
+            .unwrap_or_default();
         let category_lower = format!("{:?}", entry.category).to_ascii_lowercase();
-        let shortcut_lower = entry.shortcut.as_ref().map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+        let shortcut_lower = entry
+            .shortcut
+            .as_ref()
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_default();
 
         for word in words {
             let found = label_lower.contains(word)
@@ -601,7 +658,9 @@ impl CommandPaletteState {
 
     /// Get the currently selected entry for execution.
     pub fn selected_entry(&self) -> Option<&PaletteEntry> {
-        self.filtered.get(self.selected_index).map(|&idx| &self.entries[idx])
+        self.filtered
+            .get(self.selected_index)
+            .map(|&idx| &self.entries[idx])
     }
 
     /// Render the command palette UI.
@@ -658,7 +717,11 @@ impl CommandPaletteState {
             // Header with search field
             ui.horizontal(|ui| {
                 // Search icon
-                ui.label(RichText::new(phos::MAGNIFYING_GLASS.to_string()).size(16.0).color(ui.visuals().text_color()));
+                ui.label(
+                    RichText::new(phos::MAGNIFYING_GLASS.to_string())
+                        .size(16.0)
+                        .color(ui.visuals().text_color()),
+                );
 
                 // Search input
                 let response = ui.add(
@@ -678,7 +741,11 @@ impl CommandPaletteState {
                 }
 
                 // Close button
-                if ui.button(RichText::new(phos::X.to_string()).size(16.0)).on_hover_text("Close (Esc)").clicked() {
+                if ui
+                    .button(RichText::new(phos::X.to_string()).size(16.0))
+                    .on_hover_text("Close (Esc)")
+                    .clicked()
+                {
                     self.close();
                 }
             });
@@ -694,9 +761,16 @@ impl CommandPaletteState {
                     if self.filtered.is_empty() {
                         ui.centered_and_justified(|ui| {
                             ui.add_space(20.0);
-                            ui.label(RichText::new("No matches found").color(ui.visuals().text_color().gamma_multiply(0.5)));
+                            ui.label(
+                                RichText::new("No matches found")
+                                    .color(ui.visuals().text_color().gamma_multiply(0.5)),
+                            );
                             ui.add_space(4.0);
-                            ui.label(RichText::new(format!("No commands match \"{}\"", self.query)).size(11.0).color(ui.visuals().text_color().gamma_multiply(0.4)));
+                            ui.label(
+                                RichText::new(format!("No commands match \"{}\"", self.query))
+                                    .size(11.0)
+                                    .color(ui.visuals().text_color().gamma_multiply(0.4)),
+                            );
                         });
                     } else {
                         for (display_idx, &entry_idx) in self.filtered.iter().enumerate() {
@@ -711,7 +785,14 @@ impl CommandPaletteState {
     }
 
     /// Render a single palette entry.
-    fn render_entry(&mut self, ui: &mut Ui, entry: &PaletteEntry, is_selected: bool, entry_idx: usize, app: &mut CadenceApp) {
+    fn render_entry(
+        &mut self,
+        ui: &mut Ui,
+        entry: &PaletteEntry,
+        is_selected: bool,
+        entry_idx: usize,
+        app: &mut CadenceApp,
+    ) {
         let rect = ui.available_rect_before_wrap();
         let entry_rect = egui::Rect::from_min_size(
             rect.min + egui::vec2(4.0, 2.0),
@@ -737,61 +818,79 @@ impl CommandPaletteState {
 
         // Render entry content directly within the allocated rect
         ui.horizontal(|ui| {
-                // Icon
-                if let Some(icon) = entry.icon {
-                    let icon_color = if is_selected {
-                        ui.visuals().text_color()
-                    } else {
-                        ui.visuals().text_color().gamma_multiply(0.6)
-                    };
-                    ui.label(RichText::new(icon.to_string()).size(16.0).color(icon_color));
+            // Icon
+            if let Some(icon) = entry.icon {
+                let icon_color = if is_selected {
+                    ui.visuals().text_color()
                 } else {
-                    ui.add_space(20.0); // Align with icon entries
+                    ui.visuals().text_color().gamma_multiply(0.6)
+                };
+                ui.label(RichText::new(icon.to_string()).size(16.0).color(icon_color));
+            } else {
+                ui.add_space(20.0); // Align with icon entries
+            }
+
+            // Label and description
+            ui.vertical(|ui| {
+                let label_color = if is_selected {
+                    ui.visuals().text_color()
+                } else {
+                    ui.visuals().text_color()
+                };
+                ui.label(
+                    RichText::new(&entry.label)
+                        .size(13.0)
+                        .color(label_color)
+                        .strong(),
+                );
+
+                if let Some(desc) = &entry.description {
+                    ui.label(
+                        RichText::new(desc)
+                            .size(10.0)
+                            .color(ui.visuals().text_color().gamma_multiply(0.5)),
+                    );
+                }
+            });
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Shortcut hint
+                if let Some(shortcut) = &entry.shortcut {
+                    ui.label(
+                        RichText::new(shortcut)
+                            .size(9.5)
+                            .color(ui.visuals().text_color().gamma_multiply(0.4))
+                            .monospace(),
+                    );
                 }
 
-                // Label and description
-                ui.vertical(|ui| {
-                    let label_color = if is_selected {
-                        ui.visuals().text_color()
-                    } else {
-                        ui.visuals().text_color()
-                    };
-                    ui.label(RichText::new(&entry.label).size(13.0).color(label_color).strong());
-
-                    if let Some(desc) = &entry.description {
-                        ui.label(RichText::new(desc).size(10.0).color(ui.visuals().text_color().gamma_multiply(0.5)));
-                    }
-                });
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // Shortcut hint
-                    if let Some(shortcut) = &entry.shortcut {
-                        ui.label(RichText::new(shortcut).size(9.5).color(ui.visuals().text_color().gamma_multiply(0.4)).monospace());
-                    }
-
-                    // Category badge
-                    let category_label = match entry.category {
-                        PaletteCategory::Views => "View",
-                        PaletteCategory::GanttOperations => "Gantt",
-                        PaletteCategory::TableOperations => "Table",
-                        PaletteCategory::Resources => "Resources",
-                        PaletteCategory::Settings => "Settings",
-                        PaletteCategory::Help => "Help",
-                        PaletteCategory::Activity => "Activity",
-                        PaletteCategory::Project => "Project",
-                    };
-                    ui.label(
-                        RichText::new(category_label)
-                            .size(8.5)
-                            .color(ui.visuals().text_color().gamma_multiply(0.4))
-                            .background_color(ui.visuals().faint_bg_color),
-                    );
-                });
+                // Category badge
+                let category_label = match entry.category {
+                    PaletteCategory::Views => "View",
+                    PaletteCategory::GanttOperations => "Gantt",
+                    PaletteCategory::TableOperations => "Table",
+                    PaletteCategory::Resources => "Resources",
+                    PaletteCategory::Settings => "Settings",
+                    PaletteCategory::Help => "Help",
+                    PaletteCategory::Activity => "Activity",
+                    PaletteCategory::Project => "Project",
+                };
+                ui.label(
+                    RichText::new(category_label)
+                        .size(8.5)
+                        .color(ui.visuals().text_color().gamma_multiply(0.4))
+                        .background_color(ui.visuals().faint_bg_color),
+                );
             });
+        });
 
         // Handle click
         if response.clicked() {
-            self.selected_index = self.filtered.iter().position(|&i| i == entry_idx).unwrap_or(0);
+            self.selected_index = self
+                .filtered
+                .iter()
+                .position(|&i| i == entry_idx)
+                .unwrap_or(0);
             self.execute_entry(entry_idx);
             app.execute_palette_action(&entry.action);
         }
@@ -837,9 +936,31 @@ impl CadenceApp {
             }
             "gantt:zoom_fit" => {
                 if let Ok(schedule) = &self.schedule {
-                    if let Some(project_finish) = schedule.activity(self.project.activities.last().map(|a| a.id).unwrap_or(ActivityId(0))).map(|a| a.scheduled_finish) {
-                        let project_start = schedule.activity(self.project.activities.first().map(|a| a.id).unwrap_or(ActivityId(0))).map(|a| a.scheduled_start).unwrap_or(project_finish);
-                        let days = self.project.calendar.working_days_between(project_start, project_finish).max(1) as f32;
+                    if let Some(project_finish) = schedule
+                        .activity(
+                            self.project
+                                .activities
+                                .last()
+                                .map(|a| a.id)
+                                .unwrap_or(ActivityId(0)),
+                        )
+                        .map(|a| a.scheduled_finish)
+                    {
+                        let project_start = schedule
+                            .activity(
+                                self.project
+                                    .activities
+                                    .first()
+                                    .map(|a| a.id)
+                                    .unwrap_or(ActivityId(0)),
+                            )
+                            .map(|a| a.scheduled_start)
+                            .unwrap_or(project_finish);
+                        let days = self
+                            .project
+                            .calendar
+                            .working_days_between(project_start, project_finish)
+                            .max(1) as f32;
                         let available_width = 800.0; // approximate
                         self.pixels_per_day = (available_width / days).clamp(4.0, 60.0);
                         self.set_status("Gantt fitted to project");
@@ -858,7 +979,11 @@ impl CadenceApp {
             }
             "gantt:toggle_split" => {
                 self.show_split_gantt = !self.show_split_gantt;
-                self.set_status(if self.show_split_gantt { "Split Gantt/Table enabled" } else { "Split Gantt/Table disabled" });
+                self.set_status(if self.show_split_gantt {
+                    "Split Gantt/Table enabled"
+                } else {
+                    "Split Gantt/Table disabled"
+                });
             }
 
             // Table commands
@@ -879,12 +1004,15 @@ impl CadenceApp {
                         let mut new_activity = activity;
                         new_activity.id = ActivityId(self.project.next_activity_id());
                         new_activity.name = format!("{} (Copy)", activity.name);
-                        let _ = self.stack.execute(&mut self.project, cadence_commands::CreateActivity {
-                            id: new_activity.id,
-                            name: new_activity.name,
-                            duration: new_activity.original_duration,
-                            wbs: new_activity.wbs,
-                        });
+                        let _ = self.stack.execute(
+                            &mut self.project,
+                            cadence_commands::CreateActivity {
+                                id: new_activity.id,
+                                name: new_activity.name,
+                                duration: new_activity.original_duration,
+                                wbs: new_activity.wbs,
+                            },
+                        );
                         self.recompute();
                         self.set_status("Activity duplicated");
                     }
@@ -901,7 +1029,11 @@ impl CadenceApp {
             }
             "table:toggle_critical_only" => {
                 self.table_critical_only = !self.table_critical_only;
-                self.set_status(if self.table_critical_only { "Showing only critical activities" } else { "Showing all activities" });
+                self.set_status(if self.table_critical_only {
+                    "Showing only critical activities"
+                } else {
+                    "Showing all activities"
+                });
             }
             "table:toggle_columns" => {
                 self.set_status("Column toggling not yet implemented");
@@ -941,8 +1073,12 @@ impl CadenceApp {
             "project:open" => self.open_dialog(),
             "project:save" => self.save_or_prompt(),
             "project:save_as" => self.save_as_dialog(),
-            "project:import" => { self.show_import_dialog = true; },
-            "project:export" => { self.show_export_dialog = true; },
+            "project:import" => {
+                self.show_import_dialog = true;
+            }
+            "project:export" => {
+                self.show_export_dialog = true;
+            }
             "project:print_gantt" => self.print_gantt_dialog(),
             "project:audit" => {
                 self.view_mode = crate::ViewMode::Audit;

@@ -121,7 +121,10 @@ impl CachedStatus {
 /// Checking is a transient state that should never be cached.
 impl UpdateStatus {
     fn is_cachable(&self) -> bool {
-        !matches!(self, UpdateStatus::Checking | UpdateStatus::NotChecked | UpdateStatus::Unavailable(_))
+        !matches!(
+            self,
+            UpdateStatus::Checking | UpdateStatus::NotChecked | UpdateStatus::Unavailable(_)
+        )
     }
 }
 

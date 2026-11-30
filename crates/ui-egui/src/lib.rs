@@ -48,8 +48,8 @@ use egui::{Align2, Color32, ComboBox, Context, Grid, Pos2, Rect, ScrollArea, Sen
 use egui_extras::DatePickerButton;
 use time::{Date, Month};
 
-pub mod crash;
 pub mod command_palette;
+pub mod crash;
 pub mod design;
 pub mod design_tokens;
 pub mod theme;
@@ -1582,10 +1582,7 @@ impl CadenceApp {
             self.set_status("Selected activities deleted.");
             // Destructive, but reversible: offer the undo for the window
             // rather than making deletion a one-way door (GUI-006).
-            self.push_undo_toast(
-                "Activities deleted",
-                "Undo restores them in one step.",
-            );
+            self.push_undo_toast("Activities deleted", "Undo restores them in one step.");
         }
     }
 
@@ -2366,10 +2363,7 @@ impl CadenceApp {
     fn print_gantt_dialog(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("PDF document", &["pdf"])
-            .set_file_name(format!(
-                "{}-gantt.pdf",
-                file_stem(&self.project.name)
-            ))
+            .set_file_name(format!("{}-gantt.pdf", file_stem(&self.project.name)))
             .save_file()
         {
             self.gantt_print_path = Some(path);
@@ -2390,7 +2384,10 @@ impl CadenceApp {
                     .filter(|activity| activity.delay > 0)
                     .collect();
                 let report = if !result.conflicts.is_empty() {
-                    format!("{} over-allocated days remain after leveling", result.conflicts.len())
+                    format!(
+                        "{} over-allocated days remain after leveling",
+                        result.conflicts.len()
+                    )
                 } else if delayed.is_empty() {
                     "The schedule is already free of over-allocation".to_string()
                 } else {
@@ -2955,7 +2952,9 @@ impl CadenceApp {
 
         // Ctrl+Shift+D cycles UI density (Compact → Standard → Comfortable → Compact).
         if !dialog_open
-            && ctx.input(|input| input.key_pressed(egui::Key::D) && input.modifiers.ctrl && input.modifiers.shift)
+            && ctx.input(|input| {
+                input.key_pressed(egui::Key::D) && input.modifiers.ctrl && input.modifiers.shift
+            })
         {
             self.density = self.density.next();
             apply_theme(&ctx, self.dark);
@@ -3075,13 +3074,12 @@ impl CadenceApp {
         // This is the primary keyboard shortcut for power users to access any action.
         let palette_requested = !dialog_open
             && !ctx.text_edit_focused()
-            && ctx.input(|input| {
-                input.key_pressed(egui::Key::K) && input.modifiers.ctrl
-            });
+            && ctx.input(|input| input.key_pressed(egui::Key::K) && input.modifiers.ctrl);
         if palette_requested {
             self.command_palette.open();
             // Rebuild entries in case the project state changed
-            self.command_palette.rebuild_entries(self.selected, &self.project);
+            self.command_palette
+                .rebuild_entries(self.selected, &self.project);
         }
 
         // Gantt zoom from the keyboard; Ctrl+wheel remains the pointer path.
@@ -3333,7 +3331,10 @@ impl CadenceApp {
                             self.dark = !self.dark;
                             apply_theme(&ctx, self.dark);
                         }
-                        if ui.button(format!("Density: {:?} (Ctrl+Shift+D)", self.density)).clicked() {
+                        if ui
+                            .button(format!("Density: {:?} (Ctrl+Shift+D)", self.density))
+                            .clicked()
+                        {
                             self.density = self.density.next();
                             apply_theme(&ctx, self.dark);
                         }
@@ -4732,9 +4733,11 @@ impl CadenceApp {
                             );
                             ui.add_space(8.0);
                             ui.label(
-                                egui::RichText::new("Create your first activity to start planning.")
-                                    .weak()
-                                    .small(),
+                                egui::RichText::new(
+                                    "Create your first activity to start planning.",
+                                )
+                                .weak()
+                                .small(),
                             );
                             ui.add_space(16.0);
                             if ui
@@ -5046,9 +5049,11 @@ impl CadenceApp {
                                         if bad_units {
                                             let palette = design::palette(self.dark);
                                             ui.label(
-                                                egui::RichText::new("Must be a number (e.g. 100.00)")
-                                                    .small()
-                                                    .color(palette.critical),
+                                                egui::RichText::new(
+                                                    "Must be a number (e.g. 100.00)",
+                                                )
+                                                .small()
+                                                .color(palette.critical),
                                             );
                                         }
                                         // The buffer borrow has ended, so the
@@ -5608,9 +5613,11 @@ impl CadenceApp {
                             );
                             ui.add_space(8.0);
                             ui.label(
-                                egui::RichText::new("Move the window or add activities in the Table view.")
-                                    .weak()
-                                    .small(),
+                                egui::RichText::new(
+                                    "Move the window or add activities in the Table view.",
+                                )
+                                .weak()
+                                .small(),
                             );
                         });
                         return;
@@ -6011,9 +6018,11 @@ impl CadenceApp {
                             );
                             ui.add_space(8.0);
                             ui.label(
-                                egui::RichText::new("Add a dated note above to record what happened on site.")
-                                    .weak()
-                                    .small(),
+                                egui::RichText::new(
+                                    "Add a dated note above to record what happened on site.",
+                                )
+                                .weak()
+                                .small(),
                             );
                         });
                     }
@@ -6954,7 +6963,10 @@ impl CadenceApp {
                         }
                         update_check::UpdateStatus::Checking => {
                             // Skeleton loader while checking
-                            crate::design_tokens::skeleton::skeleton_status_area(ui, self.design_tokens().density);
+                            crate::design_tokens::skeleton::skeleton_status_area(
+                                ui,
+                                self.design_tokens().density,
+                            );
                         }
                         update_check::UpdateStatus::UpToDate => {
                             ui.label("You are running the latest release.");
@@ -7297,9 +7309,10 @@ impl CadenceApp {
                         design_tokens::ToastType::Error => {
                             (egui_phosphor::regular::X_CIRCLE, palette.critical)
                         }
-                        design_tokens::ToastType::Undo => {
-                            (egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE, palette.accent)
-                        }
+                        design_tokens::ToastType::Undo => (
+                            egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE,
+                            palette.accent,
+                        ),
                     };
                     let frame = egui::Frame::new()
                         .fill(palette.panel)
@@ -7333,11 +7346,7 @@ impl CadenceApp {
                                 }
                             });
                             ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
-                                if ui
-                                    .small_button("✕")
-                                    .on_hover_text("Dismiss")
-                                    .clicked()
-                                {
+                                if ui.small_button("✕").on_hover_text("Dismiss").clicked() {
                                     dismiss_id = Some(toast.spec.id.clone());
                                 }
                             });
@@ -7886,13 +7895,15 @@ fn render_gantt(
     // pred.early_finish; SF: succ.early_finish == pred.early_start).
     let driving_chain: std::collections::HashSet<ActivityId> = if show_driving_chain {
         use std::collections::{HashMap, HashSet};
-        let schedule_map: HashMap<ActivityId, &cadence_core::engine::ActivitySchedule> = current_schedule
-            .activities
-            .iter()
-            .map(|a| (a.id, a))
-            .collect();
+        let schedule_map: HashMap<ActivityId, &cadence_core::engine::ActivitySchedule> =
+            current_schedule
+                .activities
+                .iter()
+                .map(|a| (a.id, a))
+                .collect();
         // Build successor map for each activity (from project relationships).
-        let mut succ_map: HashMap<ActivityId, Vec<&cadence_core::model::Relationship>> = HashMap::new();
+        let mut succ_map: HashMap<ActivityId, Vec<&cadence_core::model::Relationship>> =
+            HashMap::new();
         for rel in &project.relationships {
             succ_map.entry(rel.predecessor).or_default().push(rel);
         }
@@ -7902,8 +7913,7 @@ fn render_gantt(
             .activities
             .iter()
             .filter(|a| {
-                !succ_map.contains_key(&a.id)
-                    || a.early_finish == current_schedule.project_finish
+                !succ_map.contains_key(&a.id) || a.early_finish == current_schedule.project_finish
             })
             .map(|a| a.id)
             .collect();
@@ -8513,7 +8523,10 @@ fn render_gantt(
                     painter.add(egui::Shape::Path(egui::epaint::PathShape::convex_polygon(
                         points,
                         milestone_color,
-                        egui::epaint::PathStroke::new(milestone_stroke.width, milestone_stroke.color),
+                        egui::epaint::PathStroke::new(
+                            milestone_stroke.width,
+                            milestone_stroke.color,
+                        ),
                     )));
                 } else {
                     painter.rect_filled(bar, 2.0, color);

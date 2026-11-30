@@ -731,31 +731,31 @@ impl Default for RadiusSet {
 /// Type of toast notification
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastType {
-    Success,      // operation completed successfully
-    Info,         // informational message
-    Warning,      // cautionary message
-    Error,        // error condition
-    Undo,         // undo offer for destructive operation
+    Success, // operation completed successfully
+    Info,    // informational message
+    Warning, // cautionary message
+    Error,   // error condition
+    Undo,    // undo offer for destructive operation
 }
 
 /// A toast notification shown in the top-right corner.
 #[derive(Debug, Clone)]
 pub struct Toast {
-    pub id: String,               // unique identifier
-    pub r#type: ToastType,        // type of notification
-    pub title: String,            // brief title
-    pub message: String,          // detailed message
-    pub timeout: Option<Duration>, // auto-dismiss timeout (None = persistent)
-    pub show_undo: bool,          // whether undo offer is shown
+    pub id: String,                  // unique identifier
+    pub r#type: ToastType,           // type of notification
+    pub title: String,               // brief title
+    pub message: String,             // detailed message
+    pub timeout: Option<Duration>,   // auto-dismiss timeout (None = persistent)
+    pub show_undo: bool,             // whether undo offer is shown
     pub undo_action: Option<String>, // action to undo
 }
 
 /// Duration constants for toast auto-dismissal
-pub const TOAST_SUCCESS_MS: u64 = 3000;   // success auto-dismisses after 3s
-pub const TOAST_INFO_MS: u64 = 5000;     // info auto-dismisses after 5s
-pub const TOAST_WARNING_MS: u64 = 0;      // warnings persist until dismissed
-pub const TOAST_ERROR_MS: u64 = 0;        // errors persist until dismissed
-pub const TOAST_UNDO_MS: u64 = 5000;     // undo offers persist 5s
+pub const TOAST_SUCCESS_MS: u64 = 3000; // success auto-dismisses after 3s
+pub const TOAST_INFO_MS: u64 = 5000; // info auto-dismisses after 5s
+pub const TOAST_WARNING_MS: u64 = 0; // warnings persist until dismissed
+pub const TOAST_ERROR_MS: u64 = 0; // errors persist until dismissed
+pub const TOAST_UNDO_MS: u64 = 5000; // undo offers persist 5s
 
 /// Visual style for a path over the Gantt chart.
 ///
@@ -1367,10 +1367,10 @@ pub enum SkeletonVariant {
 /// ```rust
 /// // In a table cell
 /// skeleton::table_cell(ui, density);
-/// 
+///
 /// // In a Gantt chart row
 /// skeleton::gantt_bar(ui, density);
-/// 
+///
 /// // In a status area
 /// skeleton::text_line(ui, 100.0, density);
 /// ```
@@ -1381,7 +1381,9 @@ pub mod skeleton {
     /// Render a skeleton line (for text placeholders).
     pub fn text_line(ui: &mut Ui, width: f32, density: Density) {
         let height = (11.0 * density.multiplier()).max(8.0);
-        let rect = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover()).0;
+        let rect = ui
+            .allocate_exact_size(Vec2::new(width, height), Sense::hover())
+            .0;
         draw_skeleton_rect(ui, rect, SkeletonVariant::Text);
     }
 
@@ -1389,21 +1391,27 @@ pub mod skeleton {
     pub fn table_cell(ui: &mut Ui, density: Density) {
         let height = (24.0 * density.multiplier()).max(16.0);
         let width = ui.available_width().max(60.0);
-        let rect = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover()).0;
+        let rect = ui
+            .allocate_exact_size(Vec2::new(width, height), Sense::hover())
+            .0;
         draw_skeleton_rect(ui, rect, SkeletonVariant::TableCell);
     }
 
     /// Render a skeleton Gantt bar.
     pub fn gantt_bar(ui: &mut Ui, width: f32, density: Density) {
         let height = (16.0 * density.multiplier()).max(12.0);
-        let rect = ui.allocate_exact_size(Vec2::new(width.max(40.0), height), Sense::hover()).0;
+        let rect = ui
+            .allocate_exact_size(Vec2::new(width.max(40.0), height), Sense::hover())
+            .0;
         draw_skeleton_rect(ui, rect, SkeletonVariant::GanttBar);
     }
 
     /// Render a skeleton circle (for avatars).
     pub fn circle(ui: &mut Ui, diameter: f32, density: Density) {
         let size = diameter * density.multiplier();
-        let rect = ui.allocate_exact_size(Vec2::new(size, size), Sense::hover()).0;
+        let rect = ui
+            .allocate_exact_size(Vec2::new(size, size), Sense::hover())
+            .0;
         draw_skeleton_circle(ui, rect);
     }
 
@@ -1425,7 +1433,7 @@ pub mod skeleton {
 
         // Base color
         let base_color = colors.surface_sunken;
-        
+
         // Shimmer highlight color
         let highlight_color = if ui.visuals().dark_mode {
             Color32::from_rgba_unmultiplied(255, 255, 255, 30)
@@ -1441,7 +1449,7 @@ pub mod skeleton {
             SkeletonVariant::Rect => 6.0,
             SkeletonVariant::Circle => 9999.0,
         };
-        
+
         ui.painter().rect_filled(rect, radius, base_color);
 
         // Add shimmer animation (time-based)
@@ -1455,10 +1463,12 @@ pub mod skeleton {
         let shimmer_rect = Rect::from_min_max(
             egui::pos2(shimmer_x - shimmer_width * 0.5, rect.top()),
             egui::pos2(shimmer_x + shimmer_width * 0.5, rect.bottom()),
-        ).intersect(rect);
+        )
+        .intersect(rect);
 
         if !shimmer_rect.is_empty() {
-            ui.painter().rect_filled(shimmer_rect, radius, highlight_color);
+            ui.painter()
+                .rect_filled(shimmer_rect, radius, highlight_color);
         }
     }
 
@@ -1493,7 +1503,8 @@ pub mod skeleton {
         let shimmer_rect = Rect::from_min_max(
             egui::pos2(shimmer_x - shimmer_width * 0.5, rect.top()),
             egui::pos2(shimmer_x + shimmer_width * 0.5, rect.bottom()),
-        ).intersect(rect);
+        )
+        .intersect(rect);
 
         if !shimmer_rect.is_empty() {
             ui.painter().circle_filled(

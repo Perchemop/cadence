@@ -681,8 +681,7 @@ fn check_updates() -> Result<(), String> {
         update_check::UpdateStatus::Unavailable(message) => {
             println!("Update check unavailable: {message}");
         }
-        update_check::UpdateStatus::NotChecked
-        | update_check::UpdateStatus::Checking => {
+        update_check::UpdateStatus::NotChecked | update_check::UpdateStatus::Checking => {
             println!("No update status is available yet.");
         }
     }
