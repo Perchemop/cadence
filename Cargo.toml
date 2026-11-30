@@ -14,7 +14,7 @@ members = [
 # Edition, rust-version and version for workspace members to inherit.
 [workspace.package]
 edition = "2021"
-rust-version = "1.81"
+rust-version = "1.85"
 version = "0.19.0"
 license = "MIT OR Apache-2.0"
 authors = ["Cadence contributors"]
