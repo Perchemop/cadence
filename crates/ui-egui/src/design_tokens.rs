@@ -1365,7 +1365,7 @@ pub enum SkeletonVariant {
 /// Skeleton component for rendering loading placeholders.
 ///
 /// Usage:
-/// ```rust
+/// ```text
 /// // In a table cell
 /// skeleton::table_cell(ui, density);
 ///
