@@ -28,6 +28,13 @@ over-attribution caveat recorded.
 ### Fixed
 - **Lossless design-token serde** — colours now serialize as `#RRGGBBAA` (reads the older 6-digit form) and elevation shadows are included instead of skipped, so a serde roundtrip of the token set is exact; previously alpha was dropped (a semi-transparent scrim came back opaque) and shadows were lost.
 - **Project drops `Eq`** — the new settings fields hold `f32` values, making `Project: Eq` unsatisfiable; the derive was removed with an explanatory comment and the workspace bumped 0.18.3 → 0.19.0 for the breaking field additions (D41).
+- **GUI-006 toast notifications**: types, lifecycle (`set_toast`, `maybe_clear_toasts`), UI rendering, undo integration on deletes; stack capped at `MAX_TOASTS = 4` (oldest retires first), unique `next_toast_id`, persistent toasts for errors/warnings.
+- **GUI-007 longest path / driving-chain toggle**: `show_driving_chain` field persisted in `GlobalSettings` (serde default false); Gantt toolbar checkbox; driving-chain computation by backward traversal from terminal activities using `LinkType` driving semantics; rendered as accent fill + heavier accent stroke (critical stays red).
+- **GUI-008 empty/loading/error states**: centered heading + explanation + CTA button across Table/Gantt/Resources/Baselines/Calendars/Lookahead/Diary/Production; inline validation for assignment units and production percent; skeleton loading for update status; filter-empty state shows "Clear filter" CTA.
+- **Vibecheck fixes**: `HttpProvider::from_config` now refuses `http://` for keyed providers (allows localhost/127.0.0.1/`*.local`); `dtolnay/rust-toolchain` SHA-pinned `df2a88e9fe4098bad09cb42c3dec7187f15861fc` in all 15 steps (7 files); `.gitignore` gained `.env`, `.env.*`, `!.env.example`; `shown_at` field removed from `ActiveToast`.
+
+### Added
+- **Lockfile regenerated** for 0.20.0 minor bump (`GlobalSettings.show_driving_chain` field + semver precedent).
 - **CI gate repairs** — the token-discipline step now excludes the token modules themselves (it previously outlawed `design_tokens.rs`, the very module the tokens live in); the rendered-evidence job installs `libgl1` (`libgl1-mesa-glx` was removed in Ubuntu 24.04); clippy is clean under `-D warnings` across `core`, `persistence`, the legacy `design.rs` layer and `settings.rs`; the assistant a11y harness now actually renders the Assistant view in its request-state test.
 
 ## [0.18.1] — 2026-11-24
