@@ -679,7 +679,7 @@ impl CommandPaletteState {
         }
 
         // Calculate position: centered horizontally, near top
-        let screen_rect = ctx.screen_rect();
+        let screen_rect = ctx.input(|i| i.viewport_rect());
         let palette_width = 560.0;
         let palette_height = (self.filtered.len() as f32 * 44.0).min(480.0).max(200.0) + 80.0; // header + results
         let x = (screen_rect.width() - palette_width) / 2.0;
@@ -706,7 +706,7 @@ impl CommandPaletteState {
         let frame = egui::Frame::new()
             .fill(ui.visuals().window_fill)
             .stroke(ui.visuals().window_stroke)
-            .rounding(ui.visuals().window_corner_radius)
+            .corner_radius(ui.visuals().window_corner_radius)
             .shadow(ui.visuals().window_shadow)
             .inner_margin(egui::Margin::symmetric(12, 10));
 
@@ -1063,12 +1063,12 @@ impl CadenceApp {
                 self.set_status("Use Inspector → Resources to assign");
             }
             "resource:level" => {
-                self.level_resources();
+                self.apply_leveling();
             }
 
             // Project commands
             "project:new" => self.new_project(),
-            "project:open" => self.open_dialog(),
+            "project:open" => self.open_project_dialog(),
             "project:save" => self.save_or_prompt(),
             "project:save_as" => self.save_as_dialog(),
             "project:import" => {

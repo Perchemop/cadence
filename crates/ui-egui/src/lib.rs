@@ -4066,6 +4066,10 @@ impl CadenceApp {
                 // closure below and applied once it returns, so the closure can
                 // borrow `toggle_wbs` mutably while the read here happens after.
                 let mut toggle_wbs: Option<WbsId> = None;
+                // The empty-filter "Clear filter" CTA only records the request
+                // here: the closure borrows `self.schedule`, so the reset runs
+                // after the panel closes (same pattern as `toggle_wbs`).
+                let mut clear_filter_requested = false;
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
@@ -4160,9 +4164,7 @@ impl CadenceApp {
                                             .small(),
                                     );
                                     if ui.button("Clear filter").clicked() {
-                                        self.table_filter_buffer.clear();
-                                        self.table_critical_only = false;
-                                        self.refresh_table_rows("", false);
+                                        clear_filter_requested = true;
                                     }
                                 });
                             } else {
@@ -4477,6 +4479,11 @@ impl CadenceApp {
                 if let Some(node) = toggle_wbs {
                     self.toggle_wbs_collapse(node);
                 }
+                if clear_filter_requested {
+                    self.table_filter_buffer.clear();
+                    self.table_critical_only = false;
+                    self.refresh_table_rows("", false);
+                }
                 if let Some(key) = header_clicked {
                     if self.sort_key == key {
                         self.sort_ascending = !self.sort_ascending;
@@ -4574,15 +4581,16 @@ impl CadenceApp {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 12.0;
-                            let driving_response = ui.checkbox(
-                                &mut self.show_driving_chain,
-                                "Show driving chain (longest path)",
-                            );
-                            driving_response.on_hover_text(
-                                "Highlight the driving chain from project start to finish.\n\
-                                 The driving chain is the sequence of activities that determines\n\
-                                 the project duration — distinct from the critical path (zero float).",
-                            );
+                            let driving_response = ui
+                                .checkbox(
+                                    &mut self.show_driving_chain,
+                                    "Show driving chain (longest path)",
+                                )
+                                .on_hover_text(
+                                    "Highlight the driving chain from project start to finish.\n\
+                                     The driving chain is the sequence of activities that determines\n\
+                                     the project duration — distinct from the critical path (zero float).",
+                                );
                             if driving_response.changed() {
                                 // Persist the preference to global settings.
                                 self.settings.global.show_driving_chain =
@@ -7231,7 +7239,11 @@ impl CadenceApp {
         // Render the command palette (Ctrl+K) as a modal overlay on top of everything.
         // This must be called after all other UI so it appears on top.
         let ctx = ui.ctx().clone();
-        self.command_palette.show(&ctx, self);
+        // Take the palette out so the two `&mut self` borrows (state and app)
+        // never overlap; put it back once the overlay has rendered.
+        let mut palette = std::mem::take(&mut self.command_palette);
+        palette.show(&ctx, self);
+        self.command_palette = palette;
 
         // ─── TOAST STACK ───
         // Last in the frame, so the toasts float over every panel and view
@@ -7325,8 +7337,8 @@ impl CadenceApp {
             self.recompute();
             self.refresh_selection();
             // Dismiss the undo toast after it's acted on.
-            if let Some(id) = dismiss_id {
-                self.dismiss_toast(&id);
+            if let Some(id) = dismiss_id.as_ref() {
+                self.dismiss_toast(id);
             }
         }
         if let Some(id) = dismiss_id {
