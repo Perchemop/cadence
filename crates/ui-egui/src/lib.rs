@@ -4356,7 +4356,7 @@ impl CadenceApp {
                                                                 );
                                                                 self.recompute();
                                                             }
-                                                        else if ui
+                                                        } else if ui
                                                             .input(|i| i.key_pressed(egui::Key::Escape))
                                                         {
                                                             self.table_edit_buffer =
@@ -7360,6 +7360,7 @@ impl CadenceApp {
             self.dismiss_toast(&id);
         }
     }
+}
 
 impl eframe::App for CadenceApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
