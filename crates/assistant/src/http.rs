@@ -321,6 +321,8 @@ impl HttpProvider {
     /// missing — the feature disabled, no provider, no model, a missing key on
     /// a keyed provider, a key with control characters (which could never form
     /// a valid header value), or a custom server with no address.
+    /// Also fails if a keyed provider is pointed at an `http://` URL (cleartext
+    /// key transit), except for local hosts (`localhost`, `127.0.0.1`, `*.local`).
     pub fn from_config(config: &AssistantConfig) -> Result<Self, AssistantError> {
         if !config.is_configured() {
             return Err(AssistantError::NotConfigured);
@@ -340,6 +342,31 @@ impl HttpProvider {
             .filter(|url| !url.is_empty())
             .map(str::to_owned)
             .unwrap_or_else(|| wire.default_base_url().to_owned());
+
+        // Scheme validation: when a key is present, require https:// to avoid
+        // sending the API key in cleartext over http://. Allow http:// for
+        // local hosts (localhost, 127.0.0.1, *.local) so local Ollama/LM Studio
+        // keep working. (VC-AI-HTTP-KEY)
+        if config.api_key.is_some() {
+            let url_lower = base_url.to_ascii_lowercase();
+            if url_lower.starts_with("http://") {
+                // The host is everything between "://" and the next '/', ':'
+                // or end of URL, so `http://lm-studio.local:1234/v1` yields
+                // `lm-studio.local`.
+                let host = url_lower
+                    .strip_prefix("http://")
+                    .and_then(|rest| rest.split(['/', ':']).next())
+                    .unwrap_or_default();
+                let is_local = host == "localhost"
+                    || host.starts_with("127.")
+                    || host == "[::1]"
+                    || host.ends_with(".local");
+                if !is_local {
+                    return Err(AssistantError::Refused);
+                }
+            }
+        }
+
         Ok(Self {
             wire,
             base_url,
@@ -726,5 +753,57 @@ mod tests {
         };
         let provider = HttpProvider::from_config(&config).expect("configured");
         assert_eq!(provider.base_url, "http://box.local:11434");
+    }
+
+    #[test]
+    fn a_keyed_provider_with_an_http_base_url_fails_closed() {
+        // VC-AI-HTTP-KEY: a key plus a plain http:// endpoint would send the
+        // credential in cleartext, so the provider must refuse to build.
+        let config = AssistantConfig {
+            enabled: true,
+            provider_name: Some("openai".to_owned()),
+            api_key: Some(key()),
+            model: Some("test-model".to_owned()),
+            base_url: Some("http://insecure.example.com/v1".to_owned()),
+        };
+        assert_eq!(
+            HttpProvider::from_config(&config),
+            Err(AssistantError::Refused)
+        );
+    }
+
+    #[test]
+    fn a_keyed_provider_with_an_https_base_url_is_accepted() {
+        let config = AssistantConfig {
+            enabled: true,
+            provider_name: Some("openai".to_owned()),
+            api_key: Some(key()),
+            model: Some("test-model".to_owned()),
+            base_url: Some("https://gateway.example.com/v1".to_owned()),
+        };
+        let provider = HttpProvider::from_config(&config).expect("configured");
+        assert_eq!(provider.base_url, "https://gateway.example.com/v1");
+    }
+
+    #[test]
+    fn a_keyed_provider_on_a_local_http_host_is_still_allowed() {
+        // Local model servers (LM Studio, Ollama) are reached over http:// on
+        // a trusted machine; the scheme guard must not break them.
+        for base in [
+            "http://localhost:1234/v1",
+            "http://127.0.0.1:1234/v1",
+            "http://lm-studio.local:1234/v1",
+        ] {
+            let config = AssistantConfig {
+                enabled: true,
+                provider_name: Some("my-own-server".to_owned()),
+                api_key: Some(key()),
+                model: Some("test-model".to_owned()),
+                base_url: Some(base.to_owned()),
+            };
+            let provider = HttpProvider::from_config(&config)
+                .unwrap_or_else(|error| panic!("{base} should stay allowed: {error:?}"));
+            assert_eq!(provider.base_url, base);
+        }
     }
 }

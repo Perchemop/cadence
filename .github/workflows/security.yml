@@ -96,7 +96,9 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
       - name: Install Rust (required by the Rust extractor)
         if: matrix.language == 'rust'
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.95"
       - name: Analyse
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:

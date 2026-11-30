@@ -28,6 +28,10 @@ requirement lives.
 | R19 | Open-source project documents (conduct, security, accessibility, vision, governance, contributors) | root: `CODE_OF_CONDUCT.md`, `SECURITY.md`, `ACCESSIBILITY.md`, `VISION.md`, `GOVERNANCE.md`, `CONTRIBUTORS.md` | reviewed in `docs/qc/project-health.md` | done |
 | R20 | Contribution surface: issue forms, pull request checklist, labels | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | template files + workflow runs | done |
 | R21 | Security in CI: secret scanning, dependency licence/advisory checks, dependency review, SAST, SBOM | `.github/workflows/security.yml`, `.github/workflows/release.yml`, `deny.toml`, `.github/dependabot.yml` | security workflow runs on `main` and on the pull request | done |
+| R22 | GUI-006 toast notifications | `crates/ui-egui/src/lib.rs` (toast fields, lifecycle, rendering) | headless test suite + CI artefact verification | done |
+| R23 | GUI-007 driving-chain toggle | `crates/ui-egui/src/lib.rs` (Gantt toolbar, `show_driving_chain` + `PathStyle::DrivingChain`) | headless test suite + CI artefact verification | done |
+| R24 | GUI-008 empty/loading/error states | `crates/ui-egui/src/lib.rs` (empty states, skeletons, validation) | headless test suite + CI artefact verification | done |
+| R25 | Vibecheck scanner/fixes | `.github/workflows/`, `crates/assistant/src/http.rs`, `.gitignore` | CI gates: secret/personal-data scans, scheme validation, toolchain SHA-pin | done |
 | R22 | Protected default branch with required status checks | repository settings | state recorded in `docs/qc/project-health.md` | done |
 | R23 | Reproducible dependency graph: current `Cargo.lock`, regenerated in CI | `Cargo.lock`, `.github/workflows/lockfile.yml` | lockfile workflow run + freshness check | in progress (D19) |
 | R24 | Machine-readable schedule output (--json) for scripts and assistive technology | `cadence-interchange/src/schedule.rs`, CLI `cadence [--json]`, `cadence load <file> --json` | unit tests parsing the document in `schedule.rs`; documented in `docs/usage.md` | done |

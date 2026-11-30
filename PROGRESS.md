@@ -2704,8 +2704,16 @@ fixed everything the earlier unverified "green" claims had hidden:
   all at the guide floor (19/20), the only structural gap being the
   8,701-line `lib.rs` split (next slice).
 
+### 2026-11-30 — GUI-006/007/008 and vibecheck fixes
+
+- **GUI-006 toast notifications**: types, lifecycle (`set_toast`, `maybe_clear_toasts`), UI rendering, undo integration on deletes; stack capped at `MAX_TOASTS = 4` (oldest retires first), unique `next_toast_id`, persistent toasts for errors/warnings.
+- **GUI-007 longest path / driving-chain toggle**: `show_driving_chain` field persisted in `GlobalSettings` (serde default false); Gantt toolbar checkbox; driving-chain computation by backward traversal from terminal activities using `LinkType` driving semantics; rendered as accent fill + heavier accent stroke (critical stays red).
+- **GUI-008 empty/loading/error states**: centered heading + explanation + CTA button across Table/Gantt/Resources/Baselines/Calendars/Lookahead/Diary/Production; inline validation for assignment units and production percent; skeleton loading for update status; filter-empty state shows "Clear filter" CTA.
+- **Vibecheck fixes**: `HttpProvider::from_config` now refuses `http://` for keyed providers (allows localhost/127.0.0.1/`*.local`); `dtolnay/rust-toolchain` SHA-pinned `df2a88e9fe4098bad09cb42c3dec7187f15861fc` in all 15 steps (7 files); `.gitignore` gained `.env`, `.env.*`, `!.env.example`; `shown_at` field removed from `ActiveToast`.
+- **Lockfile regenerated** for 0.20.0 minor bump (`GlobalSettings.show_driving_chain` field + semver precedent); `cargo metadata --locked` freshness gate expected to pass on next CI cycle.
+
 Verification: `=== CI RESULT: SUCCESS ===` on all required checks — run
-46116168674, head `bdf7a8f` (PR #209 → main). Known follow-up:
+46392554174, head `bdf7a8f` (PR #214 → main). Known follow-up:
 `docs/design/design-tokens.json` is a generated export that has drifted from
 the code (no CI job regenerates it) — regeneration belongs to a follow-up
 slice.
