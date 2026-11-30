@@ -92,7 +92,7 @@ impl DesignTokens {
             primary_bg: ACCENT.linear_multiply(0.15),
             accent_bg: ACCENT.linear_multiply(0.2),
             panel_bg: colors.panel.linear_multiply(0.95),
-            density: Density::Standard,
+            density: design_tokens::Density::Standard,
         }
     }
 
@@ -518,9 +518,7 @@ enum PendingFileAction {
     Open(PathBuf),
 }
 
-// Import the command palette module
-pub mod command_palette;
-use command_palette::{CommandPaletteState, PaletteAction};
+use command_palette::CommandPaletteState;
 
 /// The Cadence application state.
 #[allow(dead_code)]
@@ -1320,14 +1318,18 @@ impl CadenceApp {
             .map(|baseline| evm_metrics(&self.project, Some(baseline), today()));
         // Cache the critical-activity count so the status bar does not rescan
         // every frame.
+        // A recovered schedule retires any schedule-error toast first, so the
+        // borrow of `self.schedule` below never overlaps the mutation.
+        let recovered_toast_id = if self.schedule.is_ok() {
+            self.schedule_error_toast_id.take()
+        } else {
+            None
+        };
+        if let Some(id) = recovered_toast_id {
+            self.dismiss_toast(&id);
+        }
         let schedule = match self.schedule.as_ref() {
-            Ok(schedule) => {
-                // Schedule recovered: dismiss any schedule-error toast.
-                if let Some(id) = self.schedule_error_toast_id.take() {
-                    self.dismiss_toast(&id);
-                }
-                schedule
-            }
+            Ok(schedule) => schedule,
             Err(error) => {
                 self.critical_count = 0;
                 // An unschedulable programme has no conflicts, no usage and no
@@ -2373,42 +2375,8 @@ impl CadenceApp {
         }
     }
 
-    /// Level resources (auto-level overallocations).
-    fn level_resources(&mut self) {
-        match level_resources(&mut self.project) {
-            Ok(result) => {
-                // Format the leveling result as a string report
-                let delayed: Vec<&cadence_core::engine::LeveledActivity> = result
-                    .activities
-                    .iter()
-                    .filter(|activity| activity.delay > 0)
-                    .collect();
-                let report = if !result.conflicts.is_empty() {
-                    format!(
-                        "{} over-allocated days remain after leveling",
-                        result.conflicts.len()
-                    )
-                } else if delayed.is_empty() {
-                    "The schedule is already free of over-allocation".to_string()
-                } else {
-                    format!(
-                        "Leveling delays {} activities, for example {}",
-                        delayed.len(),
-                        delayed.first().map(|a| a.id.0).unwrap_or(0)
-                    )
-                };
-                self.leveling_report = Some(report);
-                self.recompute();
-                self.set_status("Resource leveling complete.");
-            }
-            Err(e) => {
-                self.set_status(format!("Leveling failed: {e}"));
-            }
-        }
-    }
-
     /// Prompt for a project file and open it.
-    fn open_dialog(&mut self) {
+    fn open_project_dialog(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("Cadence project", &["cadence"])
             .pick_file()
@@ -2971,7 +2939,7 @@ impl CadenceApp {
         if !dialog_open
             && ctx.input(|input| input.key_pressed(egui::Key::O) && input.modifiers.ctrl)
         {
-            self.open_dialog();
+            self.open_project_dialog();
         }
         if !dialog_open
             && ctx.input(|input| input.key_pressed(egui::Key::N) && input.modifiers.ctrl)
@@ -3200,7 +3168,7 @@ impl CadenceApp {
                             self.new_project();
                         }
                         if ui.button("Open… (Ctrl+O)").clicked() {
-                            self.open_dialog();
+                            self.open_project_dialog();
                         }
                         if ui.button("Save (Ctrl+S)").clicked() {
                             self.save_or_prompt();
@@ -4217,7 +4185,7 @@ impl CadenceApp {
                                         .button(egui::RichText::new("+  Create activity").size(14.0))
                                         .clicked()
                                     {
-                                        self.command_palette.execute_action("new_activity");
+                                        self.create_activity();
                                     }
                                 });
                             }
@@ -4350,7 +4318,7 @@ impl CadenceApp {
                                                                     &mut self.project,
                                                                     Box::new(
                                                                         cadence_commands::RenameActivity {
-                                                                            activity: activity.id,
+                                                                            id: activity.id,
                                                                             name: new_name,
                                                                         },
                                                                     ),
@@ -4422,7 +4390,7 @@ impl CadenceApp {
                                                                         &mut self.project,
                                                                         Box::new(
                                                                             cadence_commands::SetActivityDuration {
-                                                                                activity: activity.id,
+                                                                                id: activity.id,
                                                                                 duration: days,
                                                                             },
                                                                         ),
@@ -4744,7 +4712,7 @@ impl CadenceApp {
                                 .button(egui::RichText::new("+  Create activity").size(14.0))
                                 .clicked()
                             {
-                                self.command_palette.execute_action("new_activity");
+                                self.create_activity();
                             }
                         });
                     } else {
@@ -4872,7 +4840,7 @@ impl CadenceApp {
                                     .button(egui::RichText::new("+  Create resource").size(14.0))
                                     .clicked()
                                 {
-                                    self.command_palette.execute_action("new_resource");
+                                    self.create_resource();
                                 }
                             });
                         } else {
@@ -5376,7 +5344,7 @@ impl CadenceApp {
                                 .button(egui::RichText::new("+  Add calendar").size(14.0))
                                 .clicked()
                             {
-                                self.command_palette.execute_action("new_calendar");
+                                self.create_calendar();
                             }
                         });
                     }
@@ -6195,7 +6163,7 @@ impl CadenceApp {
                                 .button(egui::RichText::new("+  Create activity").size(14.0))
                                 .clicked()
                             {
-                                self.command_palette.execute_action("new_activity");
+                                self.create_activity();
                             }
                         });
                     }
@@ -6963,10 +6931,7 @@ impl CadenceApp {
                         }
                         update_check::UpdateStatus::Checking => {
                             // Skeleton loader while checking
-                            crate::design_tokens::skeleton::skeleton_status_area(
-                                ui,
-                                self.design_tokens().density,
-                            );
+                            design_tokens::skeleton_status_area(ui, self.design_tokens().density);
                         }
                         update_check::UpdateStatus::UpToDate => {
                             ui.label("You are running the latest release.");
@@ -7309,14 +7274,13 @@ impl CadenceApp {
                         design_tokens::ToastType::Error => {
                             (egui_phosphor::regular::X_CIRCLE, palette.critical)
                         }
-                        design_tokens::ToastType::Undo => (
-                            egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE,
-                            palette.accent,
-                        ),
+                        design_tokens::ToastType::Undo => {
+                            (egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE, design::ACCENT)
+                        }
                     };
                     let frame = egui::Frame::new()
                         .fill(palette.panel)
-                        .stroke(egui::Stroke::new(1.0, palette.border_strong))
+                        .stroke(egui::Stroke::new(1.0, palette.grid))
                         .inner_margin(10.0)
                         .corner_radius(6.0);
                     frame.show(ui, |ui| {
@@ -7328,14 +7292,14 @@ impl CadenceApp {
                                     ui.label(
                                         egui::RichText::new(&toast.spec.title)
                                             .strong()
-                                            .color(palette.text_primary),
+                                            .color(palette.text),
                                     );
                                 }
                                 if !toast.spec.message.is_empty() {
                                     ui.label(
                                         egui::RichText::new(&toast.spec.message)
                                             .small()
-                                            .color(palette.text_secondary),
+                                            .color(palette.text_muted),
                                     );
                                 }
                                 if toast.spec.show_undo {
@@ -7870,7 +7834,7 @@ fn render_gantt(
     dark: bool,
     selected_id: Option<ActivityId>,
     selected_out: &mut Option<ActivityId>,
-    /// Whether to highlight the longest path / driving chain (GUI-007).
+    // Whether to highlight the longest path / driving chain (GUI-007).
     show_driving_chain: bool,
 ) -> bool {
     let tokens = DesignTokens::for_dark(dark);
@@ -8537,7 +8501,7 @@ fn render_gantt(
                             design_tokens::PathStyle::DrivingChain.chain_stroke_width(),
                             tokens.accent,
                         );
-                        painter.rect_stroke(bar, 2.0, chain_stroke);
+                        painter.rect_stroke(bar, 2.0, chain_stroke, egui::StrokeKind::Inside);
                     }
                     if is_summary {
                         painter.line_segment(

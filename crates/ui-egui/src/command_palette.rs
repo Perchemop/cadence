@@ -3,7 +3,7 @@
 //! Matches the pattern from Linear, Planera, nPlan, and MS Project Web.
 //! Single searchable palette for all actions (views, commands, navigation).
 
-use egui::{Context, Frame, Id, Key, RichText, Ui, Vec2};
+use egui::{Context, Id, Key, RichText, Ui};
 use egui_phosphor::regular as phos;
 
 use crate::{CadenceApp, SortKey, ViewMode};
@@ -166,7 +166,7 @@ impl CommandPaletteState {
     /// Create a new command palette state with default entries.
     pub fn new(app: &CadenceApp) -> Self {
         let mut state = Self::default();
-        state.rebuild_entries(app);
+        state.rebuild_entries(app.selected, &app.project);
         state
     }
 
@@ -232,7 +232,7 @@ impl CommandPaletteState {
             "Toggle Split Gantt/Table",
             "Show/hide the split Gantt + Table view",
             "",
-            phos::WINDOWS,
+            phos::COLUMNS,
         ));
 
         // --- Table Operations ---
@@ -652,7 +652,6 @@ impl CommandPaletteState {
         if entry_idx >= self.entries.len() {
             return;
         }
-        let entry = &self.entries[entry_idx];
         self.close();
     }
 
@@ -680,7 +679,7 @@ impl CommandPaletteState {
         }
 
         // Calculate position: centered horizontally, near top
-        let screen_rect = ctx.input(|i| i.screen_rect());
+        let screen_rect = ctx.screen_rect();
         let palette_width = 560.0;
         let palette_height = (self.filtered.len() as f32 * 44.0).min(480.0).max(200.0) + 80.0; // header + results
         let x = (screen_rect.width() - palette_width) / 2.0;
@@ -704,7 +703,7 @@ impl CommandPaletteState {
 
     /// Render the palette contents.
     fn render_palette(&mut self, ui: &mut Ui, app: &mut CadenceApp) {
-        let frame = egui::Frame::none()
+        let frame = egui::Frame::new()
             .fill(ui.visuals().window_fill)
             .stroke(ui.visuals().window_stroke)
             .rounding(ui.visuals().window_corner_radius)
@@ -777,7 +776,7 @@ impl CommandPaletteState {
                             let entry = &self.entries[entry_idx];
                             let is_selected = display_idx == self.selected_index;
 
-                            self.render_entry(ui, entry, is_selected, *entry_idx, app);
+                            self.render_entry(ui, entry, is_selected, entry_idx, app);
                         }
                     }
                 });
@@ -903,7 +902,7 @@ impl CadenceApp {
         match action {
             PaletteAction::SetView(mode) => {
                 self.view_mode = *mode;
-                self.set_status(format!("Switched to {} view", mode_label(*mode)));
+                self.set_status(format!("Switched to {} view", Self::mode_label(*mode)));
             }
             PaletteAction::Command(cmd) => {
                 self.execute_command(cmd);
@@ -1002,16 +1001,15 @@ impl CadenceApp {
                 if let Some(id) = self.selected {
                     if let Some(activity) = self.project.activity(id).cloned() {
                         let mut new_activity = activity;
-                        new_activity.id = ActivityId(self.project.next_activity_id());
+                        new_activity.id = self.project.next_activity_id();
                         new_activity.name = format!("{} (Copy)", activity.name);
                         let _ = self.stack.execute(
                             &mut self.project,
-                            cadence_commands::CreateActivity {
-                                id: new_activity.id,
-                                name: new_activity.name,
-                                duration: new_activity.original_duration,
-                                wbs: new_activity.wbs,
-                            },
+                            Box::new(cadence_commands::CreateActivity::new(
+                                new_activity.id,
+                                new_activity.name,
+                                new_activity.original_duration,
+                            )),
                         );
                         self.recompute();
                         self.set_status("Activity duplicated");

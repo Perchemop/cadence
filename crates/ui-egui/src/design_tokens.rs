@@ -53,11 +53,12 @@
 
 use egui::{
     Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle,
-    Visuals,
+    Ui, Visuals,
 };
 use serde::{de::Visitor, Deserialize, Serialize};
 use std::fmt;
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 // Custom serde for Color32: hex strings "#RRGGBBAA" (reads both 6- and
 // 8-digit forms so older "#RRGGBB" exports still load losslessly for opaque
@@ -1376,7 +1377,7 @@ pub enum SkeletonVariant {
 /// ```
 pub mod skeleton {
     use super::*;
-    use egui::{Color32, Rect, Sense, Shape, Stroke, Ui, Vec2};
+    use egui::{Color32, Rect, Sense, Vec2};
 
     /// Render a skeleton line (for text placeholders).
     pub fn text_line(ui: &mut Ui, width: f32, density: Density) {
@@ -1453,7 +1454,7 @@ pub mod skeleton {
         ui.painter().rect_filled(rect, radius, base_color);
 
         // Add shimmer animation (time-based)
-        let time = ui.input(|i| i.time);
+        let time = ui.input(|i| i.time) as f32;
         let shimmer_speed = 1.5; // cycles per second
         let shimmer_pos = (time * shimmer_speed * std::f32::consts::TAU).sin() * 0.5 + 0.5;
         let shimmer_x = rect.left() + shimmer_pos * rect.width();
@@ -1466,9 +1467,8 @@ pub mod skeleton {
         )
         .intersect(rect);
 
-        if !shimmer_rect.is_empty() {
-            ui.painter()
-                .rect_filled(shimmer_rect, radius, highlight_color);
+        if shimmer_rect.is_positive() {
+            ui.painter().rect_filled(shimmer_rect, radius, highlight_color);
         }
     }
 
@@ -1494,7 +1494,7 @@ pub mod skeleton {
         ui.painter().circle_filled(center, radius, base_color);
 
         // Add shimmer
-        let time = ui.input(|i| i.time);
+        let time = ui.input(|i| i.time) as f32;
         let shimmer_speed = 1.5;
         let shimmer_pos = (time * shimmer_speed * std::f32::consts::TAU).sin() * 0.5 + 0.5;
         let shimmer_x = rect.left() + shimmer_pos * rect.width();
@@ -1506,7 +1506,7 @@ pub mod skeleton {
         )
         .intersect(rect);
 
-        if !shimmer_rect.is_empty() {
+        if shimmer_rect.is_positive() {
             ui.painter().circle_filled(
                 shimmer_rect.center(),
                 shimmer_rect.width().min(shimmer_rect.height()) * 0.5,
