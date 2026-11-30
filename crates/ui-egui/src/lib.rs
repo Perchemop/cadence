@@ -4071,6 +4071,11 @@ impl CadenceApp {
                 // after the panel closes (same pattern as `toggle_wbs`).
                 let mut clear_filter_requested = false;
                 let mut create_activity_requested = false;
+                // Inline-edit commits are recorded inside the closure and
+                // applied after the panel closes: the closure borrows
+                // `self.schedule`, so a `&mut self` command cannot run there.
+                let mut pending_rename: Option<(ActivityId, String)> = None;
+                let mut pending_duration: Option<(ActivityId, u32)> = None;
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
@@ -4317,16 +4322,8 @@ impl CadenceApp {
                                                             if !new_name.is_empty()
                                                                 && new_name != activity.name
                                                             {
-                                                                let _ = self.stack.execute(
-                                                                    &mut self.project,
-                                                                    Box::new(
-                                                                        cadence_commands::RenameActivity {
-                                                                            id: activity.id,
-                                                                            name: new_name,
-                                                                        },
-                                                                    ),
-                                                                );
-                                                                self.recompute();
+                                                                pending_rename =
+                                                                    Some((activity.id, new_name));
                                                             }
                                                         } else if ui
                                                             .input(|i| i.key_pressed(egui::Key::Escape))
@@ -4389,16 +4386,8 @@ impl CadenceApp {
                                                                         != activity
                                                                             .original_duration
                                                                 {
-                                                                    let _ = self.stack.execute(
-                                                                        &mut self.project,
-                                                                        Box::new(
-                                                                            cadence_commands::SetActivityDuration {
-                                                                                id: activity.id,
-                                                                                duration: days,
-                                                                            },
-                                                                        ),
-                                                                    );
-                                                                    self.recompute();
+                                                                    pending_duration =
+                                                                        Some((activity.id, days));
                                                                 }
                                                             }
                                                             self.table_editing_cell = None;
@@ -4487,6 +4476,21 @@ impl CadenceApp {
                 }
                 if create_activity_requested {
                     self.create_activity();
+                }
+                // Apply the inline-edit commits collected by the table closure.
+                if let Some((id, name)) = pending_rename {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::RenameActivity { id, name }),
+                    );
+                    self.recompute();
+                }
+                if let Some((id, duration)) = pending_duration {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::SetActivityDuration { id, duration }),
+                    );
+                    self.recompute();
                 }
                 if let Some(key) = header_clicked {
                     if self.sort_key == key {
