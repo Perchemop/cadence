@@ -788,7 +788,6 @@ impl CommandPaletteState {
                     );
                 });
             });
-        });
 
         // Handle click
         if response.clicked() {
