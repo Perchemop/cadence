@@ -350,13 +350,17 @@ impl HttpProvider {
         if config.api_key.is_some() {
             let url_lower = base_url.to_ascii_lowercase();
             if url_lower.starts_with("http://") {
-                // Check if it's a local host
-                let is_local = url_lower.contains("://localhost")
-                    || url_lower.contains("://127.0.0.1")
-                    || url_lower.contains("://127.0.0.")
-                    || url_lower.contains("://[::1]")
-                    || url_lower.contains(".local/")
-                    || url_lower.ends_with(".local");
+                // The host is everything between "://" and the next '/', ':'
+                // or end of URL, so `http://lm-studio.local:1234/v1` yields
+                // `lm-studio.local`.
+                let host = url_lower
+                    .strip_prefix("http://")
+                    .and_then(|rest| rest.split(['/', ':']).next())
+                    .unwrap_or_default();
+                let is_local = host == "localhost"
+                    || host.starts_with("127.")
+                    || host == "[::1]"
+                    || host.ends_with(".local");
                 if !is_local {
                     return Err(AssistantError::Refused);
                 }
