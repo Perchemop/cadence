@@ -736,7 +736,8 @@ impl CommandPaletteState {
                 }
 
                 if response.changed() {
-                    self.filter(&self.query);
+                    let query = self.query.clone();
+                    self.filter(&query);
                 }
 
                 // Close button
@@ -772,11 +773,14 @@ impl CommandPaletteState {
                             );
                         });
                     } else {
-                        for (display_idx, &entry_idx) in self.filtered.iter().enumerate() {
-                            let entry = &self.entries[entry_idx];
+                        // Snapshot the visible indices: render_entry borrows
+                        // self mutably, which cannot overlap the list iterate.
+                        let visible: Vec<usize> = self.filtered.clone();
+                        for (display_idx, &entry_idx) in visible.iter().enumerate() {
+                            let entry = self.entries[entry_idx].clone();
                             let is_selected = display_idx == self.selected_index;
 
-                            self.render_entry(ui, entry, is_selected, entry_idx, app);
+                            self.render_entry(ui, &entry, is_selected, entry_idx, app);
                         }
                     }
                 });
@@ -999,10 +1003,10 @@ impl CadenceApp {
             }
             "table:duplicate_activity" => {
                 if let Some(id) = self.selected {
-                    if let Some(activity) = self.project.activity(id).cloned() {
-                        let mut new_activity = activity;
+                    if let Some(original) = self.project.activity(id).cloned() {
+                        let mut new_activity = original.clone();
                         new_activity.id = self.project.next_activity_id();
-                        new_activity.name = format!("{} (Copy)", activity.name);
+                        new_activity.name = format!("{} (Copy)", original.name);
                         let _ = self.stack.execute(
                             &mut self.project,
                             Box::new(cadence_commands::CreateActivity::new(

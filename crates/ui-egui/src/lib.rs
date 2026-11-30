@@ -4070,6 +4070,7 @@ impl CadenceApp {
                 // here: the closure borrows `self.schedule`, so the reset runs
                 // after the panel closes (same pattern as `toggle_wbs`).
                 let mut clear_filter_requested = false;
+                let mut create_activity_requested = false;
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
@@ -4187,7 +4188,7 @@ impl CadenceApp {
                                         .button(egui::RichText::new("+  Create activity").size(14.0))
                                         .clicked()
                                     {
-                                        self.create_activity();
+                                        create_activity_requested = true;
                                     }
                                 });
                             }
@@ -4483,6 +4484,9 @@ impl CadenceApp {
                     self.table_filter_buffer.clear();
                     self.table_critical_only = false;
                     self.refresh_table_rows("", false);
+                }
+                if create_activity_requested {
+                    self.create_activity();
                 }
                 if let Some(key) = header_clicked {
                     if self.sort_key == key {
