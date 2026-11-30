@@ -321,6 +321,8 @@ impl HttpProvider {
     /// missing — the feature disabled, no provider, no model, a missing key on
     /// a keyed provider, a key with control characters (which could never form
     /// a valid header value), or a custom server with no address.
+    /// Also fails if a keyed provider is pointed at an `http://` URL (cleartext
+    /// key transit), except for local hosts (`localhost`, `127.0.0.1`, `*.local`).
     pub fn from_config(config: &AssistantConfig) -> Result<Self, AssistantError> {
         if !config.is_configured() {
             return Err(AssistantError::NotConfigured);
@@ -340,6 +342,27 @@ impl HttpProvider {
             .filter(|url| !url.is_empty())
             .map(str::to_owned)
             .unwrap_or_else(|| wire.default_base_url().to_owned());
+
+        // Scheme validation: when a key is present, require https:// to avoid
+        // sending the API key in cleartext over http://. Allow http:// for
+        // local hosts (localhost, 127.0.0.1, *.local) so local Ollama/LM Studio
+        // keep working. (VC-AI-HTTP-KEY)
+        if config.api_key.is_some() {
+            let url_lower = base_url.to_ascii_lowercase();
+            if url_lower.starts_with("http://") {
+                // Check if it's a local host
+                let is_local = url_lower.contains("://localhost")
+                    || url_lower.contains("://127.0.0.1")
+                    || url_lower.contains("://127.0.0.")
+                    || url_lower.contains("://[::1]")
+                    || url_lower.contains(".local/")
+                    || url_lower.ends_with(".local");
+                if !is_local {
+                    return Err(AssistantError::Refused);
+                }
+            }
+        }
+
         Ok(Self {
             wire,
             base_url,

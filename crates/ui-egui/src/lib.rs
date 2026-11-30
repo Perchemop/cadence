@@ -6368,6 +6368,18 @@ impl CadenceApp {
                             let base_url_label = ui.label("Base URL");
                             ui.text_edit_singleline(&mut self.assistant_base_url_edit)
                                 .labelled_by(base_url_label.id);
+                            // Warning: http:// is refused for keyed providers (VC-AI-HTTP-KEY).
+                            // Local hosts (localhost, 127.0.0.1, *.local) are allowed.
+                            let palette = design::palette(self.dark);
+                            ui.label(
+                                egui::RichText::new(
+                                    "Plain http:// is refused when an API key is set; use https://.\n\
+                                     Local hosts (localhost, 127.0.0.1, *.local) are allowed."
+                                )
+                                .small()
+                                .weak()
+                                .color(palette.warn),
+                            );
                             ui.add_space(4.0);
                             ui.label("API key:");
                             let api_key_label = ui.label("API key");
