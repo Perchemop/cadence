@@ -752,13 +752,12 @@ pub struct CadenceApp {
 /// oldest, so rapid actions queue instead of covering the whole window.
 const MAX_TOASTS: usize = 4;
 
-/// A toast in the active stack: the spec plus the timing the lifecycle
-/// needs. Pure data so the dismiss rules can be unit-tested without a
-/// context, and the render pass stays a projection of this value.
+/// A toast in the active stack: the spec plus the expiry instant the
+/// lifecycle needs. Pure data so the dismiss rules can be unit-tested
+/// without a context, and the render pass stays a projection of this value.
 #[derive(Debug, Clone)]
 struct ActiveToast {
     spec: design_tokens::Toast,
-    shown_at: Instant,
     expires_at: Option<Instant>,
 }
 
@@ -1230,14 +1229,12 @@ impl CadenceApp {
     /// can dismiss it later if it holds a handle to the underlying action.
     fn set_toast(&mut self, spec: design_tokens::Toast) -> String {
         let id = spec.id.clone();
-        let now = Instant::now();
         let expires_at = spec
             .timeout
             .filter(|timeout| !timeout.is_zero())
-            .map(|timeout| now + timeout);
+            .map(|timeout| Instant::now() + timeout);
         self.toasts.push(ActiveToast {
             spec,
-            shown_at: now,
             expires_at,
         });
         // Retire from the oldest end while over the cap so the newest toast
