@@ -52,8 +52,8 @@
 //! `Theme::apply` maps all tokens onto `egui::Visuals` and `egui::Style`.
 
 use egui::{
-    Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle,
-    Ui, Visuals,
+    Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Ui,
+    Visuals,
 };
 use serde::{de::Visitor, Deserialize, Serialize};
 use std::fmt;
@@ -1468,7 +1468,8 @@ pub mod skeleton {
         .intersect(rect);
 
         if shimmer_rect.is_positive() {
-            ui.painter().rect_filled(shimmer_rect, radius, highlight_color);
+            ui.painter()
+                .rect_filled(shimmer_rect, radius, highlight_color);
         }
     }
 
