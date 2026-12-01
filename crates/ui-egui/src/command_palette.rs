@@ -681,7 +681,9 @@ impl CommandPaletteState {
         // Calculate position: centered horizontally, near top
         let screen_rect = ctx.input(|i| i.viewport_rect());
         let palette_width = 560.0;
-        let palette_height = (self.filtered.len() as f32 * 44.0).min(480.0).max(200.0) + 80.0; // header + results
+        // header + results
+        let palette_height =
+            (self.filtered.len() as f32 * 44.0).min(480.0).max(200.0) + 80.0;
         let x = (screen_rect.width() - palette_width) / 2.0;
         let y = screen_rect.height() * 0.15; // 15% from top
 

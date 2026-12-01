@@ -4181,13 +4181,17 @@ impl CadenceApp {
                                     );
                                     ui.add_space(8.0);
                                     ui.label(
-                                        egui::RichText::new("Create your first activity to start planning.")
-                                            .weak()
-                                            .small(),
+                                        egui::RichText::new(
+                                            "Create your first activity to start planning.",
+                                        )
+                                        .weak()
+                                        .small(),
                                     );
                                     ui.add_space(16.0);
                                     if ui
-                                        .button(egui::RichText::new("+  Create activity").size(14.0))
+                                        .button(
+                                            egui::RichText::new("+  Create activity").size(14.0),
+                                        )
                                         .clicked()
                                     {
                                         create_activity_requested = true;
@@ -4312,19 +4316,20 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui
+                                                                .input(|i| i.key_pressed(egui::Key::Enter))
                                                         {
                                                             let new_name =
-                                                                self.table_edit_buffer.trim().to_string();
+                                                                self.table_edit_buffer
+                                                                    .trim()
+                                                                    .to_string();
                                                             if !new_name.is_empty()
                                                                 && new_name != activity.name
                                                             {
                                                                 pending_rename =
                                                                     Some((activity.id, new_name));
                                                             }
-                                                        } else if ui
-                                                            .input(|i| i.key_pressed(egui::Key::Escape))
-                                                        {
+                                                        } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                                                             self.table_edit_buffer =
                                                                 activity.name.clone();
                                                             self.table_editing_cell = None;
@@ -4373,10 +4378,13 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui
+                                                                .input(|i| i.key_pressed(egui::Key::Enter))
                                                         {
                                                             if let Ok(days) =
-                                                                self.table_edit_buffer.trim().parse::<u32>()
+                                                                self.table_edit_buffer
+                                                                    .trim()
+                                                                    .parse::<u32>()
                                                             {
                                                                 if days > 0
                                                                     && days
@@ -4388,11 +4396,11 @@ impl CadenceApp {
                                                                 }
                                                             }
                                                             self.table_editing_cell = None;
-                                                        } else if ui
-                                                            .input(|i| i.key_pressed(egui::Key::Escape))
-                                                        {
+                                                        } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                                                             self.table_edit_buffer =
-                                                                activity.original_duration.to_string();
+                                                                activity
+                                                                    .original_duration
+                                                                    .to_string();
                                                             self.table_editing_cell = None;
                                                         }
                                                     } else {
