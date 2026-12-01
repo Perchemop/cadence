@@ -410,8 +410,8 @@ fn check_logic_open_ends(project: &Project, config: &AuditConfig) -> CheckResult
         // open start or open finish is legitimate for it, the same exemption
         // the DCMA assessment makes for project start and finish milestones.
         let milestone = activity.original_duration == 0;
-        let missing_predecessor = !has_predecessor && !(milestone && has_successor);
-        let missing_successor = !has_successor && !(milestone && has_predecessor);
+        let missing_predecessor = !(has_predecessor || milestone && has_successor);
+        let missing_successor = !(has_successor || milestone && has_predecessor);
         if missing_predecessor || missing_successor {
             let detail = if missing_predecessor && missing_successor {
                 "no predecessor and no successor"
