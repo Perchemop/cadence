@@ -43,6 +43,19 @@ clippy with warnings denied, release binary packaged for all three.
       through the demo, save/load, report and PDF).
 - [ ] Windows and macOS release binaries proven on real machines.
 
+### Released: v0.20.0 (2026-11-30)
+
+**v0.20.0 shipped** with GUI-006/007/008 and vibecheck fixes.
+Tag `v0.20.0` created at `b6fc2f2ccaa59a06472882b14c4d1b6070b73857`.
+Release workflow triggered: run `46410907213`.
+
+Changes vs v0.19.0:
+- **GUI-006 toast notifications**: types, lifecycle (`set_toast`, `maybe_clear_toasts`), UI rendering, undo integration on deletes; stack capped at `MAX_TOASTS = 4` (oldest retires first), unique `next_toast_id`, persistent toasts for errors/warnings.
+- **GUI-007 longest path / driving-chain toggle**: `show_driving_chain` field persisted in `GlobalSettings` (serde default false); Gantt toolbar checkbox; driving-chain computation by backward traversal from terminal activities using `LinkType` driving semantics; rendered as accent fill + heavier accent stroke (critical stays red).
+- **GUI-008 empty/loading/error states**: centered heading + explanation + CTA button across Table/Gantt/Resources/Baselines/Calendars/Lookahead/Diary/Production; inline validation for assignment units and production percent; skeleton loading for update status; filter-empty state shows "Clear filter" CTA.
+- **Vibecheck fixes**: `HttpProvider::from_config` now refuses `http://` for keyed providers (allows localhost/127.0.0.1/`*.local`); `dtolnay/rust-toolchain` SHA-pinned `df2a88e9fe4098bad09cb42c3dec7187f15861fc` in all 15 steps (7 files); `.gitignore` gained `.env`, `.env.*`, `!.env.example`; `shown_at` field removed from `ActiveToast`.
+- **Lockfile regenerated** for 0.20.0 minor bump (`GlobalSettings.show_driving_chain` field + semver precedent).
+
 ### v0.1.1 — open-source readiness (project health)
 
 A review of the project against GitHub's opensource.guide found that the

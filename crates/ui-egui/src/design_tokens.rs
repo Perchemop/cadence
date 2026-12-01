@@ -52,8 +52,8 @@
 //! `Theme::apply` maps all tokens onto `egui::Visuals` and `egui::Style`.
 
 use egui::{
-    Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle,
-    Ui, Visuals,
+    Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Ui,
+    Visuals,
 };
 use serde::{de::Visitor, Deserialize, Serialize};
 use std::fmt;
@@ -1468,7 +1468,8 @@ pub mod skeleton {
         .intersect(rect);
 
         if shimmer_rect.is_positive() {
-            ui.painter().rect_filled(shimmer_rect, radius, highlight_color);
+            ui.painter()
+                .rect_filled(shimmer_rect, radius, highlight_color);
         }
     }
 
@@ -1644,12 +1645,11 @@ impl ContrastRatio {
         let b2 = srgb_to_linear(bg.b() as f32 / 255.0);
         let l1 = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1;
         let l2 = 0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2;
-        let ratio = if l1 >= l2 {
+        if l1 >= l2 {
             (l1 + 0.05) / (l2 + 0.05)
         } else {
             (l2 + 0.05) / (l1 + 0.05)
-        };
-        ratio
+        }
     }
 }
 

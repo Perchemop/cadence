@@ -623,15 +623,11 @@ impl CommandPaletteState {
         }
 
         // Arrow navigation
-        if ctx.input(|i| i.key_pressed(Key::ArrowDown)) {
-            if !self.filtered.is_empty() {
-                self.selected_index = (self.selected_index + 1).min(self.filtered.len() - 1);
-            }
+        if ctx.input(|i| i.key_pressed(Key::ArrowDown)) && !self.filtered.is_empty() {
+            self.selected_index = (self.selected_index + 1).min(self.filtered.len() - 1);
         }
-        if ctx.input(|i| i.key_pressed(Key::ArrowUp)) {
-            if !self.filtered.is_empty() {
-                self.selected_index = self.selected_index.saturating_sub(1);
-            }
+        if ctx.input(|i| i.key_pressed(Key::ArrowUp)) && !self.filtered.is_empty() {
+            self.selected_index = self.selected_index.saturating_sub(1);
         }
 
         // Enter activates selected entry
@@ -681,7 +677,8 @@ impl CommandPaletteState {
         // Calculate position: centered horizontally, near top
         let screen_rect = ctx.input(|i| i.viewport_rect());
         let palette_width = 560.0;
-        let palette_height = (self.filtered.len() as f32 * 44.0).min(480.0).max(200.0) + 80.0; // header + results
+        // header + results
+        let palette_height = (self.filtered.len() as f32 * 44.0).clamp(200.0, 480.0) + 80.0;
         let x = (screen_rect.width() - palette_width) / 2.0;
         let y = screen_rect.height() * 0.15; // 15% from top
 
@@ -835,11 +832,7 @@ impl CommandPaletteState {
 
             // Label and description
             ui.vertical(|ui| {
-                let label_color = if is_selected {
-                    ui.visuals().text_color()
-                } else {
-                    ui.visuals().text_color()
-                };
+                let label_color = ui.visuals().text_color();
                 ui.label(
                     RichText::new(&entry.label)
                         .size(13.0)

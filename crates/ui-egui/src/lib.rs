@@ -1233,10 +1233,7 @@ impl CadenceApp {
             .timeout
             .filter(|timeout| !timeout.is_zero())
             .map(|timeout| Instant::now() + timeout);
-        self.toasts.push(ActiveToast {
-            spec,
-            expires_at,
-        });
+        self.toasts.push(ActiveToast { spec, expires_at });
         // Retire from the oldest end while over the cap so the newest toast
         // is always visible.
         while self.toasts.len() > MAX_TOASTS {
@@ -4181,13 +4178,17 @@ impl CadenceApp {
                                     );
                                     ui.add_space(8.0);
                                     ui.label(
-                                        egui::RichText::new("Create your first activity to start planning.")
-                                            .weak()
-                                            .small(),
+                                        egui::RichText::new(
+                                            "Create your first activity to start planning.",
+                                        )
+                                        .weak()
+                                        .small(),
                                     );
                                     ui.add_space(16.0);
                                     if ui
-                                        .button(egui::RichText::new("+  Create activity").size(14.0))
+                                        .button(
+                                            egui::RichText::new("+  Create activity").size(14.0),
+                                        )
                                         .clicked()
                                     {
                                         create_activity_requested = true;
@@ -4300,9 +4301,8 @@ impl CadenceApp {
                                                     // Inline editing: if this cell is being edited,
                                                     // show a text input; otherwise show a button
                                                     // that can be double-clicked to start editing.
-                                                    let is_editing =
-                                                        self.table_editing_cell
-                                                            == Some((index, SortKey::Name));
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::Name));
                                                     if is_editing {
                                                         let response = ui.add_sized(
                                                             [widths[col], row_height],
@@ -4312,19 +4312,23 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui.input(|i| {
+                                                                i.key_pressed(egui::Key::Enter)
+                                                            })
                                                         {
-                                                            let new_name =
-                                                                self.table_edit_buffer.trim().to_string();
+                                                            let new_name = self
+                                                                .table_edit_buffer
+                                                                .trim()
+                                                                .to_string();
                                                             if !new_name.is_empty()
                                                                 && new_name != activity.name
                                                             {
                                                                 pending_rename =
                                                                     Some((activity.id, new_name));
                                                             }
-                                                        } else if ui
-                                                            .input(|i| i.key_pressed(egui::Key::Escape))
-                                                        {
+                                                        } else if ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Escape)
+                                                        }) {
                                                             self.table_edit_buffer =
                                                                 activity.name.clone();
                                                             self.table_editing_cell = None;
@@ -4361,9 +4365,8 @@ impl CadenceApp {
                                                     }
                                                 }
                                                 Some(SortKey::Duration) => {
-                                                    let is_editing =
-                                                        self.table_editing_cell
-                                                            == Some((index, SortKey::Duration));
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::Duration));
                                                     if is_editing {
                                                         let response = ui.add_sized(
                                                             [widths[col], row_height],
@@ -4373,10 +4376,14 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui.input(|i| {
+                                                                i.key_pressed(egui::Key::Enter)
+                                                            })
                                                         {
-                                                            if let Ok(days) =
-                                                                self.table_edit_buffer.trim().parse::<u32>()
+                                                            if let Ok(days) = self
+                                                                .table_edit_buffer
+                                                                .trim()
+                                                                .parse::<u32>()
                                                             {
                                                                 if days > 0
                                                                     && days
@@ -4388,11 +4395,12 @@ impl CadenceApp {
                                                                 }
                                                             }
                                                             self.table_editing_cell = None;
-                                                        } else if ui
-                                                            .input(|i| i.key_pressed(egui::Key::Escape))
-                                                        {
-                                                            self.table_edit_buffer =
-                                                                activity.original_duration.to_string();
+                                                        } else if ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Escape)
+                                                        }) {
+                                                            self.table_edit_buffer = activity
+                                                                .original_duration
+                                                                .to_string();
                                                             self.table_editing_cell = None;
                                                         }
                                                     } else {
@@ -7291,9 +7299,10 @@ impl CadenceApp {
                         design_tokens::ToastType::Error => {
                             (egui_phosphor::regular::X_CIRCLE, palette.critical)
                         }
-                        design_tokens::ToastType::Undo => {
-                            (egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE, design::ACCENT)
-                        }
+                        design_tokens::ToastType::Undo => (
+                            egui_phosphor::regular::ARROW_COUNTER_CLOCKWISE,
+                            design::ACCENT,
+                        ),
                     };
                     let frame = egui::Frame::new()
                         .fill(palette.panel)
