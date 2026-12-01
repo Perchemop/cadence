@@ -2716,7 +2716,32 @@ Verification: `=== CI RESULT: SUCCESS ===` on all required checks — run
 46392554174, head `bdf7a8f` (PR #214 → main). Known follow-up:
 `docs/design/design-tokens.json` is a generated export that has drifted from
 the code (no CI job regenerates it) — regeneration belongs to a follow-up
-slice.
+slice. 
+
+## 2026-12-01 — Time-phased resource cost rate tables and per-assignment cost overrides (v0.21.0)
+
+The v0.3.x slice extending resource costs from a single rate to time-phased
+rate tables with per-assignment cost overrides:
+
+- **Model:** `RatePeriod { effective_from: Date, cost_per_unit: i64 }` vector
+  sorted by `effective_from`; `Resource::rate_on(Date) -> i64` returns the
+  effective rate; `Activity::assignment_cost_overrides: BTreeMap<ResourceId, i64>`
+  for sparse per-assignment overrides.
+- **Commands:** `SetResourceRatePeriods`, `SetAssignmentCostOverride`,
+  `ClearAssignmentCostOverride` (all undoable); commands integrated with the
+  command stack for full undo/redo.
+- **Persistence:** schema v11 adds `resource_rate_periods` table with `resource_id`,
+  `effective_from`, `cost_per_unit`; `activity_resources.cost_override` column
+  (nullable); migration v10→v11 tested with `a_version_9_file_migrates_to_resource_units`.
+- **JSON interchange:** schema v5 adds `rate_periods` array per resource and
+  `cost_overrides` sparse object per activity; lossless round-trip tested.
+- **Report:** `planned_activity_cost` helper uses phased cost for scheduled
+  activities; test coverage for escalation across period boundaries.
+- **GUI:** Rate-table editor in Resources inspector (add/edit/remove rate
+  periods, apply button when resource selected); cost-override section in
+  activity inspector with named text field per assigned resource.
+- **Tests:** Added AccessKit assertions for rate-table editor and cost-override
+  fields in `crates/ui-egui/tests/a11y_harness.rs`.
 
 ### Released: v0.20.0 (2026-11-30)
 

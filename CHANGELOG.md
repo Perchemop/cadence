@@ -15,6 +15,14 @@ over-attribution caveat recorded.
 
 ## [Unreleased]
 
+## [0.21.0] — TBD
+
+### Added
+- **Time-phased resource cost rate tables and per-assignment cost overrides**: resources can have dated `RatePeriod` entries defining time-varying cost per unit, and activities can override the cost for individual assignments. The rate table editor is available in the Resources inspector, and cost overrides appear in the activity inspector. The report shows phased costs for scheduled activities. Schema v11 adds `resource_rate_periods` table and nullable `cost_override` column on assignments; JSON interchange v5 adds `rate_periods` array and `cost_overrides` sparse object.
+
+### Tests
+- Added AccessKit assertions for the rate table editor and cost override fields.
+
 ## [0.20.0] — 2026-11-30
 
 ### Added
