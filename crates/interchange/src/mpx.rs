@@ -221,6 +221,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                 kind,
                 capacity,
                 cost_per_unit: 0,
+                rate_periods: Vec::new(),
             });
         }
     }

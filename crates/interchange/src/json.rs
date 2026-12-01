@@ -14,10 +14,12 @@
 //! and `calendar` members. Version **3** added the project default `calendar`,
 //! the per-activity `location`, and the `lookahead_snapshots` and `daily_notes`
 //! lists. Version **4** added the per-activity `assignment_units` map and the
-//! resource `cost_per_unit` rate. Versions 1, 2 and 3 documents still load,
-//! with defaults for the members those versions could not express; the version
-//! is checked so an older build refuses a newer document instead of silently
-//! dropping data. Unknown members are ignored, so the schema can keep growing.
+//! resource `cost_per_unit` rate. Version **5** added the resource
+//! `rate_periods` table and the per-activity `cost_overrides` map. Versions 1
+//! to 4 documents still load, with defaults for the members those versions
+//! could not express; the version is checked so an older build refuses a
+//! newer document instead of silently dropping data. Unknown members are
+//! ignored, so the schema can keep growing.
 //!
 //! The one remaining loss is deliberate: the derived schedule fields
 //! (`early_start`, `late_finish`, `total_float` and the like) are not written
@@ -109,6 +111,13 @@
 //! decimal money amount per whole unit per working day, like the activity cost
 //! fields; a missing rate imports as zero.
 //!
+//! `rate_periods` (resources, version 5) is the time-phased rate table: an
+//! ordered array of `{"effective_from": "YYYY-MM-DD", "cost_per_unit": amount}`
+//! entries, kept sorted on import. `cost_overrides` (activities, version 5) is
+//! a sparse money object keyed by resource identifier; an absent key means the
+//! resource's own rate applies. Both members are absent in version 4
+//! documents, which import as an empty table and no overrides.
+//!
 //! The reader and writer live in this crate (see D14): the reader is a small
 //! recursive-descent parser with a nesting limit, covered by its own tests,
 //! and no JSON library is pulled into the build.
@@ -121,7 +130,8 @@ use cadence_core::calendar_set::{CalendarId, CalendarSet, NamedCalendar};
 use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Calendar, Constraint,
     DailyNote, DailyNoteId, LinkType, LookaheadSnapshot, LookaheadSnapshotEntry,
-    LookaheadSnapshotId, Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind,
+    LookaheadSnapshotId, Project, RatePeriod, Relationship, RelationshipId, Resource, ResourceId,
+    ResourceKind,
 };
 use cadence_core::wbs::{WbsId, WbsTree};
 use time::Date;
@@ -129,7 +139,7 @@ use time::Date;
 use crate::{default_start_date, format_date, parse_date, InterchangeError};
 
 /// The schema version this build reads and writes.
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 /// The oldest schema version this build still reads.
 const OLDEST_SCHEMA_VERSION: i64 = 1;
@@ -564,6 +574,22 @@ fn import_activity(value: &Value) -> Result<Activity, InterchangeError> {
             activity.set_units_for(ResourceId(resource), units as u32);
         }
     }
+    // Cost overrides are applied after the assignment list for the same
+    // reason; a malformed or negative entry is skipped.
+    if let Some(Value::Object(members)) = value.get("cost_overrides") {
+        for (resource, rate) in members {
+            let Ok(resource) = resource.parse::<u64>() else {
+                continue;
+            };
+            let Some(rate) = money_from_json(rate) else {
+                continue;
+            };
+            if rate < 0 {
+                continue;
+            }
+            activity.set_cost_override_for(ResourceId(resource), Some(rate));
+        }
+    }
     Ok(activity)
 }
 
@@ -646,13 +672,38 @@ fn import_resource(value: &Value) -> Result<Resource, InterchangeError> {
         .and_then(money_from_json)
         .unwrap_or(0)
         .max(0);
-    Ok(Resource {
+    let mut resource = Resource {
         id,
         name,
         kind,
         capacity,
         cost_per_unit,
-    })
+        rate_periods: Vec::new(),
+    };
+    // Version 5 rate table: ordered entries, sorted on import. A malformed
+    // entry is skipped rather than failing the whole document, matching the
+    // lenient treatment of the other optional members.
+    if let Some(Value::Array(periods)) = value.get("rate_periods") {
+        let mut table = Vec::new();
+        for period in periods {
+            let Some(effective_from) = period
+                .get("effective_from")
+                .and_then(Value::as_str)
+                .and_then(parse_date)
+            else {
+                continue;
+            };
+            let Some(cost_per_unit) = period.get("cost_per_unit").and_then(money_from_json) else {
+                continue;
+            };
+            table.push(RatePeriod {
+                effective_from,
+                cost_per_unit: cost_per_unit.max(0),
+            });
+        }
+        let _ = resource.set_rate_periods(table);
+    }
+    Ok(resource)
 }
 
 fn import_baseline(value: &Value) -> Result<Baseline, InterchangeError> {
@@ -907,6 +958,18 @@ fn activity_json(activity: &Activity) -> Value {
             ),
         ),
         (
+            "cost_overrides".to_string(),
+            Value::Object(
+                activity
+                    .assignment_cost_overrides
+                    .iter()
+                    .map(|(id, rate)| {
+                        (id.0.to_string(), money_json(Some(*rate)))
+                    })
+                    .collect(),
+            ),
+        ),
+        (
             "wbs".to_string(),
             identifier_json(activity.wbs.map(|wbs| wbs.0)),
         ),
@@ -1050,6 +1113,27 @@ fn resource_json(resource: &Resource) -> Value {
         (
             "cost_per_unit".to_string(),
             money_json(Some(resource.cost_per_unit)),
+        ),
+        (
+            "rate_periods".to_string(),
+            Value::Array(
+                resource
+                    .rate_periods
+                    .iter()
+                    .map(|period| {
+                        Value::Object(vec![
+                            (
+                                "effective_from".to_string(),
+                                Value::String(period.effective_from.to_string()),
+                            ),
+                            (
+                                "cost_per_unit".to_string(),
+                                money_json(Some(period.cost_per_unit)),
+                            ),
+                        ])
+                    })
+                    .collect(),
+            ),
         ),
     ])
 }
@@ -1771,6 +1855,66 @@ mod tests {
         assert_eq!(loaded.activities[0].units_for(ResourceId(1)), 2_500);
         // 2500 bp × 12 500 minor units × 3 days / 10 000 = 9 375.
         assert_eq!(loaded.activities[0].resource_cost(&loaded.resources), 9_375);
+    }
+
+    #[test]
+    fn rate_tables_and_cost_overrides_round_trip() {
+        let start = date(2026, Month::January, 5);
+        let mut project = Project::new("Rates", start);
+        let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 10_000);
+        resource
+            .set_rate_periods(vec![
+                RatePeriod {
+                    effective_from: date(2026, Month::January, 10),
+                    cost_per_unit: 11_500,
+                },
+                RatePeriod {
+                    effective_from: date(2026, Month::February, 1),
+                    cost_per_unit: 12_000,
+                },
+            ])
+            .expect("valid table");
+        project.resources.push(resource);
+
+        let mut activity = Activity::new(ActivityId(1), "Pour", 3);
+        activity.resources = vec![ResourceId(1)];
+        activity.set_cost_override_for(ResourceId(1), Some(9_500));
+        project.activities.push(activity);
+
+        let text = export(&project);
+        assert!(text.contains("\"rate_periods\": ["));
+        assert!(text.contains("\"cost_overrides\": {"));
+        assert!(text.contains("\"effective_from\": \"2026-01-10\""));
+
+        let loaded = import(&text).expect("import");
+        assert_eq!(loaded.resources[0].rate_periods, project.resources[0].rate_periods);
+        assert_eq!(
+            loaded.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
+        assert_eq!(loaded, project);
+    }
+
+    #[test]
+    fn a_version_four_document_without_rate_members_still_loads() {
+        // A v4 document: no `rate_periods`, no `cost_overrides`, version 4.
+        let text = r#"{
+            "cadence": 4,
+            "project": {"name": "V4", "start_date": "2026-01-05",
+                        "workweek": [true, true, true, true, true, false, false]},
+            "activities": [
+                {"id": 1, "name": "A", "duration": 2, "resources": [1]}
+            ],
+            "relationships": [],
+            "resources": [
+                {"id": 1, "name": "Crew", "capacity": 1, "cost_per_unit": 100}
+            ],
+            "baselines": [], "lookahead_snapshots": [], "daily_notes": []
+        }"#;
+        let project = import(text).expect("import version 4");
+        assert_eq!(project.resources[0].cost_per_unit, 100);
+        assert!(project.resources[0].rate_periods.is_empty());
+        assert!(project.activities[0].assignment_cost_overrides.is_empty());
     }
 
     #[test]

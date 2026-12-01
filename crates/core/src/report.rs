@@ -26,7 +26,7 @@ use std::fmt::Write as _;
 use time::Date;
 
 use crate::engine::{evm_metrics, resource_conflicts, resource_histogram, schedule, Schedule};
-use crate::model::{Project, ResourceId};
+use crate::model::{Activity, Project, ResourceId};
 use crate::pdf::{paginate, Pdf, TextLine};
 
 /// Generate a Markdown report for `project` as of `status_date`.
@@ -183,21 +183,54 @@ fn resources_section(project: &Project, computed: &Schedule, report: &mut String
         );
     }
 
-    // Planned resource cost: only when at least one resource carries a rate,
-    // to keep the report quiet for projects without cost data.
+    // Planned resource cost: only when at least one resource carries a rate
+    // or a time-phased rate table, to keep the report quiet for projects
+    // without cost data.
     if project
         .resources
         .iter()
-        .any(|resource| resource.cost_per_unit != 0)
+        .any(|resource| resource.cost_per_unit != 0 || !resource.rate_periods.is_empty())
     {
         let total: i64 = project
             .activities
             .iter()
-            .map(|activity| activity.resource_cost(&project.resources))
+            .map(|activity| planned_activity_cost(project, activity))
             .fold(0i64, i64::saturating_add);
         let _ = writeln!(report);
         let _ = writeln!(report, "Planned resource cost: {}", money(total));
     }
+}
+
+/// Planned cost of one activity, in minor currency units.
+///
+/// A scheduled activity is charged per working day at the rate in effect on
+/// each day, so a time-phased rate table escalates mid-activity and a
+/// per-assignment override applies to that assignment only. An unscheduled
+/// activity has no days yet, so the flat duration computation covers it —
+/// for a project with no rate tables and no overrides the two agree exactly.
+fn planned_activity_cost(project: &Project, activity: &Activity) -> i64 {
+    let (Some(start), Some(finish)) = (activity.scheduled_start, activity.scheduled_finish) else {
+        return activity.resource_cost(&project.resources);
+    };
+    let calendar = match activity.calendar {
+        None => &project.calendar,
+        Some(id) => project
+            .calendars
+            .calendar(id)
+            .unwrap_or(&project.calendar),
+    };
+    let mut working_days = Vec::new();
+    let mut day = start;
+    while day <= finish {
+        if calendar.is_working_day(day) {
+            working_days.push(day);
+        }
+        match calendar.next_working_day_after(day) {
+            Ok(next) => day = next,
+            Err(_) => break,
+        }
+    }
+    activity.resource_cost_phased(&project.resources, &working_days)
 }
 
 fn earned_value_section(project: &Project, status_date: Date, report: &mut String) {
@@ -390,6 +423,61 @@ mod tests {
         }
         let report = project_report(&project, date(2026, Month::January, 9));
         assert!(report.contains("Planned resource cost:"));
+    }
+
+    #[test]
+    fn planned_resource_cost_follows_a_rate_escalation() {
+        use crate::model::RatePeriod;
+
+        let mut project = sample();
+        // The crew bills 100/day, escalating to 200/day from January 7th.
+        let crew = project.resources.get_mut(0).expect("sample has a crew");
+        crew.cost_per_unit = 100;
+        crew.set_rate_periods(vec![RatePeriod {
+            effective_from: date(2026, Month::January, 7),
+            cost_per_unit: 200,
+        }])
+        .expect("valid table");
+
+        // Survey works Jan 5-6 (2 days at 100), Pour also Jan 5-6 (2 days at
+        // 100), and Excavate is constrained to start Jan 8 (3 days at 200).
+        // Total = 2*100 + 2*100 + 3*200 = 1000.
+        let report = project_report(&project, date(2026, Month::January, 9));
+        assert!(
+            report.contains("Planned resource cost: 1000.00"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn an_escalation_alone_puts_the_cost_line_in_the_report() {
+        use crate::model::RatePeriod;
+
+        let mut project = sample();
+        // A zero base rate with a table still carries cost data.
+        let crew = project.resources.get_mut(0).expect("sample has a crew");
+        crew.cost_per_unit = 0;
+        crew.set_rate_periods(vec![RatePeriod {
+            effective_from: date(2026, Month::January, 7),
+            cost_per_unit: 200,
+        }])
+        .expect("valid table");
+        let report = project_report(&project, date(2026, Month::January, 9));
+        assert!(report.contains("Planned resource cost:"), "{report}");
+    }
+
+    #[test]
+    fn a_flat_project_reports_the_same_total_as_the_phased_one() {
+        let mut project = sample();
+        let crew = project.resources.get_mut(0).expect("sample has a crew");
+        crew.cost_per_unit = 250;
+        let report = project_report(&project, date(2026, Month::January, 9));
+        // Flat per-activity durations: Survey 2 days, Excavate 3 days,
+        // Pour 2 days at 250 => 7 * 250 = 1750.
+        assert!(
+            report.contains("Planned resource cost: 1750.00"),
+            "{report}"
+        );
     }
 
     #[test]

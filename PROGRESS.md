@@ -2732,4 +2732,4 @@ Changes vs v0.19.0:
 - **Vibecheck fixes**: `HttpProvider::from_config` now refuses `http://` for keyed providers (allows localhost/127.0.0.1/`*.local`); `dtolnay/rust-toolchain` SHA-pinned `df2a88e9fe4098bad09cb42c3dec7187f15861fc` in all 15 steps (7 files); `.gitignore` gained `.env`, `.env.*`, `!.env.example`; `shown_at` field removed from `ActiveToast`.
 - **Lockfile regenerated** for 0.20.0 minor bump (`GlobalSettings.show_driving_chain` field + semver precedent).
 
-Verification: CI run `46392554174` (PR #214 → main), release workflow `46410907213` in progress.
+Verification: CI run `46392554174` (PR #214 → main), release workflow `46410907213` completed successfully. All required CI checks green on main (run `46606734410`). Release assets: `cadence-linux-x86_64.deb`, `cadence-linux-aarch64.deb`, `cadence-macos-aarch64.dmg`, `cadence-windows-x86_64.msi`, `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig`, `cadence-sbom-cyclonedx`. PR #220 merged to main; v0.20.0 tag is ancestor of main — release is current.
