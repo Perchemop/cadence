@@ -4316,8 +4316,7 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui
-                                                                .input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
                                                         {
                                                             let new_name =
                                                                 self.table_edit_buffer
@@ -4378,8 +4377,7 @@ impl CadenceApp {
                                                             .desired_width(widths[col]),
                                                         );
                                                         if response.lost_focus()
-                                                            || ui
-                                                                .input(|i| i.key_pressed(egui::Key::Enter))
+                                                            || ui.input(|i| i.key_pressed(egui::Key::Enter))
                                                         {
                                                             if let Ok(days) =
                                                                 self.table_edit_buffer
