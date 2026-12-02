@@ -3,6 +3,21 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-02 — Time-phased cost rates verified green (v0.21.0)
+
+- **Verification: `=== CI RESULT: SUCCESS ===` — CI run `46844779980`,
+  head `4f2f66e` (PR #221 → main).** All 18 required checks green on four
+  platforms, plus Personal data scan, Lockfile, Security and CodeQL.
+- Slice scope: time-phased `RatePeriod` rate tables, per-assignment cost
+  overrides, schema v10→v11 (with the v11 step shared by every migration
+  path), JSON interchange v5, phased report costs charged from the computed
+  schedule, rate-table editor and cost-override fields in the GUI, AccessKit
+  assertions for both.
+- Verification fixes landed during the green run: report cost now bills from
+  the engine's schedule (escalations actually apply), `Cargo.lock` regenerated
+  for the 0.21.0 workspace bump, JSON v4-import fixture nested per the real
+  schema, and pre-v10 downgrade fixtures drop the v11 members.
+
 ## 2026-11-22 — Font stack repaired: Phosphor's ASCII placeholders neutralised, every weight reachable
 
 ### Root cause of the phase-2b evidence defect
