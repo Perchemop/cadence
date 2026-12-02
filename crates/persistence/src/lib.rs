@@ -702,9 +702,9 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
             supported: SCHEMA_VERSION,
         }),
     }?; // propagate any error from the version match
-       // Arms for versions 1–9 migrate straight through to version 10, which
-       // predates the rate-table additions. Apply the version-11 step to every
-       // file that just landed there so all paths reach the current schema.
+        // Arms for versions 1–9 migrate straight through to version 10, which
+        // predates the rate-table additions. Apply the version-11 step to every
+        // file that just landed there so all paths reach the current schema.
     let migrated: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if migrated == 10 {
         let transaction = connection.unchecked_transaction()?;
