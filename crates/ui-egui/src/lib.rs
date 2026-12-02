@@ -3877,9 +3877,10 @@ impl CadenceApp {
                                             .resource(resource_id)
                                             .map(|resource| resource.name.clone())
                                             .unwrap_or_else(|| resource_id.to_string());
-                                        let current = self.project.activity(id).and_then(|activity| {
-                                            activity.cost_override_for(resource_id)
-                                        });
+                                        let current =
+                                            self.project.activity(id).and_then(|activity| {
+                                                activity.cost_override_for(resource_id)
+                                            });
                                         let current_text = current.map(format_money);
                                         // `Some(value)` = a change is pending;
                                         // `None` = nothing to do this frame.
