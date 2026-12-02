@@ -3866,19 +3866,18 @@ impl CadenceApp {
                                         .activity(id)
                                         .map(|activity| activity.resources.clone())
                                         .unwrap_or_default();
-                                    let mut pending_override: Option<(
-                                        ActivityId,
-                                        ResourceId,
-                                        Option<i64>,
-                                    )> = None;
+                                    let mut pending_override: Option<(ActivityId, ResourceId, Option<i64>)> =
+                                        None;
                                     for &resource_id in &assigned {
                                         let resource_name = self
                                             .project
                                             .resource(resource_id)
                                             .map(|resource| resource.name.clone())
                                             .unwrap_or_else(|| resource_id.to_string());
-                                        let current =
-                                            self.project.activity(id).and_then(|activity| {
+                                        let current = self
+                                            .project
+                                            .activity(id)
+                                            .and_then(|activity| {
                                                 activity.cost_override_for(resource_id)
                                             });
                                         let current_text = current.map(format_money);
@@ -3893,8 +3892,7 @@ impl CadenceApp {
                                                 .or_insert_with(|| {
                                                     current_text.clone().unwrap_or_default()
                                                 });
-                                            let label =
-                                                ui.label(format!("{resource_name} override"));
+                                            let label = ui.label(format!("{resource_name} override"));
                                             let field = ui
                                                 .text_edit_singleline(entry)
                                                 .labelled_by(label.id)
@@ -4997,8 +4995,7 @@ impl CadenceApp {
                                 ui.label("Rate");
                                 ui.text_edit_singleline(rate_text)
                                     .labelled_by(rate_label.id);
-                                if ui
-                                    .button(egui_phosphor::regular::TRASH.to_string())
+                                if ui.button(egui_phosphor::regular::TRASH.to_string())
                                     .on_hover_text(format!("Remove rate period {}", index + 1))
                                     .clicked()
                                 {

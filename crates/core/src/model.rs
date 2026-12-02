@@ -2396,11 +2396,7 @@ mod tests {
 
         // An unassigned resource is ignored.
         activity.set_cost_override_for(ResourceId(2), Some(9_500));
-        assert!(
-            !activity
-                .assignment_cost_overrides
-                .contains_key(&ResourceId(2))
-        );
+        assert!(!activity.assignment_cost_overrides.contains_key(&ResourceId(2)));
     }
 
     #[test]
