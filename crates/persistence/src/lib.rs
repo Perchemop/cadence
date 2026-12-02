@@ -1,7 +1,7 @@
 //! SQLite project files for Cadence.
 //!
 //! A Cadence project file is an ordinary SQLite database. The schema is
-//! versioned with `PRAGMA user_version`; this build reads and writes version 10
+//! versioned with `PRAGMA user_version`; this build reads and writes version 11
 //! and migrates version 1 and later files in place.
 //!
 //! Saving runs in a single transaction that replaces the previous contents, so
@@ -17,8 +17,8 @@ use cadence_core::calendar_set::{CalendarId, CalendarSet};
 use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Calendar, Constraint,
     DailyNote, DailyNoteId, LinkType, LookaheadSnapshot, LookaheadSnapshotEntry,
-    LookaheadSnapshotId, ProductionEntry, ProductionEntryId, Project, Relationship, RelationshipId,
-    Resource, ResourceId, ResourceKind, FULL_UNITS,
+    LookaheadSnapshotId, ProductionEntry, ProductionEntryId, Project, RatePeriod, Relationship,
+    RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
 use cadence_core::settings::{CostRates, EvmDisplayPreference, ProjectSettings};
 use cadence_core::wbs::{WbsId, WbsTree};
@@ -27,7 +27,7 @@ use thiserror::Error;
 use time::{Date, Month};
 
 /// Project-file schema version written by this build.
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 const SCHEMA: &str = r#"
 CREATE TABLE project (
@@ -112,7 +112,16 @@ CREATE TABLE IF NOT EXISTS activity_resources (
     activity_id   INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
     resource_id   INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
     units         INTEGER NOT NULL DEFAULT 10000,
+    cost_override INTEGER,
     PRIMARY KEY (activity_id, resource_id)
+);
+
+CREATE TABLE IF NOT EXISTS resource_rate_periods (
+    resource_id    INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+    effective_from TEXT    NOT NULL,
+    cost_per_unit  INTEGER NOT NULL,
+    position       INTEGER NOT NULL,
+    PRIMARY KEY (resource_id, effective_from)
 );
 
 CREATE TABLE IF NOT EXISTS baselines (
@@ -192,6 +201,12 @@ pub enum PersistenceError {
 /// Result alias for persistence operations.
 pub type Result<T> = std::result::Result<T, PersistenceError>;
 
+/// Rows read back from `resources`: the resources and their rate-period rows.
+type ResourceRows = (Vec<Resource>, Vec<(ResourceId, Date, i64)>);
+
+/// Rows read back from `activity_resources`: units and optional overrides.
+type ActivityResourceRows = Vec<(ActivityId, ResourceId, u32, Option<i64>)>;
+
 /// Save `project` to the SQLite file at `path`, replacing any existing content.
 ///
 /// The file is created when it does not exist. The write is transactional: on
@@ -252,6 +267,30 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
 
 fn ensure_schema(connection: &Connection) -> Result<()> {
     let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    apply_schema_migration(connection, version)?;
+    ensure_project_settings_table(connection)?;
+    Ok(())
+}
+
+/// The version-11 additions: time-phased resource rate tables and
+/// per-assignment cost overrides. Existing files keep their data: every
+/// resource starts with an empty rate table (the flat `cost_per_unit` keeps
+/// applying) and every assignment starts with no override.
+///
+/// Shared by every migration path: files created by this build get it in
+/// [`SCHEMA`], files already at version 10 get it in the `10` arm, and files
+/// migrating from any earlier version are upgraded to version 10 by their arm
+/// and then receive it from the follow-up step in [`ensure_schema`].
+const V11_MIGRATION: &str = "ALTER TABLE activity_resources ADD COLUMN cost_override INTEGER;
+CREATE TABLE IF NOT EXISTS resource_rate_periods (
+    resource_id    INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+    effective_from TEXT    NOT NULL,
+    cost_per_unit  INTEGER NOT NULL,
+    position       INTEGER NOT NULL,
+    PRIMARY KEY (resource_id, effective_from)
+);";
+
+fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
     match version {
         0 => {
             // Create the schema and stamp the version in one transaction so an
@@ -648,13 +687,31 @@ fn ensure_schema(connection: &Connection) -> Result<()> {
             transaction.commit()?;
             Ok(())
         }
+        10 => {
+            // Version 11 adds time-phased resource rate tables and
+            // per-assignment cost overrides (see `V11_MIGRATION`).
+            let transaction = connection.unchecked_transaction()?;
+            transaction.execute_batch(V11_MIGRATION)?;
+            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            transaction.commit()?;
+            Ok(())
+        }
         SCHEMA_VERSION => Ok(()),
         found => Err(PersistenceError::UnsupportedVersion {
             found,
             supported: SCHEMA_VERSION,
         }),
     }?; // propagate any error from the version match
-    ensure_project_settings_table(connection)?;
+        // Arms for versions 1–9 migrate straight through to version 10, which
+        // predates the rate-table additions. Apply the version-11 step to every
+        // file that just landed there so all paths reach the current schema.
+    let migrated: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if migrated == 10 {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(V11_MIGRATION)?;
+        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.commit()?;
+    }
     Ok(())
 }
 
@@ -772,6 +829,7 @@ fn clear_project(transaction: &rusqlite::Transaction<'_>) -> Result<()> {
          DELETE FROM baseline_snapshots;
          DELETE FROM baselines;
          DELETE FROM activity_resources;
+         DELETE FROM resource_rate_periods;
          DELETE FROM resources;
          DELETE FROM relationships;
          DELETE FROM activities;
@@ -904,17 +962,31 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
                 resource.cost_per_unit,
             ],
         )?;
+        for (position, period) in resource.rate_periods.iter().enumerate() {
+            transaction.execute(
+                "INSERT INTO resource_rate_periods
+                     (resource_id, effective_from, cost_per_unit, position)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    to_sql_id(resource.id.0, "resource")?,
+                    period.effective_from.to_string(),
+                    period.cost_per_unit,
+                    position as i64,
+                ],
+            )?;
+        }
     }
 
     for activity in &project.activities {
         for &resource_id in &activity.resources {
             transaction.execute(
-                "INSERT INTO activity_resources (activity_id, resource_id, units)
-                 VALUES (?1, ?2, ?3)",
+                "INSERT INTO activity_resources (activity_id, resource_id, units, cost_override)
+                 VALUES (?1, ?2, ?3, ?4)",
                 params![
                     to_sql_id(activity.id.0, "activity")?,
                     to_sql_id(resource_id.0, "resource")?,
                     i64::from(activity.units_for(resource_id)),
+                    activity.cost_override_for(resource_id),
                 ],
             )?;
         }
@@ -1033,7 +1105,7 @@ fn read_project(connection: &Connection) -> Result<Project> {
     let wbs = read_wbs(connection)?;
     let activities = read_activities(connection)?;
     let relationships = read_relationships(connection)?;
-    let resources = read_resources(connection)?;
+    let (resources, rate_periods) = read_resources(connection)?;
     let activity_resources = read_activity_resources(connection)?;
     let baselines = read_baselines(connection)?;
     let baseline_snapshots = read_baseline_snapshots(connection)?;
@@ -1045,11 +1117,22 @@ fn read_project(connection: &Connection) -> Result<Project> {
     project.activities = activities;
     project.relationships = relationships;
     project.resources = resources;
-    for (activity_id, resource_id, units) in activity_resources {
+    for (resource_id, effective_from, cost_per_unit) in rate_periods {
+        if let Some(resource) = project.resource_mut(resource_id) {
+            resource.rate_periods.push(RatePeriod {
+                effective_from,
+                cost_per_unit,
+            });
+        }
+    }
+    for (activity_id, resource_id, units, cost_override) in activity_resources {
         if let Some(activity) = project.activity_mut(activity_id) {
             activity.resources.push(resource_id);
             if units != FULL_UNITS {
                 activity.set_units_for(resource_id, units);
+            }
+            if let Some(cost_override) = cost_override {
+                activity.set_cost_override_for(resource_id, Some(cost_override));
             }
         }
     }
@@ -1416,7 +1499,7 @@ fn read_relationships(connection: &Connection) -> Result<Vec<Relationship>> {
     Ok(relationships)
 }
 
-fn read_resources(connection: &Connection) -> Result<Vec<Resource>> {
+fn read_resources(connection: &Connection) -> Result<ResourceRows> {
     let rows = collect_rows(
         connection,
         "SELECT id, name, kind, capacity, cost_per_unit FROM resources ORDER BY id",
@@ -1452,27 +1535,53 @@ fn read_resources(connection: &Connection) -> Result<Vec<Resource>> {
             kind,
             capacity: capacity.max(1),
             cost_per_unit,
+            rate_periods: Vec::new(),
         });
     }
-    Ok(resources)
+
+    // Time-phased rate tables: rows ordered by resource and effective date.
+    let period_rows = collect_rows(
+        connection,
+        "SELECT resource_id, effective_from, cost_per_unit
+         FROM resource_rate_periods
+         ORDER BY resource_id, effective_from",
+        |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        },
+    )?;
+    let mut periods = Vec::with_capacity(period_rows.len());
+    for (resource_id, effective_from, cost_per_unit) in period_rows {
+        let resource_id = from_sql_id(resource_id, "resource")?;
+        periods.push((
+            ResourceId(resource_id),
+            parse_date(&effective_from)?,
+            cost_per_unit,
+        ));
+    }
+    Ok((resources, periods))
 }
 
-fn read_activity_resources(connection: &Connection) -> Result<Vec<(ActivityId, ResourceId, u32)>> {
+fn read_activity_resources(connection: &Connection) -> Result<ActivityResourceRows> {
     let rows = collect_rows(
         connection,
-        "SELECT activity_id, resource_id, units FROM activity_resources
+        "SELECT activity_id, resource_id, units, cost_override FROM activity_resources
          ORDER BY activity_id, resource_id",
         |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, i64>(1)?,
                 row.get::<_, i64>(2)?,
+                row.get::<_, Option<i64>>(3)?,
             ))
         },
     )?;
 
     let mut assignments = Vec::with_capacity(rows.len());
-    for (activity_id, resource_id, units) in rows {
+    for (activity_id, resource_id, units, cost_override) in rows {
         let activity_id = from_sql_id(activity_id, "activity")?;
         let units = u32::try_from(units).map_err(|_| {
             PersistenceError::InvalidData(format!(
@@ -1483,6 +1592,7 @@ fn read_activity_resources(connection: &Connection) -> Result<Vec<(ActivityId, R
             ActivityId(activity_id),
             ResourceId(from_sql_id(resource_id, "resource")?),
             units,
+            cost_override,
         ));
     }
     Ok(assignments)
@@ -2008,6 +2118,78 @@ mod tests {
     }
 
     #[test]
+    fn rate_tables_and_cost_overrides_round_trip() {
+        use cadence_core::model::RatePeriod;
+
+        let dir = TempDir::new();
+        let path = dir.file("rates.cadence");
+        let mut project = sample_project();
+        project.resources[0].rate_periods = vec![
+            RatePeriod {
+                effective_from: date(1),
+                cost_per_unit: 11_000,
+            },
+            RatePeriod {
+                effective_from: date(15),
+                cost_per_unit: 12_500,
+            },
+        ];
+        project.activities[1].set_cost_override_for(ResourceId(2), Some(9_500));
+
+        save_project(&project, &path).expect("save project");
+        let loaded = load_project(&path).expect("load project");
+
+        assert_eq!(loaded.resources[0].rate_periods.len(), 2);
+        assert_eq!(
+            loaded.resources[0].rate_periods,
+            project.resources[0].rate_periods
+        );
+        assert!(loaded.resources[1].rate_periods.is_empty());
+        assert_eq!(
+            loaded.activities[1].cost_override_for(ResourceId(2)),
+            Some(9_500)
+        );
+        assert_eq!(
+            loaded.activities[1].assignment_cost_overrides,
+            project.activities[1].assignment_cost_overrides
+        );
+        assert_eq!(loaded, project);
+    }
+
+    #[test]
+    fn a_v10_project_file_migrates_to_v11_with_its_data_intact() {
+        let dir = TempDir::new();
+        let path = dir.file("v10.cadence");
+        let mut project = sample_project();
+        project.resources[0].cost_per_unit = 7_500;
+        project.activities[1].set_units_for(ResourceId(2), 2_500);
+        save_project(&project, &path).expect("save project");
+
+        // Stamp the file back to version 10 and drop the v11 columns, which
+        // is exactly what a v10 build wrote.
+        let connection = Connection::open(&path).expect("open copied file");
+        connection
+            .execute_batch(
+                "ALTER TABLE activity_resources DROP COLUMN cost_override;
+                 DROP TABLE resource_rate_periods;
+                 PRAGMA user_version = 10;",
+            )
+            .expect("downgrade to v10");
+        drop(connection);
+
+        let loaded = load_project(&path).expect("load migrated project");
+        assert_eq!(loaded.resources[0].cost_per_unit, 7_500);
+        assert!(loaded.resources[0].rate_periods.is_empty());
+        assert_eq!(loaded.activities[1].units_for(ResourceId(2)), 2_500);
+        assert!(loaded.activities[1].assignment_cost_overrides.is_empty());
+
+        // Re-saving stamps v11 and the roundtrip is exact.
+        save_project(&loaded, &path).expect("save migrated project");
+        let reloaded = load_project(&path).expect("reload project");
+        assert_eq!(reloaded, loaded);
+    }
+
+    #[test]
     fn activity_cost_fields_round_trip() {
         let dir = TempDir::new();
         let path = dir.file("costs.cadence");
@@ -2129,6 +2311,8 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN location;
                      ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
+                     ALTER TABLE activity_resources DROP COLUMN cost_override;
+                     DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 1;",
                 )
                 .expect("downgrade schema");
@@ -2433,6 +2617,8 @@ mod tests {
                  ALTER TABLE activities DROP COLUMN location;
                  ALTER TABLE resources DROP COLUMN cost_per_unit;
                  ALTER TABLE activity_resources DROP COLUMN units;
+                 ALTER TABLE activity_resources DROP COLUMN cost_override;
+                 DROP TABLE IF EXISTS resource_rate_periods;
                  PRAGMA user_version = 4;",
             )
             .expect("downgrade");
@@ -2457,6 +2643,8 @@ mod tests {
                 .execute_batch(
                     "ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
+                     ALTER TABLE activity_resources DROP COLUMN cost_override;
+                     DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 9;",
                 )
                 .expect("downgrade schema");
@@ -2507,7 +2695,7 @@ mod tests {
             let version: i64 = connection
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .expect("read version");
-            assert_eq!(version, 10);
+            assert_eq!(version, 11);
         }
 
         save_project(&project, &path).expect("save after migration");

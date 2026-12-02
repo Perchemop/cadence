@@ -15,16 +15,19 @@ use cadence_assistant::{
     ProposedChange,
 };
 use cadence_commands::{
-    AddResourceToActivity, AssignActivityWbs, CaptureBaseline, CommandStack, CreateCalendar,
-    CreateRelationship, CreateResource, DeleteCalendar, DeleteDailyNote, DeleteProduction,
-    DeleteRelationship, DeleteResource, RemoveBaseline, RemoveLookaheadSnapshot,
+    AddResourceToActivity, AssignActivityWbs, CaptureBaseline, Command, CommandStack,
+    CreateCalendar, CreateRelationship, CreateResource, DeleteCalendar, DeleteDailyNote,
+    DeleteProduction, DeleteRelationship, DeleteResource, RemoveBaseline, RemoveLookaheadSnapshot,
     RemoveResourceFromActivity, RenameActivity, RenameCalendar, RenameResource,
     SetActivityActualCost, SetActivityActualDates, SetActivityBudget, SetActivityCalendar,
     SetActivityConstraint, SetActivityDuration, SetActivityLocation, SetActivityOwner,
     SetActivityProgress, SetActivityPromise, SetCalendarDefinition, SetRelationshipLag,
     SetRelationshipType, SetResourceCapacity, SetResourceKind,
 };
-use cadence_commands::{SetAssignmentUnits, SetResourceCostRate};
+use cadence_commands::{
+    ClearAssignmentCostOverride, SetAssignmentCostOverride, SetAssignmentUnits,
+    SetResourceCostRate, SetResourceRatePeriods,
+};
 use cadence_core::audit::{audit, AuditConfig, AuditReport, CheckOutcome, Finding};
 use cadence_core::settings::SettingsContext;
 
@@ -618,6 +621,14 @@ pub struct CadenceApp {
     resource_capacity_buffer: String,
     resource_cost_rate_buffer: String,
     assignment_units_buffers: BTreeMap<(ActivityId, ResourceId), String>,
+    /// Draft rows of the selected resource's rate table, one (date, rate)
+    /// pair per period. Edited in place and committed as a single
+    /// [`SetResourceRatePeriods`] command, so the whole table edit undoes as
+    /// one step.
+    rate_period_buffers: Vec<(String, String)>,
+    /// Per-assignment cost-override buffers, keyed like
+    /// [`Self::assignment_units_buffers`]. An empty buffer means no override.
+    assignment_cost_override_buffers: BTreeMap<(ActivityId, ResourceId), String>,
     leveling_report: Option<String>,
     selected_baseline: Option<BaselineId>,
     baseline_name_buffer: String,
@@ -800,6 +811,21 @@ impl CadenceApp {
     }
 
     /// Select the top-level view to show (used by embedding hosts and tests).
+    /// Select an activity programmatically, loading its inspector buffers.
+    ///
+    /// Public seam for headless tests (the a11y harness and the evidence
+    /// renders), matching [`Self::set_view_mode`] and
+    /// [`Self::set_update_checks_enabled`].
+    pub fn select_activity(&mut self, id: ActivityId) {
+        self.select(id);
+    }
+
+    /// Select a resource programmatically, loading the resource-editor and
+    /// rate-table buffers. Public seam for headless tests.
+    pub fn select_resource_for_tests(&mut self, id: ResourceId) {
+        self.select_resource(id);
+    }
+
     pub fn set_view_mode(&mut self, mode: ViewMode) {
         self.view_mode = mode;
     }
@@ -917,6 +943,8 @@ impl CadenceApp {
             resource_capacity_buffer: "1".to_string(),
             resource_cost_rate_buffer: "0".to_string(),
             assignment_units_buffers: BTreeMap::new(),
+            rate_period_buffers: Vec::new(),
+            assignment_cost_override_buffers: BTreeMap::new(),
             leveling_report: None,
             selected_baseline: None,
             baseline_name_buffer: String::new(),
@@ -1823,6 +1851,55 @@ impl CadenceApp {
             self.resource_capacity_buffer = resource.capacity.to_string();
             self.resource_cost_rate_buffer = format_money(resource.cost_per_unit);
             self.resource_kind_index = resource_kind_index(resource.kind);
+            self.rate_period_buffers = resource
+                .rate_periods
+                .iter()
+                .map(|period| {
+                    (
+                        period.effective_from.to_string(),
+                        format_money(period.cost_per_unit),
+                    )
+                })
+                .collect();
+        }
+    }
+
+    /// Commit the rate-table draft through one undoable command. A row with
+    /// an unparseable date or rate is reported and blocks the commit; an
+    /// empty draft clears the table.
+    fn apply_rate_periods(&mut self) {
+        let Some(id) = self.selected_resource else {
+            return;
+        };
+        let mut periods = Vec::new();
+        for (date_text, rate_text) in &self.rate_period_buffers {
+            let Some(effective_from) = parse_date(date_text.trim()) else {
+                self.set_status(format!(
+                    "Rate period date \"{date_text}\" must be YYYY-MM-DD"
+                ));
+                return;
+            };
+            let Some(cost_per_unit) = parse_money(rate_text.trim()) else {
+                self.set_status(format!(
+                    "Rate period amount \"{rate_text}\" must be a number"
+                ));
+                return;
+            };
+            periods.push(cadence_core::model::RatePeriod {
+                effective_from,
+                cost_per_unit,
+            });
+        }
+        match self.stack.execute(
+            &mut self.project,
+            Box::new(SetResourceRatePeriods { id, periods }),
+        ) {
+            Ok(()) => {
+                self.status_message = None;
+                self.recompute();
+                self.select_resource(id);
+            }
+            Err(error) => self.set_status(error),
         }
     }
 
@@ -3778,6 +3855,113 @@ impl CadenceApp {
                                         self.apply_edits();
                                     }
 
+                                    // Per-assignment cost overrides: what each
+                                    // assigned resource charges on this
+                                    // activity instead of its own rate. An
+                                    // empty field clears the override.
+                                    let icon_cost = egui_phosphor::regular::COINS;
+                                    section(ui, icon_cost, "Cost overrides");
+                                    let assigned: Vec<ResourceId> = self
+                                        .project
+                                        .activity(id)
+                                        .map(|activity| activity.resources.clone())
+                                        .unwrap_or_default();
+                                    let mut pending_override: Option<(
+                                        ActivityId,
+                                        ResourceId,
+                                        Option<i64>,
+                                    )> = None;
+                                    for &resource_id in &assigned {
+                                        let resource_name = self
+                                            .project
+                                            .resource(resource_id)
+                                            .map(|resource| resource.name.clone())
+                                            .unwrap_or_else(|| resource_id.to_string());
+                                        let current =
+                                            self.project.activity(id).and_then(|activity| {
+                                                activity.cost_override_for(resource_id)
+                                            });
+                                        let current_text = current.map(format_money);
+                                        // `Some(value)` = a change is pending;
+                                        // `None` = nothing to do this frame.
+                                        let mut pending: Option<Option<i64>> = None;
+                                        let mut bad_override = false;
+                                        {
+                                            let entry = self
+                                                .assignment_cost_override_buffers
+                                                .entry((id, resource_id))
+                                                .or_insert_with(|| {
+                                                    current_text.clone().unwrap_or_default()
+                                                });
+                                            let label =
+                                                ui.label(format!("{resource_name} override"));
+                                            let field = ui
+                                                .text_edit_singleline(entry)
+                                                .labelled_by(label.id)
+                                                .on_hover_text(
+                                                    "Rate charged per unit per working day on \
+                                                     this activity only; empty uses the \
+                                                     resource's rate",
+                                                );
+                                            // Read and commit the typed value while
+                                            // the buffer borrow is alive, before
+                                            // any resync can overwrite it.
+                                            if field.lost_focus() {
+                                                let text = entry.trim().to_string();
+                                                if text.is_empty() {
+                                                    if current.is_some() {
+                                                        pending = Some(None);
+                                                    }
+                                                } else if let Some(rate) = parse_money(&text) {
+                                                    if Some(rate) != current {
+                                                        pending = Some(Some(rate));
+                                                    }
+                                                } else {
+                                                    bad_override = true;
+                                                }
+                                            }
+                                            // Only resync when the field is not
+                                            // being edited, so the typed value
+                                            // survives to the next frame.
+                                            if !field.has_focus() && pending.is_none() {
+                                                let model_text = current_text.unwrap_or_default();
+                                                if *entry != model_text {
+                                                    *entry = model_text;
+                                                }
+                                            }
+                                        }
+                                        if bad_override {
+                                            self.set_status(
+                                                "Cost override must be a number (or empty).",
+                                            );
+                                        }
+                                        if let Some(rate) = pending {
+                                            pending_override = Some((id, resource_id, rate));
+                                        }
+                                    }
+                                    if let Some((activity_id, resource_id, override_rate)) =
+                                        pending_override
+                                    {
+                                        let command: Box<dyn Command> = match override_rate {
+                                            Some(rate) => Box::new(SetAssignmentCostOverride {
+                                                activity_id,
+                                                resource_id,
+                                                cost_per_unit: rate,
+                                            }),
+                                            None => Box::new(ClearAssignmentCostOverride {
+                                                activity_id,
+                                                resource_id,
+                                            }),
+                                        };
+                                        match self.stack.execute(&mut self.project, command) {
+                                            Ok(()) => {
+                                                self.status_message = None;
+                                                self.recompute();
+                                            }
+                                            Err(error) => self.set_status(error),
+                                        }
+                                    }
+
                                     let links_section = section(ui, icon_links, "Relationships");
                                     ComboBox::from_id_salt("relationship_select")
                                         .selected_text(
@@ -4795,6 +4979,45 @@ impl CadenceApp {
                         let rate_label = ui.label("Cost rate per unit (per working day)");
                         ui.text_edit_singleline(&mut self.resource_cost_rate_buffer)
                             .labelled_by(rate_label.id);
+
+                        // Time-phased rate table: dated rows billed from each
+                        // effective date; the flat rate above covers earlier
+                        // days. Committed as one undoable command.
+                        ui.separator();
+                        ui.heading("Rate table (time-phased)");
+                        let mut remove_period: Option<usize> = None;
+                        for (index, (date_text, rate_text)) in
+                            self.rate_period_buffers.iter_mut().enumerate()
+                        {
+                            ui.horizontal(|ui| {
+                                ui.label(format!("{}. ", index + 1));
+                                let date_label = ui.label("From");
+                                ui.text_edit_singleline(date_text)
+                                    .labelled_by(date_label.id);
+                                ui.label("Rate");
+                                ui.text_edit_singleline(rate_text)
+                                    .labelled_by(rate_label.id);
+                                if ui
+                                    .button(egui_phosphor::regular::TRASH.to_string())
+                                    .on_hover_text(format!("Remove rate period {}", index + 1))
+                                    .clicked()
+                                {
+                                    remove_period = Some(index);
+                                }
+                            });
+                        }
+                        if let Some(index) = remove_period {
+                            self.rate_period_buffers.remove(index);
+                        }
+                        if ui.button("Add rate period").clicked() {
+                            self.rate_period_buffers
+                                .push((String::new(), "0".to_string()));
+                        }
+                        if self.selected_resource.is_some()
+                            && ui.button("Apply rate table").clicked()
+                        {
+                            self.apply_rate_periods();
+                        }
 
                         if ui.button("Add resource").clicked() {
                             self.create_resource();

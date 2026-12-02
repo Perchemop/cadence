@@ -14,8 +14,8 @@ use cadence_core::engine::{capture_baseline, capture_lookahead_snapshot, schedul
 use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Calendar, Constraint,
     DailyNote, DailyNoteId, LinkType, LookaheadSnapshot, LookaheadSnapshotEntry,
-    LookaheadSnapshotId, ProductionEntry, ProductionEntryId, Project, Relationship, RelationshipId,
-    Resource, ResourceId, ResourceKind,
+    LookaheadSnapshotId, ProductionEntry, ProductionEntryId, Project, RatePeriod, Relationship,
+    RelationshipId, Resource, ResourceId, ResourceKind,
 };
 use cadence_core::settings::{GlobalSettings, ToolSettings, ViewSettings};
 use cadence_core::wbs::{WbsId, WbsNode};
@@ -1071,14 +1071,17 @@ impl Command for RemoveResourceFromActivity {
             ));
         };
         let units = activity.assignment_units.get(&self.resource_id).copied();
+        let cost_override = activity.cost_override_for(self.resource_id);
         activity.resources.remove(index);
         activity.assignment_units.remove(&self.resource_id);
+        activity.assignment_cost_overrides.remove(&self.resource_id);
         activity.clear_schedule();
         Ok(Box::new(RestoreResourceOnActivity {
             activity_id: self.activity_id,
             resource_id: self.resource_id,
             index,
             units,
+            cost_override,
         }))
     }
 }
@@ -1094,6 +1097,8 @@ pub struct RestoreResourceOnActivity {
     pub index: usize,
     /// Unit override the assignment carried, if any.
     pub units: Option<u32>,
+    /// Cost override the assignment carried, if any.
+    pub cost_override: Option<i64>,
 }
 
 impl Command for RestoreResourceOnActivity {
@@ -1119,6 +1124,9 @@ impl Command for RestoreResourceOnActivity {
         if let Some(units) = self.units {
             activity.set_units_for(self.resource_id, units);
         }
+        if let Some(cost_override) = self.cost_override {
+            activity.set_cost_override_for(self.resource_id, Some(cost_override));
+        }
         activity.clear_schedule();
         Ok(Box::new(RemoveResourceFromActivity {
             activity_id: self.activity_id,
@@ -1136,6 +1144,8 @@ pub struct RemovedAssignment {
     pub index: usize,
     /// Unit override the assignment carried, if any.
     pub units: Option<u32>,
+    /// Cost override the assignment carried, if any.
+    pub cost_override: Option<i64>,
 }
 
 /// Add a resource to the project dictionary.
@@ -1168,6 +1178,7 @@ impl Command for CreateResource {
             kind: self.kind,
             capacity: self.capacity.max(1),
             cost_per_unit: 0,
+            rate_periods: Vec::new(),
         });
         Ok(Box::new(DeleteResource { id: self.id }))
     }
@@ -1198,13 +1209,16 @@ impl Command for DeleteResource {
         for activity in &mut project.activities {
             if let Some(index) = activity.resources.iter().position(|&id| id == self.id) {
                 let units = activity.assignment_units.get(&self.id).copied();
+                let cost_override = activity.cost_override_for(self.id);
                 activity.resources.remove(index);
                 activity.assignment_units.remove(&self.id);
+                activity.assignment_cost_overrides.remove(&self.id);
                 activity.clear_schedule();
                 assignments.push(RemovedAssignment {
                     activity_id: activity.id,
                     index,
                     units,
+                    cost_override,
                 });
             }
         }
@@ -1250,6 +1264,9 @@ impl Command for RestoreResource {
             activity.resources.insert(index, id);
             if let Some(units) = assignment.units {
                 activity.set_units_for(id, units);
+            }
+            if let Some(cost_override) = assignment.cost_override {
+                activity.set_cost_override_for(id, Some(cost_override));
             }
             activity.clear_schedule();
         }
@@ -1459,6 +1476,164 @@ impl Command for SetAssignmentUnitsUndo {
             activity_id: self.activity_id,
             resource_id: self.resource_id,
             previous: current,
+        }))
+    }
+}
+
+/// Replace a resource's time-phased rate table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetResourceRatePeriods {
+    /// Resource to update.
+    pub id: ResourceId,
+    /// The new table. Sorted by `effective_from` on apply; a negative rate or
+    /// a duplicate effective date is rejected with the previous table intact.
+    pub periods: Vec<RatePeriod>,
+}
+
+impl Command for SetResourceRatePeriods {
+    fn description(&self) -> String {
+        format!(
+            "set {} rate period(s) on resource {}",
+            self.periods.len(),
+            self.id
+        )
+    }
+
+    fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
+        let Some(resource) = project.resource_mut(self.id) else {
+            return Err(format!("resource {} does not exist", self.id));
+        };
+        // Take the old table out so `set_rate_periods` replaces it cleanly;
+        // on a rejected table the old one goes back, because redo re-applies
+        // this very command and `self.periods` must stay untouched.
+        let previous = std::mem::take(&mut resource.rate_periods);
+        match resource.set_rate_periods(self.periods.clone()) {
+            Ok(()) => Ok(Box::new(SetResourceRatePeriods {
+                id: self.id,
+                periods: previous,
+            })),
+            Err(error) => {
+                resource.rate_periods = previous;
+                Err(error)
+            }
+        }
+    }
+}
+
+/// Set the per-assignment cost override one activity pays for one resource.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetAssignmentCostOverride {
+    /// Activity holding the assignment.
+    pub activity_id: ActivityId,
+    /// Assigned resource.
+    pub resource_id: ResourceId,
+    /// New override rate, in minor currency units per whole unit per working
+    /// day. A negative value is rejected.
+    pub cost_per_unit: i64,
+}
+
+impl Command for SetAssignmentCostOverride {
+    fn description(&self) -> String {
+        format!(
+            "set cost override of resource {} on activity {} to {}",
+            self.resource_id, self.activity_id, self.cost_per_unit
+        )
+    }
+
+    fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
+        if self.cost_per_unit < 0 {
+            return Err("cost override must not be negative".to_string());
+        }
+        let Some(activity) = project.activity_mut(self.activity_id) else {
+            return Err(format!("activity {} does not exist", self.activity_id));
+        };
+        if !activity.has_resource(self.resource_id) {
+            return Err(format!(
+                "activity {} does not have resource {}",
+                self.activity_id, self.resource_id
+            ));
+        }
+        let previous = activity.cost_override_for(self.resource_id);
+        activity.set_cost_override_for(self.resource_id, Some(self.cost_per_unit));
+        Ok(Box::new(SetAssignmentCostOverrideUndo {
+            activity_id: self.activity_id,
+            resource_id: self.resource_id,
+            previous,
+        }))
+    }
+}
+
+/// Undo for [`SetAssignmentCostOverride`]: restore the previous override (or
+/// the absence of one).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetAssignmentCostOverrideUndo {
+    /// Activity holding the assignment.
+    pub activity_id: ActivityId,
+    /// Assigned resource.
+    pub resource_id: ResourceId,
+    /// Override that was present before the change, if any.
+    pub previous: Option<i64>,
+}
+
+impl Command for SetAssignmentCostOverrideUndo {
+    fn description(&self) -> String {
+        format!(
+            "restore cost override of resource {} on activity {}",
+            self.resource_id, self.activity_id
+        )
+    }
+
+    fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
+        let Some(activity) = project.activity_mut(self.activity_id) else {
+            return Err(format!("activity {} does not exist", self.activity_id));
+        };
+        // Capture the override being replaced so the returned command can put
+        // it back; `set_cost_override_for` keeps the map sparse and ignores
+        // an unassigned resource, which makes this idempotent.
+        let current = activity.cost_override_for(self.resource_id);
+        activity.set_cost_override_for(self.resource_id, self.previous);
+        Ok(Box::new(SetAssignmentCostOverrideUndo {
+            activity_id: self.activity_id,
+            resource_id: self.resource_id,
+            previous: current,
+        }))
+    }
+}
+
+/// Remove the per-assignment cost override from one assignment, so the
+/// resource's own rate applies again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClearAssignmentCostOverride {
+    /// Activity holding the assignment.
+    pub activity_id: ActivityId,
+    /// Assigned resource.
+    pub resource_id: ResourceId,
+}
+
+impl Command for ClearAssignmentCostOverride {
+    fn description(&self) -> String {
+        format!(
+            "clear cost override of resource {} on activity {}",
+            self.resource_id, self.activity_id
+        )
+    }
+
+    fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
+        let Some(activity) = project.activity_mut(self.activity_id) else {
+            return Err(format!("activity {} does not exist", self.activity_id));
+        };
+        if !activity.has_resource(self.resource_id) {
+            return Err(format!(
+                "activity {} does not have resource {}",
+                self.activity_id, self.resource_id
+            ));
+        }
+        let previous = activity.cost_override_for(self.resource_id);
+        activity.set_cost_override_for(self.resource_id, None);
+        Ok(Box::new(SetAssignmentCostOverrideUndo {
+            activity_id: self.activity_id,
+            resource_id: self.resource_id,
+            previous,
         }))
     }
 }
@@ -4443,6 +4618,172 @@ mod tests {
             }),
         );
         assert!(negative.is_err());
+    }
+
+    #[test]
+    fn set_resource_rate_periods_is_reversible_and_validates() {
+        let mut stack = CommandStack::new();
+        let mut project = project();
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(CreateResource {
+                id: ResourceId(1),
+                name: "Crew".to_string(),
+                kind: ResourceKind::Labour,
+                capacity: 1,
+            }),
+        );
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(SetResourceRatePeriods {
+                id: ResourceId(1),
+                periods: vec![RatePeriod {
+                    effective_from: jan(10),
+                    cost_per_unit: 1_200,
+                }],
+            }),
+        );
+        assert_eq!(project.resources[0].rate_periods.len(), 1);
+        assert_eq!(project.resources[0].rate_periods[0].cost_per_unit, 1_200);
+
+        stack.undo(&mut project).expect("undo table");
+        assert!(project.resources[0].rate_periods.is_empty());
+
+        stack.redo(&mut project).expect("redo table");
+        assert_eq!(project.resources[0].rate_periods.len(), 1);
+
+        // A negative rate is rejected and the table is untouched.
+        let negative = stack.execute(
+            &mut project,
+            Box::new(SetResourceRatePeriods {
+                id: ResourceId(1),
+                periods: vec![RatePeriod {
+                    effective_from: jan(20),
+                    cost_per_unit: -5,
+                }],
+            }),
+        );
+        assert!(negative.is_err());
+        assert_eq!(project.resources[0].rate_periods.len(), 1);
+        assert_eq!(project.resources[0].rate_periods[0].cost_per_unit, 1_200);
+
+        // A missing resource is rejected.
+        let missing = stack.execute(
+            &mut project,
+            Box::new(SetResourceRatePeriods {
+                id: ResourceId(9),
+                periods: Vec::new(),
+            }),
+        );
+        assert!(missing.is_err());
+    }
+
+    #[test]
+    fn assignment_cost_override_set_clear_undo_and_lifecycle() {
+        let mut stack = CommandStack::new();
+        let mut project = project();
+        let activity = add_activity(&mut stack, &mut project, 1, "A", 2);
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(CreateResource {
+                id: ResourceId(1),
+                name: "Crew".to_string(),
+                kind: ResourceKind::Labour,
+                capacity: 1,
+            }),
+        );
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(AddResourceToActivity {
+                activity_id: activity,
+                resource_id: ResourceId(1),
+            }),
+        );
+
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(SetAssignmentCostOverride {
+                activity_id: activity,
+                resource_id: ResourceId(1),
+                cost_per_unit: 9_500,
+            }),
+        );
+        assert_eq!(
+            project.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
+
+        stack.undo(&mut project).expect("undo override");
+        assert_eq!(project.activities[0].cost_override_for(ResourceId(1)), None);
+
+        stack.redo(&mut project).expect("redo override");
+        assert_eq!(
+            project.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
+
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(ClearAssignmentCostOverride {
+                activity_id: activity,
+                resource_id: ResourceId(1),
+            }),
+        );
+        assert_eq!(project.activities[0].cost_override_for(ResourceId(1)), None);
+
+        stack.undo(&mut project).expect("undo clear");
+        assert_eq!(
+            project.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
+
+        // A negative override is rejected.
+        let negative = stack.execute(
+            &mut project,
+            Box::new(SetAssignmentCostOverride {
+                activity_id: activity,
+                resource_id: ResourceId(1),
+                cost_per_unit: -1,
+            }),
+        );
+        assert!(negative.is_err());
+
+        // Removing the assignment removes the override, and undo restores it.
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(RemoveResourceFromActivity {
+                activity_id: activity,
+                resource_id: ResourceId(1),
+            }),
+        );
+        assert!(project.activities[0].assignment_cost_overrides.is_empty());
+        stack.undo(&mut project).expect("undo remove");
+        assert_eq!(
+            project.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
+
+        // Deleting the resource removes the override too, and undo restores it.
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(DeleteResource { id: ResourceId(1) }),
+        );
+        assert!(project.activities[0].assignment_cost_overrides.is_empty());
+        stack.undo(&mut project).expect("undo delete");
+        assert_eq!(
+            project.activities[0].cost_override_for(ResourceId(1)),
+            Some(9_500)
+        );
     }
 
     #[test]

@@ -228,8 +228,10 @@ Progress-driven rescheduling remains queued in v0.3.x below.
       `cost_per_unit`, units-aware over-allocation and leveling, a planned
       resource-cost roll-up, schema v10, the `SetAssignmentUnits` /
       `SetResourceCostRate` commands and GUI editing.
-- [ ] Time-phased resource cost rate tables and per-assignment cost overrides
-      (deferred from D25; the current model has one rate per resource).
+- [x] Time-phased resource cost rate tables and per-assignment cost overrides
+       (D25): dated `RatePeriod` entries defining time-varying cost per unit,
+       per-assignment cost overrides, GUI editors in Resources and activity inspector,
+       phased cost reporting. Schema v11, JSON interchange v5.
 - [x] Calendar editing in the GUI (Calendars view, calendar definition
       command, per-activity assignment).
 

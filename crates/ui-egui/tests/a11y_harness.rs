@@ -572,3 +572,62 @@ fn assistant_view_request_state_is_reachable_and_named() {
          request field is empty (disabled states: {disabled:?})"
     );
 }
+
+/// The Resources view exposes the time-phased rate-table editor: the
+/// section heading, the add control and (with a resource selected) the
+/// apply control are all reachable by name in the AccessKit tree.
+#[test]
+fn resource_rate_table_editor_is_reachable_and_named() {
+    use cadence_ui_egui::ViewMode;
+
+    let mut app = build_app();
+    app.set_view_mode(ViewMode::Resources);
+    let harness = build_harness(&mut app, true);
+
+    for needle in ["Rate table (time-phased)", "Add rate period"] {
+        let matches = labels_containing(&harness, needle);
+        assert!(
+            !matches.is_empty(),
+            "the rate-table editor label {needle:?} is not exposed to AccessKit"
+        );
+    }
+
+    // With a resource selected the apply control appears too.
+    let mut app = build_app();
+    app.set_view_mode(ViewMode::Resources);
+    let resource_id = cadence_core::model::ResourceId(1);
+    app.select_resource_for_tests(resource_id);
+    let harness = build_harness(&mut app, true);
+    let apply = labels_containing(&harness, "Apply rate table");
+    assert!(
+        !apply.is_empty(),
+        "the \"Apply rate table\" control is not exposed to AccessKit when a resource is selected"
+    );
+}
+
+/// The activity inspector exposes a per-assignment cost-override field for
+/// every assigned resource, named after the resource.
+#[test]
+fn activity_inspector_cost_overrides_are_reachable_and_named() {
+    let mut app = build_app();
+    // Survey (activity 1) has the Crew resource assigned in the fixture.
+    app.select_activity(cadence_core::model::ActivityId(1));
+    let harness = build_harness(&mut app, true);
+
+    for needle in ["Cost overrides", "Crew override"] {
+        let matches = labels_containing(&harness, needle);
+        assert!(
+            !matches.is_empty(),
+            "the cost-override label {needle:?} is not exposed to AccessKit in the activity inspector"
+        );
+    }
+
+    // The override field itself is a named text input.
+    let text_inputs = role_labels(&harness, Role::TextInput);
+    assert!(
+        text_inputs
+            .iter()
+            .any(|label| label.as_deref().is_some_and(|l| l.contains("Crew override"))),
+        "the Crew override field is not exposed as a named text input (text-input labels: {text_inputs:?})"
+    );
+}

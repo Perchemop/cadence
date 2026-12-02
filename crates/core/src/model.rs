@@ -91,6 +91,18 @@ impl std::fmt::Display for ResourceId {
     }
 }
 
+/// One entry in a resource's time-phased rate table: the rate applies from
+/// `effective_from` (inclusive) until the next entry's date. Work before the
+/// first entry bills at the resource's flat [`Resource::cost_per_unit`] base
+/// rate, so a table only takes over from its first date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RatePeriod {
+    /// First day the rate applies to (inclusive).
+    pub effective_from: Date,
+    /// Cost per whole unit per working day, in minor currency units.
+    pub cost_per_unit: i64,
+}
+
 /// A resource that can be assigned to activities (e.g. labour, equipment, material).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Resource {
@@ -113,6 +125,11 @@ pub struct Resource {
     /// (e.g. cents). Zero means the resource carries no cost.
     #[serde(default)]
     pub cost_per_unit: i64,
+    /// Time-phased rate table, sorted by `effective_from`. An empty table
+    /// means the flat `cost_per_unit` base rate applies on every day, which
+    /// is byte-identical to the pre-table model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rate_periods: Vec<RatePeriod>,
 }
 
 /// Default resource capacity: one unit per working day.
@@ -135,6 +152,7 @@ impl Resource {
             kind: ResourceKind::Labour,
             capacity: default_resource_capacity(),
             cost_per_unit: 0,
+            rate_periods: Vec::new(),
         }
     }
 
@@ -149,6 +167,7 @@ impl Resource {
             kind: ResourceKind::Labour,
             capacity: capacity.max(default_resource_capacity()),
             cost_per_unit: 0,
+            rate_periods: Vec::new(),
         }
     }
 
@@ -166,7 +185,50 @@ impl Resource {
             kind: ResourceKind::Labour,
             capacity: capacity.max(default_resource_capacity()),
             cost_per_unit: cost_per_unit.max(0),
+            rate_periods: Vec::new(),
         }
+    }
+
+    /// The effective rate on `day`, in minor currency units per whole unit
+    /// per working day: the rate of the last table entry whose
+    /// `effective_from` is on or before `day`, or the flat base
+    /// [`Resource::cost_per_unit`] when no entry is in effect yet (or the
+    /// table is empty). The table is kept sorted, so the scan stops at the
+    /// first entry after `day`.
+    pub fn rate_on(&self, day: Date) -> i64 {
+        let mut rate = self.cost_per_unit;
+        for period in &self.rate_periods {
+            if period.effective_from > day {
+                break;
+            }
+            rate = period.cost_per_unit;
+        }
+        rate
+    }
+
+    /// Replace the time-phased rate table. The table is sorted by
+    /// `effective_from`; a negative rate or two entries sharing an effective
+    /// date is rejected with a plain-language error, leaving the previous
+    /// table untouched.
+    pub fn set_rate_periods(&mut self, periods: Vec<RatePeriod>) -> Result<(), String> {
+        let mut sorted = periods;
+        sorted.sort_by_key(|period| period.effective_from);
+        if let Some(period) = sorted.iter().find(|period| period.cost_per_unit < 0) {
+            return Err(format!(
+                "rate from {} must not be negative",
+                period.effective_from
+            ));
+        }
+        for pair in sorted.windows(2) {
+            if pair[0].effective_from == pair[1].effective_from {
+                return Err(format!(
+                    "duplicate rate effective from {}",
+                    pair[0].effective_from
+                ));
+            }
+        }
+        self.rate_periods = sorted;
+        Ok(())
     }
 }
 
@@ -689,6 +751,16 @@ pub struct Activity {
     /// [`FULL_UNITS`] is never stored.
     #[serde(default)]
     pub assignment_units: BTreeMap<ResourceId, u32>,
+    /// Per-assignment cost overrides, in minor currency units per whole unit
+    /// per working day.
+    ///
+    /// Sparse: an absent key means the resource's own rate applies (flat base
+    /// rate or time-phased table). An override is a flat rate that replaces
+    /// the resource's rate — base and table — for that one assignment only.
+    /// Every key must name a resource in [`Activity::resources`]; the
+    /// override is removed with the assignment.
+    #[serde(default)]
+    pub assignment_cost_overrides: BTreeMap<ResourceId, i64>,
     /// Optional named calendar. `None` selects the project default calendar.
     #[serde(default)]
     pub calendar: Option<CalendarId>,
@@ -762,6 +834,7 @@ impl Activity {
             wbs: None,
             resources: Vec::new(),
             assignment_units: BTreeMap::new(),
+            assignment_cost_overrides: BTreeMap::new(),
             calendar: None,
             constraint: Constraint::AsSoonAsPossible,
             early_start: None,
@@ -832,12 +905,41 @@ impl Activity {
         }
     }
 
+    /// The cost override an assignment carries, if any.
+    pub fn cost_override_for(&self, resource: ResourceId) -> Option<i64> {
+        self.assignment_cost_overrides.get(&resource).copied()
+    }
+
+    /// Set (or clear, with `None`) the per-assignment cost override, in minor
+    /// currency units per whole unit per working day.
+    ///
+    /// The map stays sparse and names only assigned resources: a resource
+    /// that is not assigned is ignored, mirroring [`Activity::set_units_for`].
+    pub fn set_cost_override_for(&mut self, resource: ResourceId, rate: Option<i64>) {
+        if !self.resources.contains(&resource) {
+            return;
+        }
+        match rate {
+            Some(rate) => {
+                self.assignment_cost_overrides.insert(resource, rate);
+            }
+            None => {
+                self.assignment_cost_overrides.remove(&resource);
+            }
+        }
+    }
+
     /// Planned resource cost, in minor currency units.
     ///
     /// Each assignment contributes its units (basis points of a whole unit)
     /// times the resource's cost per unit, for the activity's duration in
-    /// working days. A resource that has been deleted, or that carries no
-    /// rate, contributes nothing; the total saturates rather than overflow.
+    /// working days. A per-assignment cost override replaces the resource's
+    /// flat rate for that assignment. This computation is **table-blind**:
+    /// it has no dates, so a time-phased rate table is not consulted (its
+    /// base rate is used instead); use
+    /// [`Activity::resource_cost_phased`] when the working days are known.
+    /// A resource that has been deleted, or that carries no rate, contributes
+    /// nothing; the total saturates rather than overflow.
     pub fn resource_cost(&self, resources: &[Resource]) -> i64 {
         let mut total: i128 = 0;
         for &resource_id in &self.resources {
@@ -846,7 +948,40 @@ impl Activity {
             };
             let units = i128::from(self.units_for(resource_id));
             let days = i128::from(self.original_duration);
-            total += units * i128::from(resource.cost_per_unit) * days / 10_000;
+            let rate = self
+                .cost_override_for(resource_id)
+                .unwrap_or(resource.cost_per_unit);
+            total += units * i128::from(rate) * days / 10_000;
+        }
+        saturate_i64(total)
+    }
+
+    /// Planned resource cost over the given working days, charged at the rate
+    /// in effect on each day (time-phased rate tables and per-assignment
+    /// overrides honoured), in minor currency units.
+    ///
+    /// Each assignment contributes its units (basis points of a whole unit)
+    /// times the day's effective rate — the per-assignment override when
+    /// present, otherwise [`Resource::rate_on`] of that day — summed over the
+    /// working days and divided once, matching the flat
+    /// [`Activity::resource_cost`] when every day bills at the same rate. A
+    /// resource that has been deleted contributes nothing; the total
+    /// saturates rather than overflowing.
+    pub fn resource_cost_phased(&self, resources: &[Resource], working_days: &[Date]) -> i64 {
+        let mut total: i128 = 0;
+        for &resource_id in &self.resources {
+            let Some(resource) = resources.iter().find(|item| item.id == resource_id) else {
+                continue;
+            };
+            let units = i128::from(self.units_for(resource_id));
+            let mut rate_sum: i128 = 0;
+            for &day in working_days {
+                let rate = self
+                    .cost_override_for(resource_id)
+                    .unwrap_or_else(|| resource.rate_on(day));
+                rate_sum += i128::from(rate);
+            }
+            total += units * rate_sum / 10_000;
         }
         saturate_i64(total)
     }
@@ -2163,6 +2298,191 @@ mod tests {
 
         // A resource that is no longer in the dictionary is skipped.
         assert_eq!(activity.resource_cost(&[]), 0);
+    }
+
+    #[test]
+    fn rate_table_validation_sorts_and_rejects_bad_entries() {
+        let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+
+        // Unsorted input is sorted by effective date.
+        resource
+            .set_rate_periods(vec![
+                RatePeriod {
+                    effective_from: jan(10),
+                    cost_per_unit: 1_200,
+                },
+                RatePeriod {
+                    effective_from: jan(5),
+                    cost_per_unit: 1_100,
+                },
+            ])
+            .expect("valid table");
+        assert_eq!(resource.rate_periods[0].effective_from, jan(5));
+        assert_eq!(resource.rate_periods[1].effective_from, jan(10));
+
+        // A negative rate is rejected and leaves the table untouched.
+        let error = resource
+            .set_rate_periods(vec![RatePeriod {
+                effective_from: jan(15),
+                cost_per_unit: -1,
+            }])
+            .expect_err("negative rate must be rejected");
+        assert!(error.contains("must not be negative"), "{error}");
+        assert_eq!(resource.rate_periods.len(), 2);
+
+        // A duplicate effective date is rejected.
+        let error = resource
+            .set_rate_periods(vec![
+                RatePeriod {
+                    effective_from: jan(5),
+                    cost_per_unit: 1_000,
+                },
+                RatePeriod {
+                    effective_from: jan(5),
+                    cost_per_unit: 1_500,
+                },
+            ])
+            .expect_err("duplicate date must be rejected");
+        assert!(error.contains("duplicate rate effective from"), "{error}");
+        assert_eq!(resource.rate_periods.len(), 2);
+    }
+
+    #[test]
+    fn rate_on_falls_back_to_the_base_rate_before_the_first_entry() {
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+        let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
+
+        // An empty table is indistinguishable from the flat model.
+        assert_eq!(resource.rate_on(jan(1)), 1_000);
+        assert_eq!(resource.rate_on(jan(31)), 1_000);
+
+        resource
+            .set_rate_periods(vec![
+                RatePeriod {
+                    effective_from: jan(10),
+                    cost_per_unit: 1_100,
+                },
+                RatePeriod {
+                    effective_from: jan(20),
+                    cost_per_unit: 1_200,
+                },
+            ])
+            .expect("valid table");
+
+        // Before the first entry the base rate applies.
+        assert_eq!(resource.rate_on(jan(1)), 1_000);
+        assert_eq!(resource.rate_on(jan(9)), 1_000);
+        // On and after each entry the entry in effect applies.
+        assert_eq!(resource.rate_on(jan(10)), 1_100);
+        assert_eq!(resource.rate_on(jan(19)), 1_100);
+        assert_eq!(resource.rate_on(jan(20)), 1_200);
+        assert_eq!(resource.rate_on(jan(31)), 1_200);
+    }
+
+    #[test]
+    fn cost_overrides_stay_sparse_and_name_assigned_resources_only() {
+        let mut activity = Activity::new(ActivityId(1), "A", 4);
+        activity.resources.push(ResourceId(1));
+        assert_eq!(activity.cost_override_for(ResourceId(1)), None);
+        assert!(activity.assignment_cost_overrides.is_empty());
+
+        activity.set_cost_override_for(ResourceId(1), Some(9_500));
+        assert_eq!(activity.cost_override_for(ResourceId(1)), Some(9_500));
+
+        // Clearing restores sparsity.
+        activity.set_cost_override_for(ResourceId(1), None);
+        assert!(activity.assignment_cost_overrides.is_empty());
+
+        // An unassigned resource is ignored.
+        activity.set_cost_override_for(ResourceId(2), Some(9_500));
+        assert!(!activity
+            .assignment_cost_overrides
+            .contains_key(&ResourceId(2)));
+    }
+
+    #[test]
+    fn resource_cost_honours_a_per_assignment_override() {
+        let mut activity = Activity::new(ActivityId(1), "A", 4);
+        activity.resources = vec![ResourceId(1), ResourceId(2)];
+        let resources = vec![
+            Resource::with_rate(ResourceId(1), "Crew", 1, 1_000),
+            Resource::with_rate(ResourceId(2), "Crane", 1, 2_000),
+        ];
+        let flat = activity.resource_cost(&resources);
+        assert_eq!(flat, 1_000 * 4 + 2_000 * 4);
+
+        // The override replaces resource 1's flat rate for this activity only.
+        activity.set_cost_override_for(ResourceId(1), Some(1_500));
+        assert_eq!(activity.resource_cost(&resources), 1_500 * 4 + 2_000 * 4);
+    }
+
+    #[test]
+    fn phased_cost_charges_each_day_at_the_rate_in_effect() {
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+        let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
+        resource
+            .set_rate_periods(vec![RatePeriod {
+                effective_from: jan(7),
+                cost_per_unit: 2_000,
+            }])
+            .expect("valid table");
+
+        let mut activity = Activity::new(ActivityId(1), "A", 1);
+        activity.resources = vec![ResourceId(1)];
+
+        // Four working days: two before the escalation, two at the new rate.
+        let days = vec![jan(5), jan(6), jan(7), jan(8)];
+        // 2 × 1000 + 2 × 2000 = 6000.
+        assert_eq!(
+            activity.resource_cost_phased(&[resource.clone()], &days),
+            6_000
+        );
+
+        // An empty day list contributes nothing.
+        assert_eq!(activity.resource_cost_phased(&[resource.clone()], &[]), 0);
+
+        // A deleted resource contributes nothing.
+        assert_eq!(activity.resource_cost_phased(&[], &days), 0);
+    }
+
+    #[test]
+    fn phased_cost_matches_flat_cost_when_the_table_is_empty() {
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+        let resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
+        // Six days of work: the flat computation bills `original_duration`,
+        // the phased one bills the given working days, so the two agree only
+        // when the day lists have the same length.
+        let mut activity = Activity::new(ActivityId(1), "A", 6);
+        activity.resources = vec![ResourceId(1)];
+        activity.set_units_for(ResourceId(1), FULL_UNITS / 2);
+
+        let days: Vec<Date> = (5..=10).map(jan).collect();
+        assert_eq!(days.len(), 6);
+        let flat = activity.resource_cost(std::slice::from_ref(&resource));
+        let phased = activity.resource_cost_phased(std::slice::from_ref(&resource), &days);
+        assert_eq!(flat, phased);
+    }
+
+    #[test]
+    fn phased_cost_honours_a_per_assignment_override_over_the_table() {
+        let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
+        let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
+        resource
+            .set_rate_periods(vec![RatePeriod {
+                effective_from: jan(7),
+                cost_per_unit: 2_000,
+            }])
+            .expect("valid table");
+
+        let mut activity = Activity::new(ActivityId(1), "A", 1);
+        activity.resources = vec![ResourceId(1)];
+        activity.set_cost_override_for(ResourceId(1), Some(3_000));
+
+        let days = vec![jan(5), jan(6), jan(7), jan(8)];
+        // The override replaces the resource's rate — base and table — so
+        // every day bills at 3000.
+        assert_eq!(activity.resource_cost_phased(&[resource], &days), 12_000);
     }
 }
 

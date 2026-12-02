@@ -3,6 +3,21 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-02 — Time-phased cost rates verified green (v0.21.0)
+
+- **Verification: `=== CI RESULT: SUCCESS ===` — CI run `46844779980`,
+  head `4f2f66e` (PR #221 → main).** All 18 required checks green on four
+  platforms, plus Personal data scan, Lockfile, Security and CodeQL.
+- Slice scope: time-phased `RatePeriod` rate tables, per-assignment cost
+  overrides, schema v10→v11 (with the v11 step shared by every migration
+  path), JSON interchange v5, phased report costs charged from the computed
+  schedule, rate-table editor and cost-override fields in the GUI, AccessKit
+  assertions for both.
+- Verification fixes landed during the green run: report cost now bills from
+  the engine's schedule (escalations actually apply), `Cargo.lock` regenerated
+  for the 0.21.0 workspace bump, JSON v4-import fixture nested per the real
+  schema, and pre-v10 downgrade fixtures drop the v11 members.
+
 ## 2026-11-22 — Font stack repaired: Phosphor's ASCII placeholders neutralised, every weight reachable
 
 ### Root cause of the phase-2b evidence defect
@@ -2716,7 +2731,32 @@ Verification: `=== CI RESULT: SUCCESS ===` on all required checks — run
 46392554174, head `bdf7a8f` (PR #214 → main). Known follow-up:
 `docs/design/design-tokens.json` is a generated export that has drifted from
 the code (no CI job regenerates it) — regeneration belongs to a follow-up
-slice.
+slice. 
+
+## 2026-12-01 — Time-phased resource cost rate tables and per-assignment cost overrides (v0.21.0)
+
+The v0.3.x slice extending resource costs from a single rate to time-phased
+rate tables with per-assignment cost overrides:
+
+- **Model:** `RatePeriod { effective_from: Date, cost_per_unit: i64 }` vector
+  sorted by `effective_from`; `Resource::rate_on(Date) -> i64` returns the
+  effective rate; `Activity::assignment_cost_overrides: BTreeMap<ResourceId, i64>`
+  for sparse per-assignment overrides.
+- **Commands:** `SetResourceRatePeriods`, `SetAssignmentCostOverride`,
+  `ClearAssignmentCostOverride` (all undoable); commands integrated with the
+  command stack for full undo/redo.
+- **Persistence:** schema v11 adds `resource_rate_periods` table with `resource_id`,
+  `effective_from`, `cost_per_unit`; `activity_resources.cost_override` column
+  (nullable); migration v10→v11 tested with `a_version_9_file_migrates_to_resource_units`.
+- **JSON interchange:** schema v5 adds `rate_periods` array per resource and
+  `cost_overrides` sparse object per activity; lossless round-trip tested.
+- **Report:** `planned_activity_cost` helper uses phased cost for scheduled
+  activities; test coverage for escalation across period boundaries.
+- **GUI:** Rate-table editor in Resources inspector (add/edit/remove rate
+  periods, apply button when resource selected); cost-override section in
+  activity inspector with named text field per assigned resource.
+- **Tests:** Added AccessKit assertions for rate-table editor and cost-override
+  fields in `crates/ui-egui/tests/a11y_harness.rs`.
 
 ### Released: v0.20.0 (2026-11-30)
 
@@ -2732,4 +2772,4 @@ Changes vs v0.19.0:
 - **Vibecheck fixes**: `HttpProvider::from_config` now refuses `http://` for keyed providers (allows localhost/127.0.0.1/`*.local`); `dtolnay/rust-toolchain` SHA-pinned `df2a88e9fe4098bad09cb42c3dec7187f15861fc` in all 15 steps (7 files); `.gitignore` gained `.env`, `.env.*`, `!.env.example`; `shown_at` field removed from `ActiveToast`.
 - **Lockfile regenerated** for 0.20.0 minor bump (`GlobalSettings.show_driving_chain` field + semver precedent).
 
-Verification: CI run `46392554174` (PR #214 → main), release workflow `46410907213` in progress.
+Verification: CI run `46392554174` (PR #214 → main), release workflow `46410907213` completed successfully. All required CI checks green on main (run `46606734410`). Release assets: `cadence-linux-x86_64.deb`, `cadence-linux-aarch64.deb`, `cadence-macos-aarch64.dmg`, `cadence-windows-x86_64.msi`, `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig`, `cadence-sbom-cyclonedx`. PR #220 merged to main; v0.20.0 tag is ancestor of main — release is current.
