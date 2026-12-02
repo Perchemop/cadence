@@ -267,6 +267,30 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
 
 fn ensure_schema(connection: &Connection) -> Result<()> {
     let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    apply_schema_migration(connection, version)?;
+    ensure_project_settings_table(connection)?;
+    Ok(())
+}
+
+/// The version-11 additions: time-phased resource rate tables and
+/// per-assignment cost overrides. Existing files keep their data: every
+/// resource starts with an empty rate table (the flat `cost_per_unit` keeps
+/// applying) and every assignment starts with no override.
+///
+/// Shared by every migration path: files created by this build get it in
+/// [`SCHEMA`], files already at version 10 get it in the `10` arm, and files
+/// migrating from any earlier version are upgraded to version 10 by their arm
+/// and then receive it from the follow-up step in [`ensure_schema`].
+const V11_MIGRATION: &str = "ALTER TABLE activity_resources ADD COLUMN cost_override INTEGER;
+CREATE TABLE IF NOT EXISTS resource_rate_periods (
+    resource_id    INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+    effective_from TEXT    NOT NULL,
+    cost_per_unit  INTEGER NOT NULL,
+    position       INTEGER NOT NULL,
+    PRIMARY KEY (resource_id, effective_from)
+);";
+
+fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
     match version {
         0 => {
             // Create the schema and stamp the version in one transaction so an
@@ -665,22 +689,10 @@ fn ensure_schema(connection: &Connection) -> Result<()> {
         }
         10 => {
             // Version 11 adds time-phased resource rate tables and
-            // per-assignment cost overrides. Existing files keep their data:
-            // every resource starts with an empty rate table (the flat
-            // `cost_per_unit` keeps applying) and every assignment starts
-            // with no override.
+            // per-assignment cost overrides (see `V11_MIGRATION`).
             let transaction = connection.unchecked_transaction()?;
-            transaction.execute_batch(
-                "ALTER TABLE activity_resources ADD COLUMN cost_override INTEGER;
-                 CREATE TABLE IF NOT EXISTS resource_rate_periods (
-                     resource_id    INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
-                     effective_from TEXT    NOT NULL,
-                     cost_per_unit  INTEGER NOT NULL,
-                     position       INTEGER NOT NULL,
-                     PRIMARY KEY (resource_id, effective_from)
-                 );
-                 PRAGMA user_version = 11;",
-            )?;
+            transaction.execute_batch(V11_MIGRATION)?;
+            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             transaction.commit()?;
             Ok(())
         }
@@ -690,7 +702,16 @@ fn ensure_schema(connection: &Connection) -> Result<()> {
             supported: SCHEMA_VERSION,
         }),
     }?; // propagate any error from the version match
-    ensure_project_settings_table(connection)?;
+       // Arms for versions 1–9 migrate straight through to version 10, which
+       // predates the rate-table additions. Apply the version-11 step to every
+       // file that just landed there so all paths reach the current schema.
+    let migrated: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if migrated == 10 {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(V11_MIGRATION)?;
+        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.commit()?;
+    }
     Ok(())
 }
 
