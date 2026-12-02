@@ -1885,7 +1885,10 @@ mod tests {
         assert!(text.contains("\"effective_from\": \"2026-01-10\""));
 
         let loaded = import(&text).expect("import");
-        assert_eq!(loaded.resources[0].rate_periods, project.resources[0].rate_periods);
+        assert_eq!(
+            loaded.resources[0].rate_periods,
+            project.resources[0].rate_periods
+        );
         assert_eq!(
             loaded.activities[0].cost_override_for(ResourceId(1)),
             Some(9_500)
