@@ -6,8 +6,14 @@ green CI (`main` branch).
 ## 2026-12-02 — Time-phased cost rates verified green (v0.21.0)
 
 - **Verification: `=== CI RESULT: SUCCESS ===` — CI run `46844779980`,
-  head `4f2f66e` (PR #221 → main).** All 18 required checks green on four
+  head `4f2f66e` (PR #221 → main); `main` green run `46848347802` on the
+  merge commit `0edeea5`.** All 18 required checks green on four
   platforms, plus Personal data scan, Lockfile, Security and CodeQL.
+- **Release: tag `v0.21.0` published 2026-12-02** — release workflow run
+  `46849766013` (publish re-run after the pre-created release was removed;
+  all four Build jobs green). Assets: `cadence-linux-x86_64.deb`,
+  `cadence-linux-aarch64.deb`, `cadence-macos-aarch64.dmg`,
+  `cadence-windows-x86_64.msi`, `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig`.
 - Slice scope: time-phased `RatePeriod` rate tables, per-assignment cost
   overrides, schema v10→v11 (with the v11 step shared by every migration
   path), JSON interchange v5, phased report costs charged from the computed
