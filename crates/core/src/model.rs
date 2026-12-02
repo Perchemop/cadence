@@ -2396,7 +2396,11 @@ mod tests {
 
         // An unassigned resource is ignored.
         activity.set_cost_override_for(ResourceId(2), Some(9_500));
-        assert!(!activity.assignment_cost_overrides.contains_key(&ResourceId(2)));
+        assert!(
+            !activity
+                .assignment_cost_overrides
+                .contains_key(&ResourceId(2))
+        );
     }
 
     #[test]
@@ -2420,12 +2424,10 @@ mod tests {
         let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
         let mut resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
         resource
-            .set_rate_periods(vec![
-                RatePeriod {
-                    effective_from: jan(7),
-                    cost_per_unit: 2_000,
-                },
-            ])
+            .set_rate_periods(vec![RatePeriod {
+                effective_from: jan(7),
+                cost_per_unit: 2_000,
+            }])
             .expect("valid table");
 
         let mut activity = Activity::new(ActivityId(1), "A", 1);
@@ -2434,7 +2436,10 @@ mod tests {
         // Four working days: two before the escalation, two at the new rate.
         let days = vec![jan(5), jan(6), jan(7), jan(8)];
         // 2 × 1000 + 2 × 2000 = 6000.
-        assert_eq!(activity.resource_cost_phased(&[resource.clone()], &days), 6_000);
+        assert_eq!(
+            activity.resource_cost_phased(&[resource.clone()], &days),
+            6_000
+        );
 
         // An empty day list contributes nothing.
         assert_eq!(activity.resource_cost_phased(&[resource.clone()], &[]), 0);

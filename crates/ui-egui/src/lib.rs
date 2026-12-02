@@ -17,16 +17,16 @@ use cadence_assistant::{
 use cadence_commands::{
     AddResourceToActivity, AssignActivityWbs, CaptureBaseline, Command, CommandStack,
     CreateCalendar, CreateRelationship, CreateResource, DeleteCalendar, DeleteDailyNote,
-    DeleteProduction, DeleteRelationship, DeleteResource, RemoveBaseline,
-    RemoveLookaheadSnapshot, RemoveResourceFromActivity, RenameActivity, RenameCalendar,
-    RenameResource, SetActivityActualCost, SetActivityActualDates, SetActivityBudget,
-    SetActivityCalendar, SetActivityConstraint, SetActivityDuration, SetActivityLocation,
-    SetActivityOwner, SetActivityProgress, SetActivityPromise, SetCalendarDefinition,
-    SetRelationshipLag, SetRelationshipType, SetResourceCapacity, SetResourceKind,
+    DeleteProduction, DeleteRelationship, DeleteResource, RemoveBaseline, RemoveLookaheadSnapshot,
+    RemoveResourceFromActivity, RenameActivity, RenameCalendar, RenameResource,
+    SetActivityActualCost, SetActivityActualDates, SetActivityBudget, SetActivityCalendar,
+    SetActivityConstraint, SetActivityDuration, SetActivityLocation, SetActivityOwner,
+    SetActivityProgress, SetActivityPromise, SetCalendarDefinition, SetRelationshipLag,
+    SetRelationshipType, SetResourceCapacity, SetResourceKind,
 };
 use cadence_commands::{
-    ClearAssignmentCostOverride, SetAssignmentCostOverride, SetAssignmentUnits, SetResourceCostRate,
-    SetResourceRatePeriods,
+    ClearAssignmentCostOverride, SetAssignmentCostOverride, SetAssignmentUnits,
+    SetResourceCostRate, SetResourceRatePeriods,
 };
 use cadence_core::audit::{audit, AuditConfig, AuditReport, CheckOutcome, Finding};
 use cadence_core::settings::SettingsContext;
@@ -3866,18 +3866,19 @@ impl CadenceApp {
                                         .activity(id)
                                         .map(|activity| activity.resources.clone())
                                         .unwrap_or_default();
-                                    let mut pending_override: Option<(ActivityId, ResourceId, Option<i64>)> =
-                                        None;
+                                    let mut pending_override: Option<(
+                                        ActivityId,
+                                        ResourceId,
+                                        Option<i64>,
+                                    )> = None;
                                     for &resource_id in &assigned {
                                         let resource_name = self
                                             .project
                                             .resource(resource_id)
                                             .map(|resource| resource.name.clone())
                                             .unwrap_or_else(|| resource_id.to_string());
-                                        let current = self
-                                            .project
-                                            .activity(id)
-                                            .and_then(|activity| {
+                                        let current =
+                                            self.project.activity(id).and_then(|activity| {
                                                 activity.cost_override_for(resource_id)
                                             });
                                         let current_text = current.map(format_money);
@@ -3892,8 +3893,10 @@ impl CadenceApp {
                                                 .or_insert_with(|| {
                                                     current_text.clone().unwrap_or_default()
                                                 });
-                                            let label = ui.label(format!("{resource_name} override"));
-                                            let field = ui.text_edit_singleline(entry)
+                                            let label =
+                                                ui.label(format!("{resource_name} override"));
+                                            let field = ui
+                                                .text_edit_singleline(entry)
                                                 .labelled_by(label.id)
                                                 .on_hover_text(
                                                     "Rate charged per unit per working day on \
@@ -3921,8 +3924,7 @@ impl CadenceApp {
                                             // being edited, so the typed value
                                             // survives to the next frame.
                                             if !field.has_focus() && pending.is_none() {
-                                                let model_text =
-                                                    current_text.unwrap_or_default();
+                                                let model_text = current_text.unwrap_or_default();
                                                 if *entry != model_text {
                                                     *entry = model_text;
                                                 }
@@ -5008,9 +5010,11 @@ impl CadenceApp {
                             self.rate_period_buffers.remove(index);
                         }
                         if ui.button("Add rate period").clicked() {
-                            self.rate_period_buffers.push((String::new(), "0".to_string()));
+                            self.rate_period_buffers
+                                .push((String::new(), "0".to_string()));
                         }
-                        if self.selected_resource.is_some() && ui.button("Apply rate table").clicked()
+                        if self.selected_resource.is_some()
+                            && ui.button("Apply rate table").clicked()
                         {
                             self.apply_rate_periods();
                         }

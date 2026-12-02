@@ -214,10 +214,7 @@ fn planned_activity_cost(project: &Project, activity: &Activity) -> i64 {
     };
     let calendar = match activity.calendar {
         None => &project.calendar,
-        Some(id) => project
-            .calendars
-            .calendar(id)
-            .unwrap_or(&project.calendar),
+        Some(id) => project.calendars.calendar(id).unwrap_or(&project.calendar),
     };
     let mut working_days = Vec::new();
     let mut day = start;
