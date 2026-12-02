@@ -2311,6 +2311,8 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN location;
                      ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
+                     ALTER TABLE activity_resources DROP COLUMN cost_override;
+                     DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 1;",
                 )
                 .expect("downgrade schema");
@@ -2615,6 +2617,8 @@ mod tests {
                  ALTER TABLE activities DROP COLUMN location;
                  ALTER TABLE resources DROP COLUMN cost_per_unit;
                  ALTER TABLE activity_resources DROP COLUMN units;
+                 ALTER TABLE activity_resources DROP COLUMN cost_override;
+                 DROP TABLE IF EXISTS resource_rate_periods;
                  PRAGMA user_version = 4;",
             )
             .expect("downgrade");
@@ -2639,6 +2643,8 @@ mod tests {
                 .execute_batch(
                     "ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
+                     ALTER TABLE activity_resources DROP COLUMN cost_override;
+                     DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 9;",
                 )
                 .expect("downgrade schema");
