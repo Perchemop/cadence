@@ -2450,11 +2450,15 @@ mod tests {
     fn phased_cost_matches_flat_cost_when_the_table_is_empty() {
         let jan = |day: u8| Date::from_calendar_date(2026, time::Month::January, day).unwrap();
         let resource = Resource::with_rate(ResourceId(1), "Crew", 1, 1_000);
-        let mut activity = Activity::new(ActivityId(1), "A", 1);
+        // Six days of work: the flat computation bills `original_duration`,
+        // the phased one bills the given working days, so the two agree only
+        // when the day lists have the same length.
+        let mut activity = Activity::new(ActivityId(1), "A", 6);
         activity.resources = vec![ResourceId(1)];
         activity.set_units_for(ResourceId(1), FULL_UNITS / 2);
 
         let days: Vec<Date> = (5..=10).map(jan).collect();
+        assert_eq!(days.len(), 6);
         let flat = activity.resource_cost(std::slice::from_ref(&resource));
         let phased = activity.resource_cost_phased(std::slice::from_ref(&resource), &days);
         assert_eq!(flat, phased);

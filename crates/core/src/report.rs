@@ -194,7 +194,7 @@ fn resources_section(project: &Project, computed: &Schedule, report: &mut String
         let total: i64 = project
             .activities
             .iter()
-            .map(|activity| planned_activity_cost(project, activity))
+            .map(|activity| planned_activity_cost(project, activity, computed))
             .fold(0i64, i64::saturating_add);
         let _ = writeln!(report);
         let _ = writeln!(report, "Planned resource cost: {}", money(total));
@@ -205,13 +205,15 @@ fn resources_section(project: &Project, computed: &Schedule, report: &mut String
 ///
 /// A scheduled activity is charged per working day at the rate in effect on
 /// each day, so a time-phased rate table escalates mid-activity and a
-/// per-assignment override applies to that assignment only. An unscheduled
-/// activity has no days yet, so the flat duration computation covers it —
-/// for a project with no rate tables and no overrides the two agree exactly.
-fn planned_activity_cost(project: &Project, activity: &Activity) -> i64 {
-    let (Some(start), Some(finish)) = (activity.scheduled_start, activity.scheduled_finish) else {
+/// per-assignment override applies to that assignment only. An activity that
+/// the engine could not schedule has no days yet, so the flat duration
+/// computation covers it — for a project with no rate tables and no
+/// overrides the two agree exactly.
+fn planned_activity_cost(project: &Project, activity: &Activity, computed: &Schedule) -> i64 {
+    let Some(result) = computed.activity(activity.id) else {
         return activity.resource_cost(&project.resources);
     };
+    let (start, finish) = (result.scheduled_start, result.scheduled_finish);
     let calendar = match activity.calendar {
         None => &project.calendar,
         Some(id) => project.calendars.calendar(id).unwrap_or(&project.calendar),
@@ -438,12 +440,9 @@ mod tests {
 
         // Survey works Jan 5-6 (2 days at 100), Pour also Jan 5-6 (2 days at
         // 100), and Excavate is constrained to start Jan 8 (3 days at 200).
-        // Total = 2*100 + 2*100 + 3*200 = 1000.
+        // Total = 2*100 + 2*100 + 3*200 = 1000 minor units = 10.00 major.
         let report = project_report(&project, date(2026, Month::January, 9));
-        assert!(
-            report.contains("Planned resource cost: 1000.00"),
-            "{report}"
-        );
+        assert!(report.contains("Planned resource cost: 10.00"), "{report}");
     }
 
     #[test]
@@ -469,12 +468,9 @@ mod tests {
         let crew = project.resources.get_mut(0).expect("sample has a crew");
         crew.cost_per_unit = 250;
         let report = project_report(&project, date(2026, Month::January, 9));
-        // Flat per-activity durations: Survey 2 days, Excavate 3 days,
-        // Pour 2 days at 250 => 7 * 250 = 1750.
-        assert!(
-            report.contains("Planned resource cost: 1750.00"),
-            "{report}"
-        );
+        // Scheduled working days: Survey 2, Excavate 3, Pour 2 — seven days
+        // at 250 minor units = 1750 minor = 17.50 major.
+        assert!(report.contains("Planned resource cost: 17.50"), "{report}");
     }
 
     #[test]
