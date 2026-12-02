@@ -1902,18 +1902,18 @@ mod tests {
         let text = r#"{
             "cadence": 4,
             "project": {"name": "V4", "start_date": "2026-01-05",
-                        "workweek": [true, true, true, true, true, false, false]},
-            "activities": [
-                {"id": 1, "name": "A", "duration": 2, "resources": [1]}
-            ],
-            "relationships": [],
-            "resources": [
-                {"id": 1, "name": "Crew", "capacity": 1, "cost_per_unit": 100}
-            ],
-            "baselines": [], "lookahead_snapshots": [], "daily_notes": []
+                        "workweek": [true, true, true, true, true, false, false],
+                        "activities": [
+                            {"id": 1, "name": "A", "duration": 2, "resources": [1]}
+                        ],
+                        "relationships": [],
+                        "resources": [
+                            {"id": 1, "name": "Crew", "capacity": 1, "cost_per_unit": 100}
+                        ],
+                        "baselines": [], "lookahead_snapshots": [], "daily_notes": []}
         }"#;
         let project = import(text).expect("import version 4");
-        assert_eq!(project.resources[0].cost_per_unit, 100);
+        assert_eq!(project.resources[0].cost_per_unit, 10_000);
         assert!(project.resources[0].rate_periods.is_empty());
         assert!(project.activities[0].assignment_cost_overrides.is_empty());
     }
@@ -2234,7 +2234,7 @@ mod tests {
     fn the_writer_produces_indented_output() {
         let project = Project::new("Demo", date(2026, Month::January, 5));
         let text = export(&project);
-        assert!(text.starts_with("{\n  \"cadence\": 4,\n  \"project\": {"));
+        assert!(text.starts_with("{\n  \"cadence\": 5,\n  \"project\": {"));
         assert!(text.contains("\"activities\": []"));
         assert!(text.contains("\"resources\": []"));
         assert!(text.contains("\"calendars\": []"));
