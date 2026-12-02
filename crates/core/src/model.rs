@@ -2455,8 +2455,8 @@ mod tests {
         activity.set_units_for(ResourceId(1), FULL_UNITS / 2);
 
         let days: Vec<Date> = (5..=10).map(jan).collect();
-        let flat = activity.resource_cost(&[resource.clone()]);
-        let phased = activity.resource_cost_phased(&[resource], &days);
+        let flat = activity.resource_cost(std::slice::from_ref(&resource));
+        let phased = activity.resource_cost_phased(std::slice::from_ref(&resource), &days);
         assert_eq!(flat, phased);
     }
 

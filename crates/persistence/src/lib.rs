@@ -1,7 +1,7 @@
 //! SQLite project files for Cadence.
 //!
 //! A Cadence project file is an ordinary SQLite database. The schema is
-//! versioned with `PRAGMA user_version`; this build reads and writes version 10
+//! versioned with `PRAGMA user_version`; this build reads and writes version 11
 //! and migrates version 1 and later files in place.
 //!
 //! Saving runs in a single transaction that replaces the previous contents, so
@@ -200,6 +200,12 @@ pub enum PersistenceError {
 
 /// Result alias for persistence operations.
 pub type Result<T> = std::result::Result<T, PersistenceError>;
+
+/// Rows read back from `resources`: the resources and their rate-period rows.
+type ResourceRows = (Vec<Resource>, Vec<(ResourceId, Date, i64)>);
+
+/// Rows read back from `activity_resources`: units and optional overrides.
+type ActivityResourceRows = Vec<(ActivityId, ResourceId, u32, Option<i64>)>;
 
 /// Save `project` to the SQLite file at `path`, replacing any existing content.
 ///
@@ -1472,9 +1478,7 @@ fn read_relationships(connection: &Connection) -> Result<Vec<Relationship>> {
     Ok(relationships)
 }
 
-fn read_resources(
-    connection: &Connection,
-) -> Result<(Vec<Resource>, Vec<(ResourceId, Date, i64)>)> {
+fn read_resources(connection: &Connection) -> Result<ResourceRows> {
     let rows = collect_rows(
         connection,
         "SELECT id, name, kind, capacity, cost_per_unit FROM resources ORDER BY id",
@@ -1540,9 +1544,7 @@ fn read_resources(
     Ok((resources, periods))
 }
 
-fn read_activity_resources(
-    connection: &Connection,
-) -> Result<Vec<(ActivityId, ResourceId, u32, Option<i64>)>> {
+fn read_activity_resources(connection: &Connection) -> Result<ActivityResourceRows> {
     let rows = collect_rows(
         connection,
         "SELECT activity_id, resource_id, units, cost_override FROM activity_resources
