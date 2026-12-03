@@ -9,16 +9,17 @@
 // Re-export all public types from design_tokens
 pub use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, contrast_ratio, dark_tokens,
-    init_theme_registry as init_registry, light_tokens, meets_wcag, relative_luminance,
+    hc_tokens, init_theme_registry as init_registry, light_tokens, meets_wcag, relative_luminance,
     theme_registry as tokens_theme_registry, validate_contrast, wcag_min_ratio, ColorTokens,
     DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, LightTheme, MotionSet,
     Palette as LegacyPalette, RadiusSet, RadiusToken, SpacingToken, Theme as DesignTheme, Theme,
     ThemeMode, ThemeRegistry, TypographyScale, ACCENT, ACCENT_ON, BASE_UNIT, DARK_COLORS,
-    FOCUS_RING, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
+    FOCUS_RING, HC_COLORS, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
 };
 
 use crate::theme::{
     apply_theme as new_apply_theme, apply_visuals_only, install_fonts as new_install_fonts,
+    ThemeVariant,
 };
 use egui::{Color32, Context, Stroke, Visuals};
 use std::sync::{Mutex, OnceLock};
@@ -79,9 +80,13 @@ impl Palette {
     }
 }
 
-/// The palette for the requested theme (legacy function).
-pub fn palette(dark: bool) -> Palette {
-    let colors = if dark { DARK_COLORS } else { LIGHT_COLORS };
+/// The palette for the requested theme variant (legacy function).
+pub fn palette(variant: ThemeVariant) -> Palette {
+    let colors = match variant {
+        ThemeVariant::Light => LIGHT_COLORS,
+        ThemeVariant::Dark => DARK_COLORS,
+        ThemeVariant::HighContrast => HC_COLORS,
+    };
     Palette {
         bg: colors.surface_base,
         panel: colors.surface_raised,
@@ -105,8 +110,12 @@ pub fn translucent(color: Color32, alpha: u8) -> Color32 {
 }
 
 /// Colour a variance: delays and overspends in red, improvements in green.
-pub fn variance_color(value: Option<i64>, dark: bool) -> Color32 {
-    let colors = if dark { DARK_COLORS } else { LIGHT_COLORS };
+pub fn variance_color(value: Option<i64>, variant: ThemeVariant) -> Color32 {
+    let colors = match variant {
+        ThemeVariant::Light => LIGHT_COLORS,
+        ThemeVariant::Dark => DARK_COLORS,
+        ThemeVariant::HighContrast => HC_COLORS,
+    };
     match value {
         Some(v) if v > 0 => colors.variance_positive,
         Some(v) if v < 0 => colors.variance_negative,
@@ -139,12 +148,7 @@ pub mod chrome {
     use egui::Button;
 
     /// Tab button for view switching.
-    pub fn tab(dark: bool, active: bool, label: impl Into<String>) -> Button<'static> {
-        let variant = if dark {
-            ThemeVariant::Dark
-        } else {
-            ThemeVariant::Light
-        };
+    pub fn tab(variant: ThemeVariant, active: bool, label: impl Into<String>) -> Button<'static> {
         new_chrome::tab(variant, active, label)
     }
 
@@ -172,17 +176,17 @@ pub mod chrome {
 
 /// Apply the light theme to the context (legacy entry point).
 pub fn apply_light_theme(ctx: &Context) {
-    new_apply_theme(ctx, false);
+    new_apply_theme(ctx, ThemeVariant::Light);
 }
 
 /// Apply the dark theme to the context (legacy entry point).
 pub fn apply_dark_theme(ctx: &Context) {
-    new_apply_theme(ctx, true);
+    new_apply_theme(ctx, ThemeVariant::Dark);
 }
 
-/// Apply the theme for the given mode (legacy entry point).
-pub fn apply(ctx: &Context, dark: bool) {
-    new_apply_theme(ctx, dark);
+/// Apply the theme for the given variant (legacy entry point).
+pub fn apply(ctx: &Context, variant: ThemeVariant) {
+    new_apply_theme(ctx, variant);
 }
 
 /// Install the default fonts for the theme (legacy entry point).
@@ -191,21 +195,21 @@ pub fn install_fonts(ctx: &Context) {
 }
 
 /// Apply only visuals without changing fonts (legacy entry point).
-pub fn apply_visuals(ctx: &Context, dark: bool) {
-    apply_visuals_only(ctx, dark);
+pub fn apply_visuals(ctx: &Context, variant: ThemeVariant) {
+    apply_visuals_only(ctx, variant);
 }
 
 /// Apply the theme and install fonts (legacy entry point).
-pub fn apply_theme_and_fonts(ctx: &Context, dark: bool) {
-    new_apply_theme(ctx, dark);
+pub fn apply_theme_and_fonts(ctx: &Context, variant: ThemeVariant) {
+    new_apply_theme(ctx, variant);
     crate::theme::install_fonts(ctx);
 }
 
 /// Apply a theme by name (legacy entry point).
 pub fn apply_theme_by_name(ctx: &Context, name: &str) {
     match name.to_lowercase().as_str() {
-        "dark" => new_apply_theme(ctx, true),
-        _ => new_apply_theme(ctx, false),
+        "dark" => new_apply_theme(ctx, ThemeVariant::Dark),
+        _ => new_apply_theme(ctx, ThemeVariant::Light),
     }
 }
 
@@ -394,6 +398,6 @@ pub fn apply_theme_with_compat(ctx: &Context, theme: &dyn Theme) {
 }
 
 /// Apply a theme to an egui context using the new token system (legacy entry point).
-pub fn apply_theme(ctx: &Context, dark: bool) {
-    new_apply_theme(ctx, dark);
+pub fn apply_theme(ctx: &Context, variant: ThemeVariant) {
+    new_apply_theme(ctx, variant);
 }

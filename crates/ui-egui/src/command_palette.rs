@@ -6,7 +6,7 @@
 use egui::{Context, Id, Key, RichText, Ui};
 use egui_phosphor::regular as phos;
 
-use crate::{CadenceApp, SortKey, ViewMode};
+use crate::{CadenceApp, SortKey, ViewMode, theme::ThemeVariant};
 use cadence_core::model::ActivityId;
 
 /// Category for palette entries.
@@ -349,6 +349,13 @@ impl CommandPaletteState {
             "theme:light",
             "Light Theme",
             "Switch to light theme",
+            "",
+            phos::SUN,
+        ));
+        self.entries.push(PaletteEntry::toggle(
+            "theme:high-contrast",
+            "High Contrast",
+            "Switch to high-contrast theme",
             "",
             phos::SUN,
         ));
@@ -1158,12 +1165,16 @@ impl CadenceApp {
     fn execute_toggle(&mut self, toggle: &str) {
         match toggle {
             "theme:dark" => {
-                self.dark = true;
+                self.variant = ThemeVariant::Dark;
                 self.set_status("Switched to dark theme");
             }
             "theme:light" => {
-                self.dark = false;
+                self.variant = ThemeVariant::Light;
                 self.set_status("Switched to light theme");
+            }
+            "theme:high-contrast" => {
+                self.variant = ThemeVariant::HighContrast;
+                self.set_status("Switched to high-contrast theme");
             }
             _ => {
                 self.set_status(format!("Unknown toggle: {}", toggle));

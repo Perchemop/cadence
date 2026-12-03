@@ -6,8 +6,9 @@
 //! Following guide II.30.6: one token source, no raw colour literals in widget code.
 
 use crate::design_tokens::{
-    apply as tokens_apply, apply_visuals as tokens_apply_visuals, dark_tokens, light_tokens,
-    ColorTokens, DesignTokenSet, ACCENT, ACCENT_ON, DARK_COLORS, LIGHT_COLORS,
+    apply as tokens_apply, apply_visuals as tokens_apply_visuals, dark_tokens, hc_tokens,
+    light_tokens, ColorTokens, DesignTokenSet, ACCENT, ACCENT_ON, DARK_COLORS, HC_COLORS,
+    LIGHT_COLORS,
 };
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily};
 
@@ -16,6 +17,7 @@ use egui::{Color32, Context, FontData, FontDefinitions, FontFamily};
 pub enum ThemeVariant {
     Light,
     Dark,
+    HighContrast,
 }
 
 /// Apply the full theme (tokens → egui Visuals + Style) to a context.
@@ -23,15 +25,15 @@ pub enum ThemeVariant {
 /// This is the main entry point. Call once at startup and whenever the theme
 /// changes (light ↔ dark). The tokens drive everything: colours, spacing,
 /// typography, radius, elevation.
-pub fn apply_theme(ctx: &Context, dark: bool) {
-    tokens_apply(ctx, dark);
+pub fn apply_theme(ctx: &Context, variant: ThemeVariant) {
+    tokens_apply(ctx, variant);
 }
 
 /// Apply only the visual palette (colours, radius, elevation) without typography.
 ///
 /// Used by headless render tests that cannot load bundled fonts (guide II.30.12).
-pub fn apply_visuals_only(ctx: &Context, dark: bool) {
-    tokens_apply_visuals(ctx, dark);
+pub fn apply_visuals_only(ctx: &Context, variant: ThemeVariant) {
+    tokens_apply_visuals(ctx, variant);
 }
 
 /// Install bundled fonts (Inter + Phosphor) onto the context.
@@ -97,6 +99,7 @@ fn color_tokens(variant: ThemeVariant) -> &'static ColorTokens {
     match variant {
         ThemeVariant::Light => &LIGHT_COLORS,
         ThemeVariant::Dark => &DARK_COLORS,
+        ThemeVariant::HighContrast => &HC_COLORS,
     }
 }
 
@@ -106,6 +109,7 @@ fn token_set(variant: ThemeVariant) -> DesignTokenSet {
     match variant {
         ThemeVariant::Light => light_tokens(),
         ThemeVariant::Dark => dark_tokens(),
+        ThemeVariant::HighContrast => hc_tokens(),
     }
 }
 
