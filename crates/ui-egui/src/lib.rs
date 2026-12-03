@@ -2797,6 +2797,16 @@ impl CadenceApp {
 }
 
 impl CadenceApp {
+    /// Toggle the theme variant between Light and Dark (HighContrast is set
+    /// explicitly via the command palette).
+    fn toggle_variant(&mut self) {
+        self.variant = match self.variant {
+            ThemeVariant::Light => ThemeVariant::Dark,
+            ThemeVariant::Dark => ThemeVariant::Light,
+            ThemeVariant::HighContrast => ThemeVariant::Light,
+        };
+    }
+
     /// Render one frame of the application shell into `ui`.
     ///
     /// This is the entire UI entry point and is deliberately independent of
@@ -2988,7 +2998,7 @@ impl CadenceApp {
         if !dialog_open
             && ctx.input(|input| input.key_pressed(egui::Key::D) && input.modifiers.ctrl)
         {
-            self.variant = !self.variant;
+            self.toggle_variant();
             apply_theme(&ctx, self.variant);
         }
 
@@ -9214,10 +9224,10 @@ mod accessibility_tests {
 
     #[test]
     fn variance_text_meets_wcag_aa_on_both_themes() {
-        let light_red = design::variance_color(Some(1), false);
-        let light_green = design::variance_color(Some(-1), false);
-        let dark_red = design::variance_color(Some(1), true);
-        let dark_green = design::variance_color(Some(-1), true);
+        let light_red = design::variance_color(Some(1), ThemeVariant::Light);
+        let light_green = design::variance_color(Some(-1), ThemeVariant::Light);
+        let dark_red = design::variance_color(Some(1), ThemeVariant::Dark);
+        let dark_green = design::variance_color(Some(-1), ThemeVariant::Dark);
 
         for (color, name) in [
             (light_red, "light-theme red"),
@@ -9263,8 +9273,8 @@ mod accessibility_tests {
     fn focus_ring_meets_nontext_contrast_on_both_themes() {
         // Keyboard focus is shown with a visible ring whose colour must stay
         // distinguishable (≥ 3:1) from each theme's panel background.
-        let light_panel = design::palette(false).panel;
-        let dark_panel = design::palette(true).panel;
+        let light_panel = design::palette(ThemeVariant::Light).panel;
+        let dark_panel = design::palette(ThemeVariant::Dark).panel;
         assert!(
             contrast_ratio(design::FOCUS_RING, light_panel) >= 3.0,
             "light-theme focus ring contrast ratio on panel is below 3.0"
