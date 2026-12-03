@@ -11,6 +11,24 @@ where CI cannot see it).
 
 ## Release milestones
 
+### Released: v0.21.0 (2026-12-02)
+
+**v0.21.0 shipped** with time-phased resource cost rate tables and
+per-assignment cost overrides. Tag `v0.21.0` created at `0edeea5` (merge of
+PR #221). Release workflow run `46849766013`; verification run `46844779980`
+(PR, head `4f2f66e`) and `46848347802` (main).
+
+Changes vs v0.20.0:
+- **Time-phased rate tables**: dated `RatePeriod` entries per resource; the
+  report and cost roll-ups bill each scheduled working day at the rate in
+  effect that day.
+- **Per-assignment cost overrides**: sparse override map per activity with
+  GUI fields and undo support.
+- **Schema v11**: `resource_rate_periods` table + nullable `cost_override`
+  column, migrated in place from every earlier version.
+- **JSON interchange v5**: `rate_periods` and `cost_overrides`, lossless
+  round-trip.
+
 ### v0.1.0 — first functional test build (this tag)
 
 The whole Phase 0–4 plan plus Phase 5 apart from the items below. Verified by
