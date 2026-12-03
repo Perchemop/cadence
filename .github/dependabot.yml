@@ -44,3 +44,11 @@ updates:
       - ci
     commit-message:
       prefix: "ci"
+    groups:
+      # Every codeql-action step in a workflow must run the same version, so
+      # init/analyze bumps must arrive as one pull request (GitHub rejects
+      # mixed versions at run time).
+      codeql-action:
+        applies-to: version-updates
+        patterns:
+          - "github/codeql-action/*"
