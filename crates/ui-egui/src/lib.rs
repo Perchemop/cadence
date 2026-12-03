@@ -3380,7 +3380,7 @@ impl CadenceApp {
                         }
                         ui.separator();
                         if ui.button("Toggle theme (Ctrl+D)").clicked() {
-                            self.variant = !self.variant;
+                            self.toggle_variant();
                             apply_theme(&ctx, self.variant);
                         }
                         if ui
@@ -9460,7 +9460,7 @@ mod headless_render_tests {
         for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
             let ctx = egui::Context::default();
             design::install_fonts(&ctx);
-            design::apply(&ctx, dark);
+            design::apply(&ctx, variant);
             let mut app = CadenceApp::with_path(build_project(), None);
             // `cargo test` must not touch the network: the auto-update check
             // stays off for headless fixture apps.
@@ -9686,7 +9686,7 @@ mod evidence_render_tests {
     /// the pair answers one question: does the bundled face stack resolve and
     /// draw every character?
     fn font_probe_render(variant: ThemeVariant, stem: &str, bundled_fonts: bool) {
-        let theme = if dark { "dark" } else { "light" };
+        let theme = if variant == ThemeVariant::Dark { "dark" } else { "light" };
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 400.0))
             .with_pixels_per_point(1.0)
@@ -9702,7 +9702,7 @@ mod evidence_render_tests {
             // Palette visuals only: the type scale names the bundled weight
             // families, which are not bound here, and epaint panics on an
             // unbound family. The control keeps egui's own type.
-            design::apply_visuals(&harness.ctx, dark);
+            design::apply_visuals(&harness.ctx, variant);
         }
         harness.step();
         harness.step();
