@@ -51,6 +51,8 @@ use egui::{Align2, Color32, ComboBox, Context, Grid, Pos2, Rect, ScrollArea, Sen
 use egui_extras::DatePickerButton;
 use time::{Date, Month};
 
+use crate::theme::ThemeVariant;
+
 pub mod command_palette;
 pub mod crash;
 pub mod design;
@@ -84,10 +86,10 @@ pub struct DesignTokens {
 }
 
 impl DesignTokens {
-    /// Tokens for the requested theme, sourced from the design palette so
+    /// Tokens for the requested theme variant, sourced from the design palette so
     /// both themes keep their WCAG AA verified contrast.
-    pub fn for_dark(dark: bool) -> Self {
-        let colors = design::palette(dark);
+    pub fn for_variant(variant: ThemeVariant) -> Self {
+        let colors = design::palette(variant);
         Self {
             accent: ACCENT,
             critical: colors.critical,
@@ -115,8 +117,8 @@ impl DesignTokens {
 }
 
 /// Apply a theme to an egui context using the new token system.
-pub fn apply_theme(ctx: &Context, dark: bool) {
-    design::apply(ctx, dark);
+pub fn apply_theme(ctx: &Context, variant: ThemeVariant) {
+    design::apply(ctx, variant);
 }
 
 /// Apply a theme using the new Theme trait.
@@ -340,8 +342,8 @@ impl StatusSeverity {
     }
 
     /// Colour for this severity, taken from the design tokens.
-    pub fn color(self, dark: bool) -> Color32 {
-        let palette = design::palette(dark);
+    pub fn color(self, variant: ThemeVariant) -> Color32 {
+        let palette = design::palette(variant);
         match self {
             Self::Info => palette.text_muted,
             Self::Success => palette.ok,
@@ -532,7 +534,8 @@ pub struct CadenceApp {
     /// Recently opened project files (most recent first, max 10).
     recent_files: Vec<PathBuf>,
     schedule: Result<Schedule, String>,
-    dark: bool,
+    /// Theme variant: Light, Dark, or HighContrast.
+    variant: ThemeVariant,
     /// UI density: Compact, Standard, or Comfortable.
     density: design_tokens::Density,
     stack: CommandStack,
@@ -803,7 +806,7 @@ impl CadenceApp {
         // Use the new theme registry system
         let registry = design::theme_registry();
         let guard = registry.lock().unwrap();
-        let theme = guard.active_theme(self.dark);
+        let theme = guard.active_theme(self.variant);
         let mut tokens = DesignTokens::from_theme(theme);
         // Override theme density with user preference
         tokens.density = self.density;
@@ -883,7 +886,7 @@ impl CadenceApp {
             project_path: path,
             recent_files: Vec::new(),
             schedule,
-            dark: true,
+            variant: ThemeVariant::Dark,
             density: design_tokens::Density::Standard,
             stack: CommandStack::new(),
             selected: None,
@@ -2985,8 +2988,8 @@ impl CadenceApp {
         if !dialog_open
             && ctx.input(|input| input.key_pressed(egui::Key::D) && input.modifiers.ctrl)
         {
-            self.dark = !self.dark;
-            apply_theme(&ctx, self.dark);
+            self.variant = !self.variant;
+            apply_theme(&ctx, self.variant);
         }
 
         // Ctrl+Shift+D cycles UI density (Compact → Standard → Comfortable → Compact).
@@ -2996,7 +2999,7 @@ impl CadenceApp {
             })
         {
             self.density = self.density.next();
-            apply_theme(&ctx, self.dark);
+            apply_theme(&ctx, self.variant);
         }
 
         // Ctrl+S saves, Ctrl+O opens. These act everywhere, including while a
@@ -3367,15 +3370,15 @@ impl CadenceApp {
                         }
                         ui.separator();
                         if ui.button("Toggle theme (Ctrl+D)").clicked() {
-                            self.dark = !self.dark;
-                            apply_theme(&ctx, self.dark);
+                            self.variant = !self.variant;
+                            apply_theme(&ctx, self.variant);
                         }
                         if ui
                             .button(format!("Density: {:?} (Ctrl+Shift+D)", self.density))
                             .clicked()
                         {
                             self.density = self.density.next();
-                            apply_theme(&ctx, self.dark);
+                            apply_theme(&ctx, self.variant);
                         }
                     });
 
@@ -3467,7 +3470,7 @@ impl CadenceApp {
                         }
                         if ui
                             .add(design::chrome::tab(
-                                self.dark,
+                                self.variant,
                                 self.view_mode == mode,
                                 format!("{icon} {label}"),
                             ))
@@ -3513,7 +3516,7 @@ impl CadenceApp {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
-                    let palette = design::palette(self.dark);
+                    let palette = design::palette(self.variant);
                     // Left: the most recent status message with a severity
                     // glyph, so the state never rides on colour alone.
                     let now = Instant::now();
@@ -3678,7 +3681,7 @@ impl CadenceApp {
                                     if self.constraint_kind >= 2 {
                                         date_field(
                                             ui,
-                                            self.dark,
+                                            self.variant,
                                             "Constraint date",
                                             &mut self.constraint_date_buffer,
                                         );
@@ -3840,13 +3843,13 @@ impl CadenceApp {
                                         .labelled_by(actual_cost_label.id);
                                     date_field(
                                         ui,
-                                        self.dark,
+                                        self.variant,
                                         "Actual start",
                                         &mut self.actual_start_buffer,
                                     );
                                     date_field(
                                         ui,
-                                        self.dark,
+                                        self.variant,
                                         "Actual finish",
                                         &mut self.actual_finish_buffer,
                                     );
@@ -4156,7 +4159,7 @@ impl CadenceApp {
                                 &mut self.drag_link_type_index,
                                 &mut self.gantt_drag,
                                 gantt_status_date,
-                                self.dark,
+                                self.variant,
                                 gantt_selected,
                                 &mut gantt_selected,
                                 self.show_driving_chain,
@@ -4257,7 +4260,7 @@ impl CadenceApp {
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
-                            design::palette(self.dark).critical,
+                            design::palette(self.variant).critical,
                             format!("Schedule error: {error}"),
                         );
                     }
@@ -4358,7 +4361,7 @@ impl CadenceApp {
                                     ui.label(
                                         egui::RichText::new("No activities yet.")
                                             .heading()
-                                            .color(design::palette(self.dark).text_muted),
+                                            .color(design::palette(self.variant).text_muted),
                                     );
                                     ui.add_space(8.0);
                                     ui.label(
@@ -4772,7 +4775,7 @@ impl CadenceApp {
                 // A view-scoped toolbar for Gantt-specific controls (GUI-007:
                 // longest path / driving chain toggle). Rendered as a top panel
                 // so it never borrows `self` inside the central Gantt panel.
-                let palette = design::palette(self.dark);
+                let palette = design::palette(self.variant);
                 egui::Panel::top("gantt_toolbar")
                     .frame(egui::Frame::new().fill(palette.panel))
                     .show(ui, |ui| {
@@ -4902,7 +4905,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("No activities yet.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -4935,7 +4938,7 @@ impl CadenceApp {
                             &mut self.drag_link_type_index,
                             &mut self.gantt_drag,
                             gantt_status_date,
-                            self.dark,
+                            self.variant,
                             selected_id,
                             &mut selected_id,
                             self.show_driving_chain,
@@ -5059,7 +5062,7 @@ impl CadenceApp {
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
-                            design::palette(self.dark).critical,
+                            design::palette(self.variant).critical,
                             format!("Schedule error: {error}"),
                         );
                     }
@@ -5071,7 +5074,7 @@ impl CadenceApp {
                                 ui.label(
                                     egui::RichText::new("No resources yet.")
                                         .heading()
-                                        .color(design::palette(self.dark).text_muted),
+                                        .color(design::palette(self.variant).text_muted),
                                 );
                                 ui.add_space(8.0);
                                 ui.label(
@@ -5128,7 +5131,7 @@ impl CadenceApp {
                                         ui.label(egui::RichText::new("0").monospace());
                                     } else {
                                         ui.colored_label(
-                                            design::palette(self.dark).critical,
+                                            design::palette(self.variant).critical,
                                             egui::RichText::new(over.to_string()).monospace(),
                                         );
                                     }
@@ -5172,7 +5175,7 @@ impl CadenceApp {
                                                         egui::RichText::new(text_str).monospace();
                                                     if units > capacity_units {
                                                         ui.colored_label(
-                                                            design::palette(self.dark).critical,
+                                                            design::palette(self.variant).critical,
                                                             text,
                                                         );
                                                     } else {
@@ -5259,7 +5262,7 @@ impl CadenceApp {
                                         }
                                         // Inline validation error below the field (GUI-008).
                                         if bad_units {
-                                            let palette = design::palette(self.dark);
+                                            let palette = design::palette(self.variant);
                                             ui.label(
                                                 egui::RichText::new(
                                                     "Must be a number (e.g. 100.00)",
@@ -5359,7 +5362,7 @@ impl CadenceApp {
                                 ui.label(
                                     egui::RichText::new("No baselines captured yet.")
                                         .heading()
-                                        .color(design::palette(self.dark).text_muted),
+                                        .color(design::palette(self.variant).text_muted),
                                 );
                                 ui.add_space(8.0);
                                 ui.label(
@@ -5401,7 +5404,7 @@ impl CadenceApp {
                         ui.heading("Earned value");
                         status_date = date_field(
                             ui,
-                            self.dark,
+                            self.variant,
                             "Status date (YYYY-MM-DD)",
                             &mut self.status_date_buffer,
                         );
@@ -5426,7 +5429,7 @@ impl CadenceApp {
                     match &metrics {
                         None => {
                             ui.colored_label(
-                                design::palette(self.dark).critical,
+                                design::palette(self.variant).critical,
                                 "Status date must be written as YYYY-MM-DD",
                             );
                         }
@@ -5500,13 +5503,13 @@ impl CadenceApp {
                                                 ui.label(egui::RichText::new(date_text(row.current_start)).monospace());
                                                 ui.label(egui::RichText::new(date_text(row.baseline_start)).monospace());
                                                 ui.colored_label(
-                                                    design::variance_color(row.start_variance(), self.dark),
+                                                    design::variance_color(row.start_variance(), self.variant),
                                                     egui::RichText::new(variance_text(row.start_variance())).monospace(),
                                                 );
                                                 ui.label(egui::RichText::new(date_text(row.current_finish)).monospace());
                                                 ui.label(egui::RichText::new(date_text(row.baseline_finish)).monospace());
                                                 ui.colored_label(
-                                                    design::variance_color(row.finish_variance(), self.dark),
+                                                    design::variance_color(row.finish_variance(), self.variant),
                                                     egui::RichText::new(variance_text(row.finish_variance())).monospace(),
                                                 );
                                                 let duration_variance = row.duration_variance();
@@ -5515,7 +5518,7 @@ impl CadenceApp {
                                                 ui.colored_label(
                                                     design::variance_color(
                                                         Some(duration_variance),
-                                                        self.dark,
+                                                        self.variant,
                                                     ),
                                                     egui::RichText::new(variance_text(Some(duration_variance))).monospace(),
                                                 );
@@ -5575,7 +5578,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("No named calendars yet.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -5667,7 +5670,7 @@ impl CadenceApp {
                     ui.horizontal_wrapped(|ui| {
                         audit_date = date_field(
                             ui,
-                            self.dark,
+                            self.variant,
                             "Status date (YYYY-MM-DD, optional)",
                             &mut self.audit_status_buffer,
                         );
@@ -5766,7 +5769,7 @@ impl CadenceApp {
                     ui.horizontal_wrapped(|ui| {
                         lookahead_from = date_field(
                             ui,
-                            self.dark,
+                            self.variant,
                             "Window starts (YYYY-MM-DD)",
                             &mut self.lookahead_start_buffer,
                         );
@@ -5821,7 +5824,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("Nothing scheduled in this window.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -5992,7 +5995,7 @@ impl CadenceApp {
                                                     .monospace()
                                                     .color(design::variance_color(
                                                         Some(start_days),
-                                                        self.dark,
+                                                        self.variant,
                                                     )),
                                                 );
                                                 ui.label(
@@ -6003,7 +6006,7 @@ impl CadenceApp {
                                                     .monospace()
                                                     .color(design::variance_color(
                                                         Some(finish_days),
-                                                        self.dark,
+                                                        self.variant,
                                                     )),
                                                 );
                                             });
@@ -6016,7 +6019,7 @@ impl CadenceApp {
                                                 ));
                                                 ui.label(
                                                     egui::RichText::new("removed")
-                                                        .color(design::palette(self.dark).warn),
+                                                        .color(design::palette(self.variant).warn),
                                                 );
                                             });
                                         }
@@ -6036,7 +6039,7 @@ impl CadenceApp {
                                             ));
                                             ui.label(
                                                 egui::RichText::new("added")
-                                                    .color(design::palette(self.dark).ok),
+                                                    .color(design::palette(self.variant).ok),
                                             );
                                         });
                                     }
@@ -6105,7 +6108,7 @@ impl CadenceApp {
                     ui.horizontal_wrapped(|ui| {
                         diary_date = date_field(
                             ui,
-                            self.dark,
+                            self.variant,
                             "Date (YYYY-MM-DD)",
                             &mut self.diary_date_buffer,
                         );
@@ -6226,7 +6229,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("No diary notes yet.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -6331,7 +6334,7 @@ impl CadenceApp {
                             .labelled_by(production_activity_label.id);
                         let production_date = date_field(
                             ui,
-                            self.dark,
+                            self.variant,
                             "Date (YYYY-MM-DD)",
                             &mut self.production_date_buffer,
                         );
@@ -6342,7 +6345,7 @@ impl CadenceApp {
                         let bad_percent = percent_response.lost_focus()
                             && self.production_percent_buffer.trim().parse::<i64>().is_err();
                         if bad_percent {
-                            let palette = design::palette(self.dark);
+                            let palette = design::palette(self.variant);
                             ui.label(
                                 egui::RichText::new("Must be a whole number (0–100)")
                                     .small()
@@ -6394,7 +6397,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("No activities yet.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -6419,7 +6422,7 @@ impl CadenceApp {
                             ui.label(
                                 egui::RichText::new("No production recorded yet.")
                                     .heading()
-                                    .color(design::palette(self.dark).text_muted),
+                                    .color(design::palette(self.variant).text_muted),
                             );
                             ui.add_space(8.0);
                             ui.label(
@@ -6454,7 +6457,7 @@ impl CadenceApp {
                         ui.horizontal(|ui| {
                             date_field(
                                 ui,
-                                self.dark,
+                                self.variant,
                                 "Status date",
                                 &mut self.reschedule_date_buffer,
                             );
@@ -6591,7 +6594,7 @@ impl CadenceApp {
                                 .labelled_by(base_url_label.id);
                             // Warning: http:// is refused for keyed providers (VC-AI-HTTP-KEY).
                             // Local hosts (localhost, 127.0.0.1, *.local) are allowed.
-                            let palette = design::palette(self.dark);
+                            let palette = design::palette(self.variant);
                             ui.label(
                                 egui::RichText::new(
                                     "Plain http:// is refused when an API key is set; use https://.\n\
@@ -7497,7 +7500,7 @@ impl CadenceApp {
         if self.toasts.is_empty() {
             return;
         }
-        let palette = design::palette(self.dark);
+        let palette = design::palette(self.variant);
         let mut undo_requested = false;
         let mut dismiss_id: Option<String> = None;
 
@@ -7628,7 +7631,7 @@ fn from_jiff(date: jiff::civil::Date) -> Date {
         .unwrap_or_else(|_| today())
 }
 
-fn date_field(ui: &mut Ui, dark: bool, label: &str, buffer: &mut String) -> Option<Date> {
+fn date_field(ui: &mut Ui, variant: ThemeVariant, label: &str, buffer: &mut String) -> Option<Date> {
     let label_response = ui.label(label);
     // The value is editable both ways: type `YYYY-MM-DD` directly, or use the
     // calendar button, which writes the chosen day back into the same buffer.
@@ -7651,7 +7654,7 @@ fn date_field(ui: &mut Ui, dark: bool, label: &str, buffer: &mut String) -> Opti
     let trimmed = buffer.trim();
     let date = parse_date(trimmed);
     if !trimmed.is_empty() && date.is_none() {
-        let palette = design::palette(dark);
+        let palette = design::palette(variant);
         ui.colored_label(palette.critical, "Invalid date (YYYY-MM-DD).");
     }
     date
@@ -8080,13 +8083,13 @@ fn render_gantt(
     drag_link_type_index: &mut usize,
     drag: &mut Option<GanttDrag>,
     status_date: Option<Date>,
-    dark: bool,
+    variant: ThemeVariant,
     selected_id: Option<ActivityId>,
     selected_out: &mut Option<ActivityId>,
     // Whether to highlight the longest path / driving chain (GUI-007).
     show_driving_chain: bool,
 ) -> bool {
-    let tokens = DesignTokens::for_dark(dark);
+    let tokens = DesignTokens::for_variant(variant);
     let current_schedule = match schedule.as_ref() {
         Ok(schedule) => schedule,
         Err(error) => {
@@ -8244,7 +8247,7 @@ fn render_gantt(
         painter.set_clip_rect(clip);
 
         // Two-tier timescale header (V6): coarse bands above fine bands
-        let palette = design::palette(dark);
+        let palette = design::palette(variant);
 
         // Draw coarse timescale (months, quarters, years) above fine timescale
         if pixels_per_day > 8.0 {
@@ -8623,7 +8626,7 @@ fn render_gantt(
                             );
                             let variance_days =
                                 result.scheduled_finish.to_julian_day() - bf.to_julian_day();
-                            let tint = design::variance_color(Some(variance_days as i64), dark);
+                            let tint = design::variance_color(Some(variance_days as i64), variant);
                             let ghost_color = design::translucent(tint, 90);
                             painter.rect_filled(ghost, 2.0, ghost_color);
                         }
@@ -9170,7 +9173,7 @@ pub fn run_with_path(project: Project, path: Option<PathBuf>) -> Result<(), Stri
         options,
         Box::new(move |cc| {
             design::install_fonts(&cc.egui_ctx);
-            apply_theme(&cc.egui_ctx, true);
+            apply_theme(&cc.egui_ctx, ThemeVariant::Dark);
             Ok(Box::new(CadenceApp::with_path(project, path)))
         }),
     )
@@ -9444,7 +9447,7 @@ mod headless_render_tests {
             ViewMode::Diary,
             ViewMode::Production,
         ];
-        for dark in [true, false] {
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
             let ctx = egui::Context::default();
             design::install_fonts(&ctx);
             design::apply(&ctx, dark);
@@ -9452,7 +9455,7 @@ mod headless_render_tests {
             // `cargo test` must not touch the network: the auto-update check
             // stays off for headless fixture apps.
             app.update_checks_enabled = false;
-            app.dark = dark;
+            app.variant = variant;
             for view in all_views {
                 app.view_mode = view;
                 // Two passes: egui often needs a second frame for layout.
@@ -9530,7 +9533,7 @@ mod evidence_render_tests {
         image.save(dir.join(file_name)).expect("save png");
     }
 
-    fn harness_for(app: &mut CadenceApp, dark: bool, width: f32, height: f32) -> Harness<'_> {
+    fn harness_for(app: &mut CadenceApp, variant: ThemeVariant, width: f32, height: f32) -> Harness<'_> {
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(width, height))
             // Pin the scale explicitly: kittest defaults to 1.0, but the first
@@ -9540,7 +9543,7 @@ mod evidence_render_tests {
             .with_pixels_per_point(1.0)
             .build_ui(|ui| app.render(ui));
         design::install_fonts(&harness.ctx);
-        design::apply(&harness.ctx, dark);
+        design::apply(&harness.ctx, variant);
         // Two warm-up steps before saving: egui settles panel default sizes
         // and font atlases over the first frames, and a cold first-paint
         // snapshot can half-draw the shell.
@@ -9552,12 +9555,16 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_normal_table() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(fixture_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
-            let mut harness = harness_for(&mut app, dark, 1200.0, 800.0);
+            app.variant = variant;
+            let mut harness = harness_for(&mut app, variant, 1200.0, 800.0);
             save_render(&mut harness, &format!("{theme}-table.png"));
         }
     }
@@ -9565,13 +9572,17 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_gantt_view() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(fixture_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
+            app.variant = variant;
             app.view_mode = ViewMode::Gantt;
-            let mut harness = harness_for(&mut app, dark, 1200.0, 800.0);
+            let mut harness = harness_for(&mut app, variant, 1200.0, 800.0);
             save_render(&mut harness, &format!("{theme}-gantt.png"));
         }
     }
@@ -9579,12 +9590,16 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_empty_project() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(empty_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
-            let mut harness = harness_for(&mut app, dark, 1200.0, 800.0);
+            app.variant = variant;
+            let mut harness = harness_for(&mut app, variant, 1200.0, 800.0);
             save_render(&mut harness, &format!("{theme}-empty.png"));
         }
     }
@@ -9592,13 +9607,17 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_schedule_error() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(error_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
+            app.variant = variant;
             assert!(app.schedule.is_err());
-            let mut harness = harness_for(&mut app, dark, 1200.0, 800.0);
+            let mut harness = harness_for(&mut app, variant, 1200.0, 800.0);
             save_render(&mut harness, &format!("{theme}-error.png"));
         }
     }
@@ -9606,13 +9625,17 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_dialog() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(fixture_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
+            app.variant = variant;
             app.show_release_notes = true;
-            let mut harness = harness_for(&mut app, dark, 1200.0, 800.0);
+            let mut harness = harness_for(&mut app, variant, 1200.0, 800.0);
             save_render(&mut harness, &format!("{theme}-dialog.png"));
         }
     }
@@ -9620,12 +9643,16 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_narrow_window() {
-        for dark in [true, false] {
-            let theme = if dark { "dark" } else { "light" };
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            let theme = match variant {
+                ThemeVariant::Light => "light",
+                ThemeVariant::Dark => "dark",
+                ThemeVariant::HighContrast => "high-contrast",
+            };
             let mut app = CadenceApp::with_path(fixture_project(), None);
             app.set_update_checks_enabled(false);
-            app.dark = dark;
-            let mut harness = harness_for(&mut app, dark, 480.0, 800.0);
+            app.variant = variant;
+            let mut harness = harness_for(&mut app, variant, 480.0, 800.0);
             save_render(&mut harness, &format!("{theme}-narrow.png"));
         }
     }
@@ -9640,15 +9667,15 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe() {
-        for dark in [true, false] {
-            font_probe_render(dark, "font-probe", true);
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            font_probe_render(variant, "font-probe", true);
         }
     }
 
     /// Render the probe labels, with or without Cadence's bundled faces, so
     /// the pair answers one question: does the bundled face stack resolve and
     /// draw every character?
-    fn font_probe_render(dark: bool, stem: &str, bundled_fonts: bool) {
+    fn font_probe_render(variant: ThemeVariant, stem: &str, bundled_fonts: bool) {
         let theme = if dark { "dark" } else { "light" };
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 400.0))
@@ -9660,7 +9687,7 @@ mod evidence_render_tests {
             });
         if bundled_fonts {
             design::install_fonts(&harness.ctx);
-            design::apply(&harness.ctx, dark);
+            design::apply(&harness.ctx, variant);
         } else {
             // Palette visuals only: the type scale names the bundled weight
             // families, which are not bound here, and epaint panics on an
@@ -9686,8 +9713,8 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default() {
-        for dark in [true, false] {
-            font_probe_render(dark, "font-probe-default", false);
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            font_probe_render(variant, "font-probe-default", false);
         }
     }
 
@@ -9701,8 +9728,8 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_large() {
-        for dark in [true, false] {
-            font_probe_render(dark, "font-probe-large", true);
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            font_probe_render(variant, "font-probe-large", true);
         }
     }
 
@@ -9711,8 +9738,8 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default_large() {
-        for dark in [true, false] {
-            font_probe_render(dark, "font-probe-default-large", false);
+        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+            font_probe_render(variant, "font-probe-default-large", false);
         }
     }
 }

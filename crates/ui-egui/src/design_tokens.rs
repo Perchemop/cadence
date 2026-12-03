@@ -307,6 +307,44 @@ pub static DARK_COLORS: ColorTokens = ColorTokens {
     variance_negative: Color32::from_rgb(0xF8, 0x71, 0x71), // same as status_critical (red)
 };
 
+/// High-contrast theme colour tokens — WCAG 2.2 AA compliant with maximal
+/// contrast for low-vision users. Uses black/white extremes for body text
+/// and strong accent colours with pure black/white on-accent text.
+pub static HC_COLORS: ColorTokens = ColorTokens {
+    surface_base: Color32::from_rgb(0x00, 0x00, 0x00), // #000000 pure black
+    surface_raised: Color32::from_rgb(0x11, 0x11, 0x11), // #111111 near-black panels
+    surface_sunken: Color32::from_rgb(0x22, 0x22, 0x22), // #222222 sunken surfaces
+    text_primary: Color32::from_rgb(0xFF, 0xFF, 0xFF), // pure white body text
+    text_secondary: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white secondary text
+    text_muted: Color32::from_rgb(0xCC, 0xCC, 0xCC), // light grey muted text
+    text_on_accent: Color32::from_rgb(0x00, 0x00, 0x00), // black on accent
+    accent: Color32::from_rgb(0xFF, 0xD7, 0x00), // bright gold accent
+    accent_hover: Color32::from_rgb(0xFF, 0xE1, 0x35), // lighter gold hover
+    accent_active: Color32::from_rgb(0xFF, 0xEB, 0x3B), // brightest gold active
+    status_critical: Color32::from_rgb(0xFF, 0x3B, 0x3B), // bright red
+    status_critical_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on critical
+    status_normal: Color32::from_rgb(0x3B, 0x8D, 0xFF), // bright blue
+    status_ok: Color32::from_rgb(0x2E, 0xFF, 0x5B), // bright green
+    status_ok_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on ok
+    status_warn: Color32::from_rgb(0xFF, 0xB3, 0x00), // bright amber
+    status_warn_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on warn
+    border_subtle: Color32::from_rgb(0xCC, 0xCC, 0xCC), // light grey borders
+    border_strong: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white strong borders
+    focus_ring: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white focus ring
+    selection_bg: Color32::from_rgb(0xFF, 0xD7, 0x00), // gold selection
+    selection_text: Color32::from_rgb(0x00, 0x00, 0x00), // black selection text
+    surface_deep: Color32::from_rgb(0x33, 0x33, 0x33), // dark grey deep surface
+    non_working_day: Color32::from_rgb(0x77, 0x77, 0x77), // grey non-working day (passes 3:1 on black)
+    status_date: Color32::from_rgb(0xFF, 0x3B, 0x3B), // bright red status date
+    overlay_scrim: Color32::from_rgba_premultiplied(0x00, 0x00, 0x00, 0xD0), // 81% black scrim
+    disabled_bg: Color32::from_rgb(0x22, 0x22, 0x22), // dark grey disabled bg
+    disabled_text: Color32::from_rgb(0x88, 0x88, 0x88), // grey disabled text
+    // Legacy fields
+    non_working: Color32::from_rgb(0x55, 0x55, 0x55), // same as non_working_day
+    variance_positive: Color32::from_rgb(0x2E, 0xFF, 0x5B), // bright green
+    variance_negative: Color32::from_rgb(0xFF, 0x3B, 0x3B), // bright red
+};
+
 // ============================================================================
 // TYPOGRAPHY TOKENS
 // ============================================================================
@@ -1188,6 +1226,66 @@ impl Theme for DarkTheme {
     }
 }
 
+/// High-contrast theme implementation.
+#[derive(Debug, Clone)]
+pub struct HighContrastTheme {
+    colors: ColorTokens,
+    typography: TypographyScale,
+    density: Density,
+    radius: RadiusSet,
+    elevation: ElevationSet,
+    motion: MotionSet,
+    reduced_motion: bool,
+}
+
+impl Default for HighContrastTheme {
+    fn default() -> Self {
+        Self {
+            colors: HC_COLORS,
+            typography: TypographyScale::default(),
+            density: Density::Standard,
+            radius: RadiusSet::default(),
+            elevation: ElevationSet::dark(),
+            motion: MotionSet::default(),
+            reduced_motion: false,
+        }
+    }
+}
+
+impl Theme for HighContrastTheme {
+    fn colors(&self) -> &ColorTokens {
+        &self.colors
+    }
+
+    fn typography(&self) -> &TypographyScale {
+        &self.typography
+    }
+
+    fn density(&self) -> Density {
+        self.density
+    }
+
+    fn radius(&self) -> &RadiusSet {
+        &self.radius
+    }
+
+    fn elevation(&self) -> &ElevationSet {
+        &self.elevation
+    }
+
+    fn motion(&self) -> &MotionSet {
+        &self.motion
+    }
+
+    fn reduced_motion(&self) -> bool {
+        self.reduced_motion
+    }
+
+    fn is_dark(&self) -> bool {
+        true
+    }
+}
+
 // ============================================================================
 // THEME REGISTRY & APPLICATION
 // ============================================================================
@@ -1199,12 +1297,14 @@ pub enum ThemeMode {
     System,
     Light,
     Dark,
+    HighContrast,
 }
 
 /// Global theme registry for the application.
 pub struct ThemeRegistry {
     light: LightTheme,
     dark: DarkTheme,
+    high_contrast: HighContrastTheme,
     current_mode: ThemeMode,
 }
 
@@ -1213,6 +1313,7 @@ impl Default for ThemeRegistry {
         Self {
             light: LightTheme::default(),
             dark: DarkTheme::default(),
+            high_contrast: HighContrastTheme::default(),
             current_mode: ThemeMode::System,
         }
     }
@@ -1234,18 +1335,16 @@ impl ThemeRegistry {
         self.current_mode
     }
 
-    /// Returns the active theme based on mode and system preference.
-    pub fn active_theme(&self, system_dark: bool) -> &dyn Theme {
+    /// Returns the active theme based on mode and variant preference.
+    pub fn active_theme(&self, variant: ThemeVariant) -> &dyn Theme {
         match self.current_mode {
             ThemeMode::Light => &self.light,
             ThemeMode::Dark => &self.dark,
-            ThemeMode::System => {
-                if system_dark {
-                    &self.dark
-                } else {
-                    &self.light
-                }
-            }
+            ThemeMode::HighContrast => &self.high_contrast,
+            ThemeMode::System => match variant {
+                ThemeVariant::Dark | ThemeVariant::HighContrast => &self.dark,
+                ThemeVariant::Light => &self.light,
+            },
         }
     }
 
@@ -1260,8 +1359,8 @@ impl ThemeRegistry {
     }
 
     /// Applies the active theme to the context.
-    pub fn apply(&self, ctx: &Context, system_dark: bool) {
-        self.active_theme(system_dark).apply(ctx);
+    pub fn apply(&self, ctx: &Context, variant: ThemeVariant) {
+        self.active_theme(variant).apply(ctx);
     }
 }
 
@@ -1711,29 +1810,27 @@ pub fn translucent(color: Color32, alpha: u8) -> Color32 {
 }
 
 /// Legacy apply function (calls through to new system).
-pub fn apply(ctx: &Context, dark: bool) {
+pub fn apply(ctx: &Context, variant: ThemeVariant) {
     let registry = theme_registry();
     let mut registry = registry.lock().unwrap();
-    let mode = if dark {
-        ThemeMode::Dark
-    } else {
-        ThemeMode::Light
+    let mode = match variant {
+        ThemeVariant::Light => ThemeMode::Light,
+        ThemeVariant::Dark | ThemeVariant::HighContrast => ThemeMode::Dark,
     };
     registry.set_mode(mode);
-    registry.apply(ctx, dark);
+    registry.apply(ctx, variant);
 }
 
 /// Legacy apply_visuals function.
-pub fn apply_visuals(ctx: &Context, dark: bool) {
+pub fn apply_visuals(ctx: &Context, variant: ThemeVariant) {
     let registry = theme_registry();
     let mut registry = registry.lock().unwrap();
-    let mode = if dark {
-        ThemeMode::Dark
-    } else {
-        ThemeMode::Light
+    let mode = match variant {
+        ThemeVariant::Light => ThemeMode::Light,
+        ThemeVariant::Dark | ThemeVariant::HighContrast => ThemeMode::Dark,
     };
     registry.set_mode(mode);
-    registry.active_theme(dark).apply_visuals(ctx);
+    registry.active_theme(variant).apply_visuals(ctx);
 }
 
 // ============================================================================
@@ -1774,6 +1871,18 @@ pub fn light_tokens() -> DesignTokenSet {
 pub fn dark_tokens() -> DesignTokenSet {
     DesignTokenSet {
         colors: DARK_COLORS,
+        typography: TypographyScale::default(),
+        density: Density::Standard,
+        radius: RadiusSet::default(),
+        elevation: ElevationSet::dark(),
+        motion: MotionSet::default(),
+    }
+}
+
+/// Create a DesignTokenSet for the high-contrast theme.
+pub fn hc_tokens() -> DesignTokenSet {
+    DesignTokenSet {
+        colors: HC_COLORS,
         typography: TypographyScale::default(),
         density: Density::Standard,
         radius: RadiusSet::default(),
@@ -2090,6 +2199,14 @@ mod contrast_tests {
         let failures = validate_contrast(&DARK_COLORS);
         if !failures.is_empty() {
             panic!("Dark theme contrast failures:\n{}", failures.join("\n"));
+        }
+    }
+
+    #[test]
+    fn hc_colors_meet_wcag_aa() {
+        let failures = validate_contrast(&HC_COLORS);
+        if !failures.is_empty() {
+            panic!("High-contrast theme contrast failures:\n{}", failures.join("\n"));
         }
     }
 }
