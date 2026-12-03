@@ -1,4 +1,4 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-11-25 after v0.18.1
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-03 after v0.21.0
 
 P1 — Must-address before next release.
 
