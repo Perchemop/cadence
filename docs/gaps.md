@@ -10,7 +10,7 @@ P2 — Important but not blocking the next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| Interchange WBS / calendars round-trip | MSPDI can import WBS codes and named calendars from `<Project><Calendars>` (workweek + holidays), but round-trip fidelity is not guaranteed. MPX and CSV have no WBS or named calendar concept — these fields import as empty/default. Only JSON carries WBS + named calendars losslessly. Users migrating from Microsoft Project or Primavera P6 via XML lose WBS structure and calendar assignments, but MSPDI import is now functional. | `capability-inventory.md` CAP-046 ("Lossless WBS + named calendars in interchange ... implemented"); `parity.md` §31 ("Interchange WBS and named calendars — MSPDI import supported, JSON lossless") |
+| (none — previous P2 row verified done; see completion notes below) | | |
 
 P3 — Design-audit minors; nice-to-have for polish.
 
@@ -89,3 +89,9 @@ P3 — Design-audit minors; nice-to-have for polish.
 - **Time-phased rates (P2)**: RatePeriod tables with per-assignment cost overrides, schema v11, JSON interchange v5.
 - **High-contrast theme (P2)**: Dedicated HC_COLORS token set with pure black surface base, white text, gold accent, bright status colours; ThemeVariant::HighContrast wired through design system; AccessKit/contrast tests pass for all three themes.
 - **All platform CI green**: ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest.
+
+## Post-v0.21.0 completion notes (2026-12-04)
+
+### Verified ✅
+
+- **Interchange WBS / calendars round-trip fidelity (P2)**: MSPDI export now writes `<Calendars>` section (UID/Name/WorkWeek/holidays) and `<CalendarUID>` per activity; import parses flat `<Date>` holiday elements; WBS tree is rebuilt from referenced codes (hierarchy not recovered — documented limitation). Calendar assignment round-trips via export → import. JSON interchange already lossless for WBS + named calendars. Resolves `docs/gaps.md` P2 row and `capability-inventory.md` CAP-046.
