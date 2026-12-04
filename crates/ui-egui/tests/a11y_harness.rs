@@ -51,7 +51,7 @@
 
 use cadence_core::model::{Activity, ActivityId, LinkType, Project, Relationship, Resource};
 use cadence_ui_egui::update_check;
-use cadence_ui_egui::{design, CadenceApp};
+use cadence_ui_egui::{design, CadenceApp, theme::ThemeVariant};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use time::{Date, Month};
@@ -131,7 +131,7 @@ fn build_app() -> CadenceApp {
 /// A kittest harness over the real shell: 1024×768, AccessKit enabled by the
 /// builder, Cadence fonts + theme installed on the harness context, then one
 /// post-install frame so queries see the themed shell.
-fn build_harness(app: &mut CadenceApp, dark: bool) -> egui_kittest::Harness<'_> {
+fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::Harness<'_> {
     let mut harness = egui_kittest::Harness::builder()
         .with_size(egui::Vec2::new(1024.0, 768.0))
         // Generous headroom past the bootstrap frames; `run` stops as soon as
@@ -142,7 +142,7 @@ fn build_harness(app: &mut CadenceApp, dark: bool) -> egui_kittest::Harness<'_> 
     // Fonts and theme must be on the harness's own context, which the builder
     // has already used for its bootstrap frame; the `run` below re-lays out.
     design::install_fonts(&harness.ctx);
-    design::apply(&harness.ctx, dark);
+    design::apply(&harness.ctx, variant);
     // One deterministic step (not `run`): the shell sends its window-title
     // command on change only, but `run`'s repaint-driven loop has no reason
     // to settle a shell that still requests delayed repaints (the update
@@ -217,7 +217,7 @@ fn unnamed_inputs(harness: &egui_kittest::Harness<'_>) -> Vec<String> {
 #[test]
 fn the_shell_exposes_view_tabs_to_accesskit() {
     let mut app = build_app();
-    let harness = build_harness(&mut app, true);
+    let harness = build_harness(&mut app, ThemeVariant::Dark);
 
     for name in VIEW_TABS {
         let tabs = button_labels_containing(&harness, name);
@@ -256,7 +256,7 @@ fn every_specialist_view_is_reachable_by_name() {
     for (name, mode) in SPECIALIST_VIEWS {
         let mut app = build_app();
         app.set_view_mode(mode);
-        let harness = build_harness(&mut app, true);
+        let harness = build_harness(&mut app, ThemeVariant::Dark);
         let matches = labels_containing(&harness, name);
         assert!(
             !matches.is_empty(),
@@ -272,7 +272,7 @@ fn every_specialist_view_is_reachable_by_name() {
 #[test]
 fn the_toolbar_buttons_carry_labels() {
     let mut app = build_app();
-    let harness = build_harness(&mut app, true);
+    let harness = build_harness(&mut app, ThemeVariant::Dark);
 
     // Undo/Redo: present, button-role, labelled, and exposed as disabled
     // while there is nothing to undo/redo. The shortcut hints live in the
@@ -330,9 +330,9 @@ fn the_toolbar_buttons_carry_labels() {
 /// `Response::labelled_by` — and the "Critical only" checkbox keeps its label.
 #[test]
 fn every_input_widget_has_an_accessible_name() {
-    for dark in [true, false] {
+    for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
         let mut app = build_app();
-        let mut harness = build_harness(&mut app, dark);
+        let mut harness = build_harness(&mut app, variant);
 
         for frame in 1..=2 {
             harness.step();
@@ -436,10 +436,10 @@ fn assistant_view_enabling_state() {
 fn assistant_view_inputs_have_accessible_names() {
     use cadence_ui_egui::ViewMode;
 
-    for dark in [true, false] {
+    for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
         let mut app = build_app();
         app.set_view_mode(ViewMode::Assistant);
-        let mut harness = build_harness(&mut app, dark);
+        let mut harness = build_harness(&mut app, variant);
 
         for frame in 1..=2 {
             harness.step();
@@ -532,7 +532,7 @@ fn assistant_view_request_state_is_reachable_and_named() {
 
     // Dark theme only; the test is a named-input gate, not a full a11y
     // suite. The button and text input are the same in both themes.
-    let mut harness = build_harness(&mut app, true);
+    let mut harness = build_harness(&mut app, ThemeVariant::Dark);
 
     // Step two frames to settle layout (egui sometimes needs two passes).
     for _ in 1..=2 {
@@ -582,7 +582,7 @@ fn resource_rate_table_editor_is_reachable_and_named() {
 
     let mut app = build_app();
     app.set_view_mode(ViewMode::Resources);
-    let harness = build_harness(&mut app, true);
+    let harness = build_harness(&mut app, ThemeVariant::Dark);
 
     for needle in ["Rate table (time-phased)", "Add rate period"] {
         let matches = labels_containing(&harness, needle);
@@ -597,7 +597,7 @@ fn resource_rate_table_editor_is_reachable_and_named() {
     app.set_view_mode(ViewMode::Resources);
     let resource_id = cadence_core::model::ResourceId(1);
     app.select_resource_for_tests(resource_id);
-    let harness = build_harness(&mut app, true);
+    let harness = build_harness(&mut app, ThemeVariant::Dark);
     let apply = labels_containing(&harness, "Apply rate table");
     assert!(
         !apply.is_empty(),
@@ -612,7 +612,7 @@ fn activity_inspector_cost_overrides_are_reachable_and_named() {
     let mut app = build_app();
     // Survey (activity 1) has the Crew resource assigned in the fixture.
     app.select_activity(cadence_core::model::ActivityId(1));
-    let harness = build_harness(&mut app, true);
+    let harness = build_harness(&mut app, ThemeVariant::Dark);
 
     for needle in ["Cost overrides", "Crew override"] {
         let matches = labels_containing(&harness, needle);

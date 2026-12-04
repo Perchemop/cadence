@@ -9,20 +9,26 @@
 //! - Accessibility compliance
 
 use cadence_ui_egui::design_tokens::{
-    chrome, dark_tokens, light_tokens, non_working_color, parse_color, status_date_color,
+    chrome, dark_tokens, hc_tokens, light_tokens, non_working_color, parse_color, status_date_color,
     variance_color, DarkTheme, Density, DesignTokenSet, EasingToken, FontWeight, LightTheme,
     SpacingToken, StatusSeverity, Theme, ThemeMode, ThemeRegistry, ThemeVariant, ACCENT, BASE_UNIT,
-    DARK_COLORS, LIGHT_COLORS,
+    DARK_COLORS, HC_COLORS, LIGHT_COLORS,
 };
 
 /// Test that all required colour roles exist and are distinct per theme.
 #[test]
 fn color_roles_complete_and_distinct() {
-    for variant in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System] {
+    for variant in [
+        ThemeMode::Light,
+        ThemeMode::Dark,
+        ThemeMode::System,
+        ThemeMode::HighContrast,
+    ] {
         let tokens = match variant {
             ThemeMode::Light => light_tokens(),
             ThemeMode::Dark => dark_tokens(),
             ThemeMode::System => light_tokens(),
+            ThemeMode::HighContrast => hc_tokens(),
         };
         let c = &tokens.colors;
 
@@ -77,11 +83,17 @@ use egui::Color32;
 /// Test WCAG AA contrast for critical colour pairs.
 #[test]
 fn contrast_wcag_aa() {
-    for variant in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System] {
+    for variant in [
+        ThemeMode::Light,
+        ThemeMode::Dark,
+        ThemeMode::System,
+        ThemeMode::HighContrast,
+    ] {
         let tokens = match variant {
             ThemeMode::Light => light_tokens(),
             ThemeMode::Dark => dark_tokens(),
             ThemeMode::System => light_tokens(),
+            ThemeMode::HighContrast => hc_tokens(),
         };
         let c = &tokens.colors;
 
@@ -428,29 +440,53 @@ fn color_parsing_formats() {
 #[test]
 fn variance_color_mapping() {
     // Positive variance = delay/overspend = red family (status_critical)
-    assert_eq!(variance_color(Some(5), false), LIGHT_COLORS.status_critical);
-    assert_eq!(variance_color(Some(5), true), DARK_COLORS.status_critical);
+    assert_eq!(
+        variance_color(Some(5), ThemeVariant::Light),
+        LIGHT_COLORS.status_critical
+    );
+    assert_eq!(
+        variance_color(Some(5), ThemeVariant::Dark),
+        DARK_COLORS.status_critical
+    );
 
     // Negative variance = improvement = green family (status_ok)
-    assert_eq!(variance_color(Some(-3), false), LIGHT_COLORS.status_ok);
-    assert_eq!(variance_color(Some(-3), true), DARK_COLORS.status_ok);
+    assert_eq!(
+        variance_color(Some(-3), ThemeVariant::Light),
+        LIGHT_COLORS.status_ok
+    );
+    assert_eq!(
+        variance_color(Some(-3), ThemeVariant::Dark),
+        DARK_COLORS.status_ok
+    );
 
     // Zero/none = grid/subtle
-    assert_eq!(variance_color(None, false), LIGHT_COLORS.border_subtle);
-    assert_eq!(variance_color(Some(0), false), LIGHT_COLORS.border_subtle);
+    assert_eq!(
+        variance_color(None, ThemeVariant::Light),
+        LIGHT_COLORS.border_subtle
+    );
+    assert_eq!(
+        variance_color(Some(0), ThemeVariant::Light),
+        LIGHT_COLORS.border_subtle
+    );
 }
 
 /// Test status severity colors map to correct tokens.
 #[test]
 fn status_severity_colors() {
-    assert_eq!(StatusSeverity::Info.color(false), LIGHT_COLORS.text_muted);
-    assert_eq!(StatusSeverity::Success.color(false), LIGHT_COLORS.status_ok);
     assert_eq!(
-        StatusSeverity::Warning.color(false),
+        StatusSeverity::Info.color(ThemeVariant::Light),
+        LIGHT_COLORS.text_muted
+    );
+    assert_eq!(
+        StatusSeverity::Success.color(ThemeVariant::Light),
+        LIGHT_COLORS.status_ok
+    );
+    assert_eq!(
+        StatusSeverity::Warning.color(ThemeVariant::Light),
         LIGHT_COLORS.status_warn
     );
     assert_eq!(
-        StatusSeverity::Error.color(false),
+        StatusSeverity::Error.color(ThemeVariant::Light),
         LIGHT_COLORS.status_critical
     );
 }
