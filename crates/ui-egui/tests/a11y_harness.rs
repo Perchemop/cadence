@@ -330,7 +330,11 @@ fn the_toolbar_buttons_carry_labels() {
 /// `Response::labelled_by` — and the "Critical only" checkbox keeps its label.
 #[test]
 fn every_input_widget_has_an_accessible_name() {
-    for variant in [ThemeVariant::Light, ThemeVariant::Dark, ThemeVariant::HighContrast] {
+    for variant in [
+        ThemeVariant::Light,
+        ThemeVariant::Dark,
+        ThemeVariant::HighContrast,
+    ] {
         let mut app = build_app();
         let mut harness = build_harness(&mut app, variant);
 
@@ -436,7 +440,11 @@ fn assistant_view_enabling_state() {
 fn assistant_view_inputs_have_accessible_names() {
     use cadence_ui_egui::ViewMode;
 
-    for variant in [ThemeVariant::Light, ThemeVariant::Dark, ThemeVariant::HighContrast] {
+    for variant in [
+        ThemeVariant::Light,
+        ThemeVariant::Dark,
+        ThemeVariant::HighContrast,
+    ] {
         let mut app = build_app();
         app.set_view_mode(ViewMode::Assistant);
         let mut harness = build_harness(&mut app, variant);
