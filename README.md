@@ -68,11 +68,15 @@ without Cadence installed:
 
 The desktop app's main window combines a Gantt chart (with critical-path
 highlighting) and the activity table; a separate resource view shows daily
-resource usage as a histogram.
+resource usage as a histogram. Three themes ship: light, dark, and a
+high-contrast variant (pure-black surfaces, gold accent) validated against the
+same WCAG AA contrast gates as the other two — switch themes with Ctrl+D or the
+command palette (Ctrl+K).
 
 Screenshots are not bundled in this repository. You can find screenshots and
 rendered evidence of the app on the [GitHub Releases page](https://github.com/Perchemop/cadence/releases).
-Look in each release's **Assets** section for screenshot files.
+Look in each release's **Assets** section for screenshot files; the evidence
+pipeline renders every view in all three themes.
 
 Rendered evidence — accessibility trees captured from the running GUI and GUI
 snapshot renders — is produced by the project's evidence pipeline and published
