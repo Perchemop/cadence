@@ -83,21 +83,16 @@ complete screen-reader support is made for unverified combinations.
 
 ## Contrast
 
-Text and structural colours are tested at WCAG AA thresholds on both themes:
+Text and structural colours are tested at WCAG AA thresholds on all three themes (light, dark, and high-contrast):
 
-- variance text meets the 4.5:1 body-text minimum on the light and dark
-  backgrounds (`variance_text_meets_wcag_aa_on_both_themes`);
-- white text on the selection accent meets 4.5:1
-  (`white_text_on_the_selection_accent_is_readable`);
-- the accent meets the 3:1 non-text minimum against both backgrounds
-  (`the_accent_is_distinguishable_on_both_themes`);
-- keyboard focus is indicated by a visible ring whose colour is asserted at
-  ≥ 3:1 against each theme's panel background
-  (`focus_ring_meets_nontext_contrast_on_both_themes`), for both light and
-  dark themes.
+- variance text meets the 4.5:1 body-text minimum on all three themes (`variance_text_meets_wcag_aa_on_all_themes`);
+- white text on the selection accent meets 4.5:1 (`white_text_on_the_selection_accent_is_readable`);
+- the accent meets the 3:1 non-text minimum against all backgrounds (`the_accent_is_distinguishable_on_all_themes`);
+- keyboard focus is indicated by a visible ring whose colour is asserted at ≥ 3:1 against each theme's panel background (`focus_ring_meets_nontext_contrast_on_all_themes`), for light, dark, and high-contrast themes.
 
-These tests live in the `accessibility_tests` module of
-`crates/ui-egui/src/lib.rs` and run in every CI verification job.
+The high-contrast theme (HC_COLORS) provides maximum WCAG AA compliance with pure black surface base (0x000000), white text (0xFFFFFF), gold accent (0xFFD700), and bright status colours for low-vision users.
+
+These tests live in the `accessibility_tests` module of `crates/ui-egui/src/lib.rs` and run in every CI verification job.
 
 ## Reduced motion
 
