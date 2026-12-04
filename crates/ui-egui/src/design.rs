@@ -352,7 +352,9 @@ impl ThemeRegistryCompat {
         match self.current {
             ThemeMode::Light => &*self.light,
             ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => todo!("high-contrast theme not yet wired into ThemeRegistryCompat"),
+            ThemeMode::HighContrast => {
+                todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
+            }
             ThemeMode::System => &*self.dark, // Default to dark for system
         }
     }

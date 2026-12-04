@@ -6,7 +6,7 @@
 use egui::{Context, Id, Key, RichText, Ui};
 use egui_phosphor::regular as phos;
 
-use crate::{CadenceApp, SortKey, ViewMode, theme::ThemeVariant};
+use crate::{theme::ThemeVariant, CadenceApp, SortKey, ViewMode};
 use cadence_core::model::ActivityId;
 
 /// Category for palette entries.

@@ -316,29 +316,29 @@ pub static HC_COLORS: ColorTokens = ColorTokens {
     surface_sunken: Color32::from_rgb(0x22, 0x22, 0x22), // #222222 sunken surfaces
     text_primary: Color32::from_rgb(0xFF, 0xFF, 0xFF), // pure white body text
     text_secondary: Color32::from_rgb(0xE6, 0xE6, 0xE6), // slightly off-white secondary text
-    text_muted: Color32::from_rgb(0xCC, 0xCC, 0xCC), // light grey muted text
+    text_muted: Color32::from_rgb(0xCC, 0xCC, 0xCC),   // light grey muted text
     text_on_accent: Color32::from_rgb(0x00, 0x00, 0x00), // black on accent
-    accent: Color32::from_rgb(0xFF, 0xD7, 0x00), // bright gold accent
+    accent: Color32::from_rgb(0xFF, 0xD7, 0x00),       // bright gold accent
     accent_hover: Color32::from_rgb(0xFF, 0xE1, 0x35), // lighter gold hover
     accent_active: Color32::from_rgb(0xFF, 0xEB, 0x3B), // brightest gold active
     status_critical: Color32::from_rgb(0xFF, 0x3B, 0x3B), // bright red
     status_critical_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on critical
     status_normal: Color32::from_rgb(0x3B, 0x8D, 0xFF), // bright blue
-    status_ok: Color32::from_rgb(0x2E, 0xFF, 0x5B), // bright green
+    status_ok: Color32::from_rgb(0x2E, 0xFF, 0x5B),    // bright green
     status_ok_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on ok
-    status_warn: Color32::from_rgb(0xFF, 0xB3, 0x00), // bright amber
+    status_warn: Color32::from_rgb(0xFF, 0xB3, 0x00),  // bright amber
     status_warn_on: Color32::from_rgb(0x00, 0x00, 0x00), // black on warn
     border_subtle: Color32::from_rgb(0xCC, 0xCC, 0xCC), // light grey borders
     border_strong: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white strong borders
-    focus_ring: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white focus ring
+    focus_ring: Color32::from_rgb(0xFF, 0xFF, 0xFF),   // white focus ring
     selection_bg: Color32::from_rgb(0xFF, 0xD7, 0x00), // gold selection
     selection_text: Color32::from_rgb(0x00, 0x00, 0x00), // black selection text
     surface_deep: Color32::from_rgb(0x33, 0x33, 0x33), // dark grey deep surface
     non_working_day: Color32::from_rgb(0x77, 0x77, 0x77), // grey non-working day (passes 3:1 on black)
-    status_date: Color32::from_rgb(0xFF, 0x3B, 0x3B), // bright red status date
+    status_date: Color32::from_rgb(0xFF, 0x3B, 0x3B),     // bright red status date
     overlay_scrim: Color32::from_rgba_premultiplied(0x00, 0x00, 0x00, 0xD0), // 81% black scrim
-    disabled_bg: Color32::from_rgb(0x22, 0x22, 0x22), // dark grey disabled bg
-    disabled_text: Color32::from_rgb(0x88, 0x88, 0x88), // grey disabled text
+    disabled_bg: Color32::from_rgb(0x22, 0x22, 0x22),     // dark grey disabled bg
+    disabled_text: Color32::from_rgb(0x88, 0x88, 0x88),   // grey disabled text
     // Legacy fields
     non_working: Color32::from_rgb(0x55, 0x55, 0x55), // same as non_working_day
     variance_positive: Color32::from_rgb(0x2E, 0xFF, 0x5B), // bright green
@@ -2206,7 +2206,10 @@ mod contrast_tests {
     fn hc_colors_meet_wcag_aa() {
         let failures = validate_contrast(&HC_COLORS);
         if !failures.is_empty() {
-            panic!("High-contrast theme contrast failures:\n{}", failures.join("\n"));
+            panic!(
+                "High-contrast theme contrast failures:\n{}",
+                failures.join("\n")
+            );
         }
     }
 }
