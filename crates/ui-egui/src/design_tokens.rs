@@ -315,7 +315,7 @@ pub static HC_COLORS: ColorTokens = ColorTokens {
     surface_raised: Color32::from_rgb(0x11, 0x11, 0x11), // #111111 near-black panels
     surface_sunken: Color32::from_rgb(0x22, 0x22, 0x22), // #222222 sunken surfaces
     text_primary: Color32::from_rgb(0xFF, 0xFF, 0xFF), // pure white body text
-    text_secondary: Color32::from_rgb(0xFF, 0xFF, 0xFF), // white secondary text
+    text_secondary: Color32::from_rgb(0xE6, 0xE6, 0xE6), // slightly off-white secondary text
     text_muted: Color32::from_rgb(0xCC, 0xCC, 0xCC), // light grey muted text
     text_on_accent: Color32::from_rgb(0x00, 0x00, 0x00), // black on accent
     accent: Color32::from_rgb(0xFF, 0xD7, 0x00), // bright gold accent
