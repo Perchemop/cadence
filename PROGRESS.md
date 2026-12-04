@@ -3,6 +3,27 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-04 — High-contrast theme (P2 accessibility) in review
+
+- PR #225 (opencode/ci → main) carries the dedicated `ThemeVariant::HighContrast`
+  slice: `HC_COLORS` token set (design_tokens.rs), `hc_tokens()` builder,
+  `ThemeRegistry`/`ThemeMode` wiring, all `dark: bool` call sites migrated to
+  `ThemeVariant` across design.rs/theme.rs/lib.rs, command-palette
+  `theme:high-contrast` entry, evidence renders per theme.
+- Headless validation: `hc_colors_meet_wcag_aa` (token_validation.rs:2206) runs
+  the same contrast gates as light/dark; `text_secondary` = 0xE6E6E6 after the
+  distinctness test caught a pure-white duplicate of `text_primary`.
+- Docs updated: ACCESSIBILITY.md (three-theme contrast section), docs/gaps.md
+  (header 2026-12-04, HC row → implemented, v0.21.0 completion notes),
+  docs/parity.md rows for desktop-polish and accessibility-audit,
+  capability-inventory CAP-052, this file.
+- CI loop on the branch: 47210406818 → 47304429912 → 47305987972 →
+  47307212278 (formatting-only failures) → rustfmt fixes applied by hand from
+  the CI `Diff in ...` lines (commit add2c7c); final run pending at write time.
+- Branch protection recorded in docs/development.md (2026-12-04): PR-only
+  `main`, 18 required checks, linear history, no force-push/deletion,
+  enforce-admins, conversation resolution.
+
 ## 2026-12-02 — Time-phased cost rates verified green (v0.21.0)
 
 - **Verification: `=== CI RESULT: SUCCESS ===` — CI run `46844779980`,

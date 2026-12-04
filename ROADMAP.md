@@ -49,7 +49,7 @@ clippy with warnings denied, release binary packaged for all three.
 | Reports (Markdown + PDF) and printing | 100% | report + PDF writer tests; dialog hands-on |
 | Interchange MSPDI (WBS + calendars), MPX, CSV, JSON | 100% of documented subsets | round-trip + property tests |
 | CI: multi-OS verify + release artefacts | 100% | runs on every push; release.yml on tags |
-| Accessibility | 100% (code-level audit) | WCAG AA contrast tests; AccessKit on through eframe; keyboard-only pass over every view; pointer-free link creation and Gantt zoom; limits recorded in `ACCESSIBILITY.md` |
+| Accessibility | 100% (code-level audit) | WCAG AA contrast tests across light, dark and high-contrast themes (dedicated `HC_COLORS` variant, headless-validated); AccessKit on through eframe; keyboard-only pass over every view; pointer-free link creation and Gantt zoom; limits recorded in `ACCESSIBILITY.md` |
 | Crash reporting | stub | local panic hook + crash log (guide §6.1 allows a stub) |
 | Update check | stub | version reported; network check deferred to 0.2.x |
 

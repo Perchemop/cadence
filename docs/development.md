@@ -169,3 +169,26 @@ The default branch is protected: changes land through a pull request whose
 required status checks pass. The maintainer does not push to `main` directly,
 and the workspace tooling (`ci.sh`) always goes through a pull request
 (D18, `docs/qc/project-health.md`).
+
+## Branch protection on `main` (recorded 2026-12-04)
+
+Settings applied via the GitHub API and verified with
+`gh api repos/Perchemop/cadence/branches/main/protection`:
+
+- **Require a pull request before merging** (required_pull_request_reviews
+  present; approving review count 0 — the CI gates are the review).
+- **Require status checks to pass** (`strict: true`), with the 18 authoritative
+  checks from `.ci-required.txt`: the four `Verify` matrix jobs, `Package
+  (Linux)`, `Secret scanning`, `Dependency licences and advisories`,
+  `Dependency review`, `Static analysis (rust)`, `Static analysis (actions)`,
+  `Bill of materials`, `Lockfile freshness`, `Personal data scan`, and the five
+  `a11y-*` suites.
+- **Require linear history** (`required_linear_history: true`).
+- **Do not allow force-pushes** (`allow_force_pushes: false`).
+- **Do not allow deletions** (`allow_deletions: false`).
+- **`enforce_admins: true`** — no admin bypass.
+- **Require conversation resolution before merging**
+  (`required_conversation_resolution: true`).
+- Signed commits (`required_signatures`) are **not** enabled: the Dev identity
+  signs nothing on this machine and the CI signing path is not in place; the
+  reason is recorded here per guide §9.3 rather than left implicit.
