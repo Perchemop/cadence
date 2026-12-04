@@ -139,13 +139,6 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             let cal_name_for_fallback = cal_name.clone();
             let calendar_for_fallback = calendar.clone();
             calendar_set.add(cid, cal_name_for_fallback, calendar_for_fallback);
-    }
-    project.calendars = calendar_set;lendar_set
-                .add(cid, cal_name, calendar)
-                .unwrap_or_else(|_| {
-                    let alt_name = format!("{} (imported)", cal_name_for_fallback);
-                    let _ = calendar_set.add(cid, alt_name, calendar_for_fallback);
-                });
         }
     }
     project.calendars = calendar_set;
