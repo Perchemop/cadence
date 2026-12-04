@@ -339,7 +339,7 @@ fn every_input_widget_has_an_accessible_name() {
             let unnamed = unnamed_inputs(&harness);
             assert!(
                 unnamed.is_empty(),
-                "frame {frame} (dark={dark}): input widgets without an accessible name: \
+                "frame {frame} (variant={variant:?}): input widgets without an accessible name: \
                  {unnamed:#?}"
             );
         }
@@ -349,7 +349,7 @@ fn every_input_widget_has_an_accessible_name() {
         let text_inputs = role_labels(&harness, Role::TextInput);
         assert!(
             !text_inputs.is_empty(),
-            "no text input is exposed to AccessKit (dark={dark})"
+            "no text input is exposed to AccessKit (variant={variant:?})"
         );
         assert!(
             text_inputs
@@ -446,7 +446,7 @@ fn assistant_view_inputs_have_accessible_names() {
             let unnamed = unnamed_inputs(&harness);
             assert!(
                 unnamed.is_empty(),
-                "frame {frame} (dark={dark}) assistant view: {unnamed:#?}"
+                "frame {frame} (variant={variant:?}) assistant view: {unnamed:#?}"
             );
         }
 
@@ -454,7 +454,7 @@ fn assistant_view_inputs_have_accessible_names() {
         let text_inputs = role_labels(&harness, Role::TextInput);
         assert!(
             !text_inputs.is_empty(),
-            "no text input is exposed to AccessKit (dark={dark})"
+            "no text input is exposed to AccessKit (variant={variant:?})"
         );
         assert!(
             text_inputs
