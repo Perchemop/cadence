@@ -51,7 +51,7 @@
 
 use cadence_core::model::{Activity, ActivityId, LinkType, Project, Relationship, Resource};
 use cadence_ui_egui::update_check;
-use cadence_ui_egui::{design, CadenceApp, theme::ThemeVariant};
+use cadence_ui_egui::{design, theme::ThemeVariant, CadenceApp};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use time::{Date, Month};

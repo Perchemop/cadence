@@ -7641,7 +7641,12 @@ fn from_jiff(date: jiff::civil::Date) -> Date {
         .unwrap_or_else(|_| today())
 }
 
-fn date_field(ui: &mut Ui, variant: ThemeVariant, label: &str, buffer: &mut String) -> Option<Date> {
+fn date_field(
+    ui: &mut Ui,
+    variant: ThemeVariant,
+    label: &str,
+    buffer: &mut String,
+) -> Option<Date> {
     let label_response = ui.label(label);
     // The value is editable both ways: type `YYYY-MM-DD` directly, or use the
     // calendar button, which writes the chosen day back into the same buffer.
@@ -9543,7 +9548,12 @@ mod evidence_render_tests {
         image.save(dir.join(file_name)).expect("save png");
     }
 
-    fn harness_for(app: &mut CadenceApp, variant: ThemeVariant, width: f32, height: f32) -> Harness<'_> {
+    fn harness_for(
+        app: &mut CadenceApp,
+        variant: ThemeVariant,
+        width: f32,
+        height: f32,
+    ) -> Harness<'_> {
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(width, height))
             // Pin the scale explicitly: kittest defaults to 1.0, but the first
@@ -9686,7 +9696,11 @@ mod evidence_render_tests {
     /// the pair answers one question: does the bundled face stack resolve and
     /// draw every character?
     fn font_probe_render(variant: ThemeVariant, stem: &str, bundled_fonts: bool) {
-        let theme = if variant == ThemeVariant::Dark { "dark" } else { "light" };
+        let theme = if variant == ThemeVariant::Dark {
+            "dark"
+        } else {
+            "light"
+        };
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 400.0))
             .with_pixels_per_point(1.0)
