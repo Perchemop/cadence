@@ -9462,7 +9462,11 @@ mod headless_render_tests {
             ViewMode::Diary,
             ViewMode::Production,
         ];
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let ctx = egui::Context::default();
             design::install_fonts(&ctx);
             design::apply(&ctx, variant);
@@ -9575,7 +9579,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_normal_table() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9592,7 +9600,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_gantt_view() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9610,7 +9622,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_empty_project() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9627,7 +9643,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_schedule_error() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9645,7 +9665,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_dialog() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9663,7 +9687,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_narrow_window() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             let theme = match variant {
                 ThemeVariant::Light => "light",
                 ThemeVariant::Dark => "dark",
@@ -9687,7 +9715,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             font_probe_render(variant, "font-probe", true);
         }
     }
@@ -9737,7 +9769,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             font_probe_render(variant, "font-probe-default", false);
         }
     }
@@ -9752,7 +9788,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_large() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             font_probe_render(variant, "font-probe-large", true);
         }
     }
@@ -9762,7 +9802,11 @@ mod evidence_render_tests {
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default_large() {
-        for variant in [ThemeVariant::Light, ThemeVariant::Dark] {
+        for variant in [
+            ThemeVariant::Light,
+            ThemeVariant::Dark,
+            ThemeVariant::HighContrast,
+        ] {
             font_probe_render(variant, "font-probe-default-large", false);
         }
     }

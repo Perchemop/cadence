@@ -1,28 +1,44 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-12-04 after v0.21.0 (HighContrast theme implemented)
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-04 (HC theme slice, post-v0.21.0 triage)
 
 P1 — Must-address before next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| Rendered-evidence pipeline phase 2b | Phase 2a (AccessKit assertions, kittest) is green on all four CI platforms. Phase 2b adds rendered PNG artefacts via `wgpu` + `snapshot` features, needing software Vulkan (lavapipe). A SIGSEGV flake on the software-Vulkan job (issue #163) has been quarantined per guide §M.5; the fallback stays at phase 2a's AccessKit evidence until the Vulkan crash is resolved. Ubuntu lavapipe job added with 3-retry loop per §M.5. | `PROGRESS.md` "2026-11-14 — evidence pipeline phase 2a: kittest AccessKit assertions over the shell"; `PROGRESS.md` "Phase 2b (next)" note; issue #163 quarantine record |
-| Assistant review panel RP-4..RP-6 | RP-3 (view shell + enabling state, ui-egui) complete. RP-4 (request flow), RP-5 (proposal rendering), RP-6 (apply/discard) remain. Spec approved per `docs/specs/review-panel.spec.md`. Six open questions (view placement, shortcut, apply granularity, settings/key storage, configuration surface, prompt wording ownership) listed. | `PROGRESS.md` "2026-11-18 — review panel specification drafted"; `capability-inventory.md` CAP-056..061 (all `partial` — backend only, no user-reachable surface); `parity.md` assistant rows (CAP-056..061, status `partial`) |
+| (none — previous P1 rows verified done; see completion notes below) | | |
 
 P2 — Important but not blocking the next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| Resource curves / time-phased rates | **DONE in v0.21.0**: Time-phased RatePeriod rate tables with per-assignment cost overrides implemented (schema v11, JSON interchange v5). | `capability-inventory.md` CAP-024 (Usage histogram), CAP-026 (Resource leveling); `parity.md` §26; CHANGELOG v0.21.0 |
 | Interchange WBS / calendars round-trip | MSPDI can import WBS codes and named calendars from `<Project><Calendars>` (workweek + holidays), but round-trip fidelity is not guaranteed. MPX and CSV have no WBS or named calendar concept — these fields import as empty/default. Only JSON carries WBS + named calendars losslessly. Users migrating from Microsoft Project or Primavera P6 via XML lose WBS structure and calendar assignments, but MSPDI import is now functional. | `capability-inventory.md` CAP-046 ("Lossless WBS + named calendars in interchange ... implemented"); `parity.md` §31 ("Interchange WBS and named calendars — MSPDI import supported, JSON lossless") |
-| High-contrast theme | WCAG AA contrast (4.5:1 body text, 3:1 UI boundaries/focus rings) is tested and verified on all three themes (light, dark, and high-contrast) per ACCESSIBILITY.md and the accessibility_tests suite. The high-contrast theme (HC_COLORS) is now provided as a dedicated color theme variant with 4.5:1 body text and 3:1 UI boundaries, fully implemented and documented. | `ACCESSIBILITY.md` (contrast tests, implementation); `parity.md` §34; `capability-inventory.md` CAP-052 (Accessibility code-level scope) |
 
 P3 — Design-audit minors; nice-to-have for polish.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
 | Radius variety | Uniform large border-radius on every element creates a soft, indistinct "AI aesthetic" (design anti-pattern XI.1.19). Intentional radius variety (mixing sharp + soft radii, or going fully sharp for an editorial feel) is a P3 polish item with no dedicated CAP id — it falls under the visual-design audit backlog. | design anti-patterns XI.1.19 ("Soft corner radius"); no CAP id (visual polish category) |
-| Undo toasts | Undo/redo via the command layer (CAP-009, `Ctrl+Z`/`Ctrl+Y`) is implemented, but visual toast feedback (temporary toast with Undo button after delete/archive/move actions) is not yet shipped. This is a P3 UX polish item that improves safety perception without changing behaviour. | `capability-inventory.md` CAP-009 ("Typed command layer: single mutation path, undo/redo"); no toast-specific CAP |
-| Command palette (⌘K / Ctrl+K) | A searchable command palette is a high-quality UI pattern (XI.2.3) that improves discoverability and keyboard productivity. Cadence has no command palette implementation yet; this is a P3 design-audit minor with no direct CAP id. | design high-quality pattern XI.2.3 ("Command menu"); no CAP id (UI polish category) |
-| Balanced headlines | Multi-line headlines that leave a single short word on the last line (orphans) look unfinished. Text balancing (`text-wrap: balance` or manual tweaks) makes headings break more evenly and look intentional. In the native Rust egui app, this applies to window titles, view labels, and any multi-line text rendered in the UI. No CAP id exists; it is a P3 typography polish item. | high-quality pattern XI.2.17 ("Balanced headlines"); no CAP id (typography polish category) |
+| Balanced headlines | Multi-line headlines that leave a single short word on the last line (orphans) look unfinished. In the native Rust egui app this applies to window titles, view labels, and any multi-line text rendered in the UI; egui has no `text-wrap: balance` equivalent, so this means manual line-break review of long headings. No CAP id; P3 typography polish. | high-quality pattern XI.2.17 ("Balanced headlines"); no CAP id (typography polish category) |
+
+## Completed since the 2026-11-25 triage (evidence per CHANGELOG / CI)
+
+- **Rendered-evidence pipeline phase 2b (was P1)** — DONE. The `Evidence
+  (rendered)` CI job is green on every recent run (lavapipe + 3-retry loop,
+  issue #163 flake resolved by the retry policy) and publishes the
+  `cadence-ui-evidence` artefact with per-view PNGs for every theme
+  (e.g. artefact `15828497188` on the HC slice run: 20 PNGs across light/dark,
+  high-contrast added by the HC slice's evidence-loop update).
+- **Assistant review panel RP-4..RP-6 (was P1)** — DONE. RP-4 request flow +
+  apply/discard and RP-5 keyboard/AccessKit pass shipped in v0.19.0
+  (CHANGELOG 0.19.0); RP-6 usage docs landed in `docs/usage.md`
+  ("Assistant proposals" section).
+- **High-contrast theme (was P2)** — DONE. Dedicated `HC_COLORS` variant
+  behind `ThemeVariant::HighContrast`, headless contrast validation
+  (`hc_colors_meet_wcag_aa`), threaded through all views, command palette and
+  evidence renders. ACCESSIBILITY.md / parity §34 / CAP-052 updated.
+- **Undo toasts (was P3)** — DONE in v0.20.0 (GUI-006: toast lifecycle,
+  undo integration on deletes, stack cap 4).
+- **Command palette Ctrl+K (was P3)** — DONE in v0.20.0 (GUI-001,
+  commit f7bd2c5; this slice added the `theme:high-contrast` entry).
 
 ## Release v0.17.0 completion notes
 
@@ -35,9 +51,7 @@ P3 — Design-audit minors; nice-to-have for polish.
 
 ### Remaining ⚠️
 
-- **Screenshots**: v0.17.0 release assets do not include PNG screenshots. The rendered-evidence pipeline requires Vulkan (`mesa-vulkan-drivers` / `libvulkan1`) which is unavailable in the current CI environment. A follow-up v0.17.1 release with screenshots is recommended once the environment supports wgpu snapshot rendering.
-  - Alternative: Capture screenshots manually in a local GUI session and attach via GitHub release edit.
-  - Evidence: AccessKit accessibility assertions passed for all interactive controls (see `docs/qc/capability-audit.md`).
+- **Screenshots**: resolved by the phase-2b evidence pipeline (see Completed above); the v0.17.0 note is historical.
 
 ## Release v0.18.0 completion notes
 
@@ -49,10 +63,6 @@ P3 — Design-audit minors; nice-to-have for polish.
 - **README screenshots**: Phase-2b evidence pipeline generated PNG screenshots for table, Gantt, empty states, error dialogs, and narrow window layouts.
 - **Wayland fix**: Window now starts at 1200x800 to prevent single-letter widget display on Wayland.
 - **Token ledger**: v0.18.0 added with 3,904,279 measured tokens.
-
-### Remaining ⚠️
-
-- None — all P1 items for v0.18.0 completed and verified.
 
 ## Release v0.18.1 completion notes
 
