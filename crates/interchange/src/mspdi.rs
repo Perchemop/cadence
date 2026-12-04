@@ -831,6 +831,144 @@ mod tests {
         );
     }
 
+    // Round-trip: the WBS tree must be rebuilt on import, otherwise the
+    // imported project carries dangling WBS references and the scheduling
+    // engine (which validates every activity's WBS node) rejects it.
+    #[test]
+    fn wbs_tree_is_rebuilt_on_import() {
+        let start = date(2026, Month::January, 5);
+        let mut project = Project::new("WBS Round Trip", start);
+        project
+            .wbs
+            .add(WbsId(2), "Survey", project.wbs.root())
+            .expect("add WBS 2");
+        project
+            .wbs
+            .add(WbsId(3), "Excavate", project.wbs.root())
+            .expect("add WBS 3");
+
+        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
+        survey.wbs = Some(WbsId(2));
+        project.activities.push(survey);
+        let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
+        excavate.wbs = Some(WbsId(3));
+        project.activities.push(excavate);
+
+        let document = export(&project).expect("first export");
+        let loaded = import(&document).expect("import");
+
+        // The tree exists again: both referenced nodes resolve.
+        assert!(loaded.wbs.node(WbsId(2)).is_some(), "WBS 2 missing");
+        assert!(loaded.wbs.node(WbsId(3)).is_some(), "WBS 3 missing");
+        // Node names survive where the outline code maps to one activity.
+        assert_eq!(
+            loaded.wbs.node(WbsId(2)).map(|node| node.name.as_str()),
+            Some("Survey")
+        );
+
+        // The imported project must schedule (and therefore re-export) without
+        // an unknown-WBS error — this failed before the tree was rebuilt.
+        let redocument = export(&loaded).expect("re-export of imported project");
+        let reloaded = import(&redocument).expect("re-import");
+        assert_eq!(reloaded.activities[0].wbs, Some(WbsId(2)));
+        assert_eq!(reloaded.activities[1].wbs, Some(WbsId(3)));
+    }
+
+    // Round-trip: named calendars (weekly pattern + holidays) must survive
+    // export → import instead of being silently dropped by the writer.
+    #[test]
+    fn named_calendars_round_trip_through_mspdi() {
+        let start = date(2026, Month::January, 5);
+        let mut project = Project::new("Calendar Round Trip", start);
+        let six_day = Calendar::new([true, true, true, true, true, true, false])
+            .expect("six-day week")
+            .with_holiday(date(2026, Month::January, 1));
+        project
+            .calendars
+            .add(CalendarId(1), "Six day", six_day.clone())
+            .expect("add calendar");
+
+        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
+        survey.calendar = Some(CalendarId(1));
+        project.activities.push(survey);
+
+        let document = export(&project).expect("export");
+        assert!(document.contains("<Calendars>"), "export wrote no calendars");
+
+        let loaded = import(&document).expect("import");
+        assert_eq!(loaded.calendars.len(), 1);
+        let named = loaded.calendars.named(CalendarId(1)).expect("named");
+        assert_eq!(named.name, "Six day");
+        assert_eq!(
+            named.calendar.working_weekdays(),
+            [true, true, true, true, true, true, false]
+        );
+        assert!(named.calendar.holidays().contains(&date(2026, Month::January, 1)));
+    }
+
+    // Holidays written as flat <Date> children (the shape the exporter uses)
+    // must be read; previously only a nested <Date><Date> shape parsed.
+    #[test]
+    fn calendar_holidays_are_read_from_flat_date_elements() {
+        let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Holiday Test</Name>
+  <StartDate>2026-01-05T08:00:00</StartDate>
+  <Calendars>
+    <Calendar>
+      <UID>1</UID>
+      <Name>Six day</Name>
+      <WorkWeek>1111110</WorkWeek>
+      <Date>2026-01-01</Date>
+      <Date>2026-12-25</Date>
+    </Calendar>
+  </Calendars>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>Survey</Name>
+      <Duration>PT8H0M0S</Duration>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+  </Tasks>
+</Project>"#;
+
+        let loaded = import(mspdi).expect("import");
+        let named = loaded.calendars.named(CalendarId(1)).expect("named");
+        assert_eq!(named.calendar.holidays().len(), 2);
+        assert!(named.calendar.holidays().contains(&date(2026, Month::January, 1)));
+        assert!(named.calendar.holidays().contains(&date(2026, Month::December, 25)));
+    }
+
+    // Round-trip: an activity's named-calendar selection must survive
+    // export → import (Task/CalendarUID).
+    #[test]
+    fn activity_calendar_assignment_round_trips() {
+        let start = date(2026, Month::January, 5);
+        let mut project = Project::new("Assignment Round Trip", start);
+        let six_day = Calendar::new([true, true, true, true, true, true, false])
+            .expect("six-day week");
+        project
+            .calendars
+            .add(CalendarId(1), "Six day", six_day)
+            .expect("add calendar");
+
+        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
+        survey.calendar = Some(CalendarId(1));
+        project.activities.push(survey);
+        // A second activity stays on the project default.
+        project
+            .activities
+            .push(Activity::new(ActivityId(2), "Excavate", 3));
+
+        let document = export(&project).expect("export");
+        assert!(document.contains("<CalendarUID>1</CalendarUID>"));
+
+        let loaded = import(&document).expect("import");
+        assert_eq!(loaded.activities[0].calendar, Some(CalendarId(1)));
+        assert_eq!(loaded.activities[1].calendar, None);
+    }
+
     // New test: WBS code import from MSPDI
     #[test]
     fn wbs_code_is_imported_from_mspdi() {
