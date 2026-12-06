@@ -1143,3 +1143,25 @@ The one-time signing setup hit two facts worth recording:
   every `f32`; the derive carries an explanatory comment so the removal is
   not "fixed" back.
 
+## D42 — Guide precedence, skill use, and MSPDI interchange scope (2026-12-06)
+
+- **Guide precedence reaffirmed.** `guide.md` is the single source of truth.
+  This supersedes D4's allowance for local `cargo fmt`: no local Rust
+  toolchain commands, including standalone rustfmt, are permitted. Formatting
+  fixes follow CI diffs, and verification runs through GitHub Actions. The
+  2026-12-06 process-feedback entry records the deviation without waiving it.
+- **Skills are aids, not authority.** The owner-directed ponytail, poteto,
+  caveman, replica-skill, 100x, billion-context, and ADHD workflows apply
+  where relevant and feasible, subject to the guide and task scope. The 100x
+  prototype pipeline and local-build CLI are not used for ordinary Cadence
+  maintenance; its independent-review discipline still applies. Replica recon
+  is not a substitute for Cadence's clean-room boundary.
+- **MSPDI scope corrected.** This supersedes D14's statement that MSPDI cannot
+  carry WBS or calendars. MSPDI now round-trips numeric WBS codes, named
+  calendars, and per-activity calendar selections. Referenced WBS nodes are
+  rebuilt under the root because the hierarchy is not recovered. JSON remains
+  the only interchange format that preserves the complete WBS hierarchy.
+- **Merge records are mandatory.** The repository PR template, exact red and
+  green CI run IDs, and `REQUIREMENTS_TRACEABILITY.md` evidence must be
+  complete before merge. A generic rolling-driver PR body is not sufficient.
+

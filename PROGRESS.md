@@ -5,20 +5,30 @@ green CI (`main` branch).
 
 ## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
 
+- **TDD red evidence: run `47318152211`, head `715ed1f`.** The macOS Verify
+  job `144990405256` ran all four new MSPDI tests and failed each for the
+  expected missing behaviour: 81 passed, 4 failed. Ubuntu stopped at its
+  formatting gate and did not run those tests, so it is not counted as red
+  evidence.
 - **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
   head `1b95edc`; all 23 reported checks green.** The Ubuntu Verify job ran
   85 interchange tests, including `wbs_tree_is_rebuilt_on_import`,
   `named_calendars_round_trip_through_mspdi`,
   `calendar_holidays_are_read_from_flat_date_elements` and
   `activity_calendar_assignment_round_trips`; all four passed.
+- **Final PR and main verification:** run `47609124780` (head `706b195`) was
+  green before squash merge `a5412a4`. Main is green: CI `47609918244`,
+  Security `47609918307`, Lockfile `47609918212`, and the personal-data scan
+  `47609918289`.
 - MSPDI now exports named calendars (working week and flat-date holidays) and
   per-activity `CalendarUID`, imports those fields, and rebuilds referenced
   numeric WBS nodes under the root so an imported project schedules and
   re-exports. MPX/CSV limitations and MSPDI's unrecovered WBS hierarchy remain
   documented; JSON retains the full tree.
 - The fix pass renamed the WBS root binding that shadowed the XML document
-  root, restored the existing duplicate/blank-calendar-name import fallback,
-  and applied the CI-required rustfmt output.
+  root and restored the existing duplicate/blank-calendar-name import
+  fallback. The local-rustfmt process deviation and the stricter CI-only rule
+  are recorded in `docs/process-feedback.md` and D42.
 
 ## 2026-12-04 — High-contrast theme (P2) merged; main green
 
