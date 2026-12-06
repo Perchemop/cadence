@@ -1143,3 +1143,17 @@ The one-time signing setup hit two facts worth recording:
   every `f32`; the derive carries an explanatory comment so the removal is
   not "fixed" back.
 
+## D44 — Dev account login and PR-author guard (2026-12-06)
+
+- **Decision:** The Dev account login is `Perchemop`. The `pr-author-is-dev`
+  workflow accepts only that login and rejects every other author with a
+  plain-language error. Its negative self-test runs on every pull request.
+  Dependabot pull requests must be re-authored from the Dev account because no
+  bot exception is approved.
+- **Rationale:** Guide II.26.7 requires GitHub-side enforcement of the Dev
+  account. The existing `ci.sh` identity assertion cannot reject a pull request
+  that another account opens directly on GitHub.
+- **Consequences:** The check is listed in `.ci-required.txt` and required by
+  `main` branch protection. The pull-request template carries the Dev-account
+  checkbox. Exact protection settings are recorded in `docs/development.md`.
+
