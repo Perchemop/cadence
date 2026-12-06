@@ -3,6 +3,23 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-06 — Dev-authored pull request guard (PR #228)
+
+- Added the `pr-author-is-dev` workflow. It accepts only `Perchemop`, rejects
+  every other author with a plain-language error, and runs a negative
+  self-test without creating a fake pull request. No Dependabot exception is
+  approved; automated dependency changes must be re-authored from the Dev
+  account.
+- Added the check to `.ci-required.txt` and the Dev-account checkbox to the
+  pull-request template. `DECISIONS.md` records the login, and
+  `docs/development.md` records the expected 19-check branch protection.
+- Verification: guard run `47628580449` accepted `Perchemop` after executing
+  the invalid-author self-test. Full CI run `47628580265` passed all 19
+  required checks. Security run `47628580295`, Lockfile run `47628580299`,
+  and Personal data scan run `47628580335` also passed.
+- Branch protection will gain the new required check without blocking the
+  in-flight MSPDI pull request. Main-branch evidence remains pending.
+
 ## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
 
 - **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
