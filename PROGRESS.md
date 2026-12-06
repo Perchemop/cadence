@@ -3,32 +3,31 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
-## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
+## 2026-12-06 — MSPDI calendar correction; WBS scope reopened (PR #227)
 
-- **TDD red evidence: run `47318152211`, head `715ed1f`.** The macOS Verify
-  job `144990405256` ran all four new MSPDI tests and failed each for the
-  expected missing behaviour: 81 passed, 4 failed. Ubuntu stopped at its
-  formatting gate and did not run those tests, so it is not counted as red
-  evidence.
-- **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
-  head `1b95edc`; all 23 reported checks green.** The Ubuntu Verify job ran
-  85 interchange tests, including `wbs_tree_is_rebuilt_on_import`,
-  `named_calendars_round_trip_through_mspdi`,
-  `calendar_holidays_are_read_from_flat_date_elements` and
-  `activity_calendar_assignment_round_trips`; all four passed.
-- **Final PR and main verification:** run `47609124780` (head `706b195`) was
-  green before squash merge `a5412a4`. Main is green: CI `47609918244`,
-  Security `47609918307`, Lockfile `47609918212`, and the personal-data scan
-  `47609918289`.
-- MSPDI now exports named calendars (working week and flat-date holidays) and
-  per-activity `CalendarUID`, imports those fields, and rebuilds referenced
-  numeric WBS nodes under the root so an imported project schedules and
-  re-exports. MPX/CSV limitations and MSPDI's unrecovered WBS hierarchy remain
-  documented; JSON retains the full tree.
-- The fix pass renamed the WBS root binding that shadowed the XML document
-  root and restored the existing duplicate/blank-calendar-name import
-  fallback. The local-rustfmt process deviation and the stricter CI-only rule
-  are recorded in `docs/process-feedback.md` and D42.
+- **Independent review rejected PR #226 as complete.** Its green runs
+  `47609124780` (PR) and `47609918244` (main) proved self-round-trip behavior,
+  not standard MSPDI compatibility. The review identified the private calendar
+  XML, lossy numeric WBS mapping, and non-Dev web-squash identity. Main commit
+  `a5412a4` remains as history; no rewrite is planned.
+- **Calendar TDD:** red run `47621056435` (head `2ff8380`) failed the two
+  expected standard-calendar tests on every Verify platform. Green run
+  `47623961681` (head `d9fd3d65`) passed all required checks. The fixture uses
+  Microsoft `WeekDays`/`Exceptions`, Sunday-only working time, and a two-day
+  holiday range; export/import and per-activity CalendarUID are also covered.
+- **WBS correction TDD:** red run `47625642805` (head `5a791b57`) failed because
+  numeric code `42` invented a second WBS node. Green run `47627333796` (head
+  `1346266`) passed all required checks. Unsupported WBS now remains empty so
+  imports schedule; no numeric replacement is emitted.
+- **Current scope:** standard MSPDI named calendars and per-activity selections
+  round-trip, with legacy Cadence calendar files still readable. MSPDI WBS
+  string codes and outline hierarchy are open P2 in `docs/gaps.md`; JSON stays
+  the lossless WBS path. CAP-046 is `partial`, not `implemented`.
+- **Branch state:** PR #227 carries the correction and records; main merge and
+  post-merge verification are pending. The earlier invalid WBS harness run
+  `47624687242` and Rust-2021 let-chain run `47623000829` are not counted as
+  product red/green evidence. The local-rustfmt deviation is recorded in
+  `docs/process-feedback.md` and D42.
 
 ## 2026-12-04 — High-contrast theme (P2) merged; main green
 

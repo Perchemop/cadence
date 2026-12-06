@@ -179,7 +179,7 @@
 | CAP-043 | CSV import/export | Cadence original format definition | — | — | — | implemented | `csv.rs` round-trip tests; CSV-vs-MSPDI equivalence tests; CLI `export-csv`/`import-csv` |
 | CAP-044 | JSON interchange (lossless, versioned schema) | Cadence original schema | — | — | — | implemented | `json.rs` round-trip + JSON-vs-MSPDI equivalence tests; CLI `export-json`/`import-json` |
 | CAP-045 | Machine-readable schedule output (`--json`) | Guide §21.5 tooling accessibility | — | — | — | implemented | `schedule.rs` document-parsing tests; documented in `docs/usage.md` |
-| CAP-046 | Lossless WBS + named calendars in interchange (MSPDI imports them; JSON carries them; MPX/CSV cannot) | Format-expressiveness analysis (designer record) | — | — | — | implemented | `mspdi.rs` tests: `wbs_code_is_imported_from_mspdi`, `named_calendars_are_imported_from_mspdi`; JSON round-trip tests |
+| CAP-046 | Lossless WBS + named calendars in interchange (JSON carries both; MSPDI carries named calendars only; MPX/CSV carry neither) | Public MSPDI calendar and task schema; format-expressiveness analysis | — | — | — | partial — MSPDI WBS remains P2 | `standard_mspdi_calendar_elements_are_read`, `named_calendars_round_trip_through_mspdi`, `activity_calendar_assignment_round_trips`; JSON round-trip tests |
 
 **Interchange format handlers (crates/interchange/src/):**
 | Format | Export Function | Import Function | CLI Commands |

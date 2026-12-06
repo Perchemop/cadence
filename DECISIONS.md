@@ -1156,12 +1156,17 @@ The one-time signing setup hit two facts worth recording:
   prototype pipeline and local-build CLI are not used for ordinary Cadence
   maintenance; its independent-review discipline still applies. Replica recon
   is not a substitute for Cadence's clean-room boundary.
-- **MSPDI scope corrected.** This supersedes D14's statement that MSPDI cannot
-  carry WBS or calendars. MSPDI now round-trips numeric WBS codes, named
-  calendars, and per-activity calendar selections. Referenced WBS nodes are
-  rebuilt under the root because the hierarchy is not recovered. JSON remains
-  the only interchange format that preserves the complete WBS hierarchy.
-- **Merge records are mandatory.** The repository PR template, exact red and
-  green CI run IDs, and `REQUIREMENTS_TRACEABILITY.md` evidence must be
-  complete before merge. A generic rolling-driver PR body is not sufficient.
+- **MSPDI scope corrected after independent review.** Standard `WeekDays` and
+  date-level `Exceptions` carry named calendars and per-activity selections.
+  The earlier private `WorkWeek`/flat-`Date` writer was not MSPDI-compatible.
+  MSPDI WBS is a string outline code with hierarchy metadata, not Cadence's
+  numeric internal ID. The lossy numeric mapping is removed; full WBS support
+  remains P2 and JSON remains the lossless WBS path.
+- **Merge records and identity are mandatory.** The repository PR template,
+  exact red/green CI run IDs, and `REQUIREMENTS_TRACEABILITY.md` evidence must
+  be complete before merge. A generic rolling-driver PR body is not sufficient.
+  The web squash for PR #226 produced `Perchemop <71909294+Perchemop@users.noreply.github.com>`
+  and `GitHub <noreply@github.com>` instead of `Cadence Dev <dev@example.com>`.
+  That historical commit will not be rewritten. Future merges require a
+  verified Dev-authored path before they can be called process-complete.
 

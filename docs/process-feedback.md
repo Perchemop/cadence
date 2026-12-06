@@ -94,3 +94,29 @@ Workaround I used (if any): ran `rustfmt --edition 2021 <files>` directly;
 Confirm: did NOT violate clean-room / v0.1.0 gate / no-secrets /
   CI-before-client-try / no meta-guide push
 ```
+
+---
+
+```text
+PROCESS FEEDBACK
+Date / session: 2026-12-06
+What I was trying to do: close the MSPDI calendar/WBS slice using green CI.
+Block or friction: the tests round-tripped Cadence's own XML rather than a
+  hand-written public-schema fixture, so they did not detect invalid MSPDI.
+  Independent review also found that the GitHub web squash replaced the
+  mandatory Cadence Dev author and committer with account/GitHub identities.
+Why the current guide/addendum caused it (or did not cover it): the guide
+  requires behavior verification and Dev-authored merges. My fixture design
+  and merge route did not satisfy those rules; this was not missing coverage.
+Suggested change (one concrete edit): require an external-shape fixture and
+  fresh reviewer for every interchange-format PR, and add a checked merge path
+  that preserves Cadence Dev as both author and committer before allowing the
+  merge gate to pass.
+Severity: process-defect
+Workaround I used (if any): kept PR #227 open, added standard MSPDI fixtures,
+  removed the lossy WBS mapping, reopened CAP-046 as partial, and blocked
+  process-complete sign-off until a Dev-authored merge is verified.
+Confirm: did NOT violate clean-room / v0.1.0 gate / no-secrets /
+  CI-before-client-try / no meta-guide push. The PR #226 merge did violate
+  the Dev-authored merge rule and is recorded rather than rewritten.
+```
