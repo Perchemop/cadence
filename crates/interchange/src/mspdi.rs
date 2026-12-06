@@ -969,10 +969,14 @@ mod tests {
         project.activities.push(survey);
 
         let document = export(&project).expect("export");
-        assert!(
-            document.contains("<Calendars>"),
-            "export wrote no calendars"
-        );
+        assert!(document.contains("<WeekDays>"), "missing standard weekdays");
+        assert!(document.contains("<DayType>1</DayType>"));
+        assert!(document.contains("<DayWorking>0</DayWorking>"));
+        assert!(document.contains("<Exceptions>"), "missing standard exceptions");
+        assert!(document.contains("<TimePeriod>"));
+        assert!(document.contains("<IsBaseCalendar>1</IsBaseCalendar>"));
+        assert!(!document.contains("<WorkWeek>1111110</WorkWeek>"));
+        assert!(!document.contains("<Date>2026-01-01</Date>"));
 
         let loaded = import(&document).expect("import");
         assert_eq!(loaded.calendars.len(), 1);
@@ -988,10 +992,10 @@ mod tests {
             .contains(&date(2026, Month::January, 1)));
     }
 
-    // Holidays written as flat <Date> children (the shape the exporter uses)
-    // must be read; previously only a nested <Date><Date> shape parsed.
+    // Read the documented MSPDI calendar shape, not a Cadence-private
+    // self-round-trip. DayType 1 is Sunday and Cadence weeks start on Monday.
     #[test]
-    fn calendar_holidays_are_read_from_flat_date_elements() {
+    fn standard_mspdi_calendar_elements_are_read() {
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Holiday Test</Name>
@@ -999,10 +1003,37 @@ mod tests {
   <Calendars>
     <Calendar>
       <UID>1</UID>
-      <Name>Six day</Name>
-      <WorkWeek>1111110</WorkWeek>
-      <Date>2026-01-01</Date>
-      <Date>2026-12-25</Date>
+      <Name>Sunday only</Name>
+      <IsBaseCalendar>1</IsBaseCalendar>
+      <WeekDays>
+        <WeekDay><DayType>1</DayType><DayWorking>1</DayWorking></WeekDay>
+        <WeekDay><DayType>2</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>3</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>4</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>5</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>6</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>7</DayType><DayWorking>0</DayWorking></WeekDay>
+      </WeekDays>
+      <Exceptions>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2026-01-01T00:00:00</FromDate>
+            <ToDate>2026-01-02T23:59:00</ToDate>
+          </TimePeriod>
+          <Name>New Year</Name>
+          <DayWorking>0</DayWorking>
+        </Exception>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2026-12-25T00:00:00</FromDate>
+            <ToDate>2026-12-25T23:59:00</ToDate>
+          </TimePeriod>
+          <Name>Christmas</Name>
+          <DayWorking>0</DayWorking>
+        </Exception>
+      </Exceptions>
     </Calendar>
   </Calendars>
   <Tasks>
@@ -1017,11 +1048,19 @@ mod tests {
 
         let loaded = import(mspdi).expect("import");
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
-        assert_eq!(named.calendar.holidays().len(), 2);
+        assert_eq!(
+            named.calendar.working_weekdays(),
+            [false, false, false, false, false, false, true]
+        );
+        assert_eq!(named.calendar.holidays().len(), 3);
         assert!(named
             .calendar
             .holidays()
             .contains(&date(2026, Month::January, 1)));
+        assert!(named
+            .calendar
+            .holidays()
+            .contains(&date(2026, Month::January, 2)));
         assert!(named
             .calendar
             .holidays()
