@@ -135,10 +135,15 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             }
             calendar = calendar.with_holidays(holidays);
             let cid = CalendarId(cal_id);
-            // Clone for potential fallback in unwrap_or_else
+            // Preserve the existing import fallback for duplicate or blank names.
             let cal_name_for_fallback = cal_name.clone();
             let calendar_for_fallback = calendar.clone();
-            calendar_set.add(cid, cal_name_for_fallback, calendar_for_fallback);
+            calendar_set
+                .add(cid, cal_name, calendar)
+                .unwrap_or_else(|_| {
+                    let alt_name = format!("{} (imported)", cal_name_for_fallback);
+                    let _ = calendar_set.add(cid, alt_name, calendar_for_fallback);
+                });
         }
     }
     project.calendars = calendar_set;
@@ -220,9 +225,9 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     // has to be reconstructed: every referenced code becomes a node. Without
     // this the imported project holds dangling WBS references and the
     // scheduling engine rejects it with an unknown-WBS error.
-    let root = project.wbs.root();
+    let wbs_root = project.wbs.root();
     let mut referenced: BTreeSet<u64> = wbs_map.values().map(|id| id.0).collect();
-    referenced.remove(&root.0);
+    referenced.remove(&wbs_root.0);
     for code in referenced {
         let wbs_id = WbsId(code);
         if project.wbs.node(wbs_id).is_some() {
@@ -237,7 +242,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             .map(|activity| activity.name.clone())
             .filter(|name| !name.trim().is_empty())
             .unwrap_or_else(|| format!("WBS {code}"));
-        let _ = project.wbs.add(wbs_id, name, root);
+        let _ = project.wbs.add(wbs_id, name, wbs_root);
     }
 
     // --- Relationships -----------------------------------------------------
@@ -403,7 +408,11 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
                 .collect();
             let _ = writeln!(output, "      <WorkWeek>{workweek}</WorkWeek>");
             for holiday in named.calendar.holidays() {
-                let _ = writeln!(output, "      <Date>{}</Date>", crate::format_date(*holiday));
+                let _ = writeln!(
+                    output,
+                    "      <Date>{}</Date>",
+                    crate::format_date(*holiday)
+                );
             }
             output.push_str("    </Calendar>\n");
         }
@@ -1009,8 +1018,14 @@ mod tests {
         let loaded = import(mspdi).expect("import");
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
         assert_eq!(named.calendar.holidays().len(), 2);
-        assert!(named.calendar.holidays().contains(&date(2026, Month::January, 1)));
-        assert!(named.calendar.holidays().contains(&date(2026, Month::December, 25)));
+        assert!(named
+            .calendar
+            .holidays()
+            .contains(&date(2026, Month::January, 1)));
+        assert!(named
+            .calendar
+            .holidays()
+            .contains(&date(2026, Month::December, 25)));
     }
 
     // Round-trip: an activity's named-calendar selection must survive
@@ -1019,8 +1034,8 @@ mod tests {
     fn activity_calendar_assignment_round_trips() {
         let start = date(2026, Month::January, 5);
         let mut project = Project::new("Assignment Round Trip", start);
-        let six_day = Calendar::new([true, true, true, true, true, true, false])
-            .expect("six-day week");
+        let six_day =
+            Calendar::new([true, true, true, true, true, true, false]).expect("six-day week");
         project
             .calendars
             .add(CalendarId(1), "Six day", six_day)
