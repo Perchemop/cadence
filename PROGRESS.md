@@ -3,6 +3,23 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
+
+- **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
+  head `1b95edc`; all 23 reported checks green.** The Ubuntu Verify job ran
+  85 interchange tests, including `wbs_tree_is_rebuilt_on_import`,
+  `named_calendars_round_trip_through_mspdi`,
+  `calendar_holidays_are_read_from_flat_date_elements` and
+  `activity_calendar_assignment_round_trips`; all four passed.
+- MSPDI now exports named calendars (working week and flat-date holidays) and
+  per-activity `CalendarUID`, imports those fields, and rebuilds referenced
+  numeric WBS nodes under the root so an imported project schedules and
+  re-exports. MPX/CSV limitations and MSPDI's unrecovered WBS hierarchy remain
+  documented; JSON retains the full tree.
+- The fix pass renamed the WBS root binding that shadowed the XML document
+  root, restored the existing duplicate/blank-calendar-name import fallback,
+  and applied the CI-required rustfmt output.
+
 ## 2026-12-04 — High-contrast theme (P2) merged; main green
 
 - **Verification: `=== CI RESULT: SUCCESS ===` — PR #225 head `d7bc52fa`

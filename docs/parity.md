@@ -118,7 +118,7 @@ backend slices have landed; the crate-layout row omitted `ui-egui`,
 | Machine-readable CLI schedule output (`--json`) | done | `cadence-interchange::schedule`, guide §21.5 tooling accessibility |
 | Crash reporting | done | local panic log, GUI preview, opt-in pre-filled GitHub issue; no token embedded |
 | Update check | done | opt-in GitHub Releases check with a six-hour cache, fail-soft offline; `cadence check-updates` and GUI **Updates** |
-| WBS and named calendars in interchange | done for JSON | MSPDI, MPX and CSV cannot express them and import them empty (documented in `interchange::json`) |
+| WBS and named calendars in interchange | done for JSON and the documented MSPDI subset | JSON preserves the full WBS hierarchy; MSPDI round-trips numeric WBS codes, named calendars and activity calendar selections, rebuilding WBS nodes under the root. MPX and CSV import them empty |
 | Printing / PDF and reports | done | Markdown reports (`cadence report`, **Save report**) and PDF printing (`cadence print`, **Print report…** via a native save dialog); D16 reversed |
 | Calendar management in the UI | done | Calendars view: list, create, rename, delete, working-day and holiday editing, per-activity assignment |
 | Keyboard map | done | Ctrl+Z/Y undo-redo, `Ctrl+1`–`Ctrl+9` view switching, Ctrl+D theme, Up/Down table selection, Ctrl+Plus/Minus/0 Gantt zoom, F1 shortcut window; every view reviewed for pointer-only paths |
