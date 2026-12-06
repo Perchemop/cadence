@@ -1,0 +1,34 @@
+name: PR author
+
+# Guide II.26.7 requires every pull request to come from the Dev account.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  pr-author-is-dev:
+    name: pr-author-is-dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the PR author is the Dev account
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          DEV_LOGIN: "Perchemop"
+        run: |
+          author_is_dev() {
+            [ "$1" = "$DEV_LOGIN" ]
+          }
+
+          if author_is_dev "guard-self-test-invalid-author"; then
+            echo "::error::The guard accepted an invalid test author."
+            exit 1
+          fi
+
+          echo "PR author: ${AUTHOR}"
+          if ! author_is_dev "$AUTHOR"; then
+            echo "::error::PR author '${AUTHOR}' is not the Dev account '${DEV_LOGIN}'. Open the PR from the Dev account recorded in DECISIONS.md (guide II.26.7)."
+            exit 1
+          fi
+          echo "PR author '${AUTHOR}' is the Dev account."

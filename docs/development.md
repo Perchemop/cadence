@@ -170,19 +170,22 @@ required status checks pass. The maintainer does not push to `main` directly,
 and the workspace tooling (`ci.sh`) always goes through a pull request
 (D18, `docs/qc/project-health.md`).
 
-## Branch protection on `main` (recorded 2026-12-04)
+## Branch protection on `main` (recorded 2026-12-06)
 
 Settings applied via the GitHub API and verified with
 `gh api repos/Perchemop/cadence/branches/main/protection`:
 
 - **Require a pull request before merging** (required_pull_request_reviews
   present; approving review count 0 — the CI gates are the review).
-- **Require status checks to pass** (`strict: true`), with the 18 authoritative
+- **Require status checks to pass** (`strict: true`), with the 19 authoritative
   checks from `.ci-required.txt`: the four `Verify` matrix jobs, `Package
   (Linux)`, `Secret scanning`, `Dependency licences and advisories`,
   `Dependency review`, `Static analysis (rust)`, `Static analysis (actions)`,
-  `Bill of materials`, `Lockfile freshness`, `Personal data scan`, and the five
-  `a11y-*` suites.
+  `Bill of materials`, `Lockfile freshness`, `Personal data scan`, the five
+  `a11y-*` suites, and `pr-author-is-dev`.
+- **Require Dev-account PR authorship.** The login is `Perchemop`, recorded in
+  `DECISIONS.md` (D44). The `pr-author-is-dev` workflow rejects every other
+  author. Dependabot pull requests must be re-authored from the Dev account.
 - **Require linear history** (`required_linear_history: true`).
 - **Do not allow force-pushes** (`allow_force_pushes: false`).
 - **Do not allow deletions** (`allow_deletions: false`).

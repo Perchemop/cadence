@@ -16,6 +16,7 @@ over-attribution caveat recorded.
 ## [Unreleased]
 
 ### Added
+- **Dev-authored pull request guard**: the `pr-author-is-dev` workflow accepts only the Dev account `Perchemop`, rejects other authors with a plain-language error, and runs a negative self-test on every pull request. The check is listed in `.ci-required.txt`, and the pull-request template includes the Dev-account checkbox. Verification: guard run `47628580449`; full CI run `47628580265` with all 19 required checks green.
 - **High-contrast theme (P2 accessibility gap)**: a dedicated `HC_COLORS` token set (pure-black surfaces, white primary text, gold accent, bright status colours) behind `ThemeVariant::HighContrast`, threaded through the design system, all ten views, the evidence-render pipeline and the command palette (`theme:high-contrast` entry). Tokens are validated headlessly by `hc_colors_meet_wcag_aa` against the same WCAG gates as light/dark; `text_secondary` uses 0xE6E6E6 (14.2:1 on black) to keep the distinctness test green. `docs/gaps.md` and `ACCESSIBILITY.md` updated accordingly.
 
 ### Fixed

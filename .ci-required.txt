@@ -29,3 +29,5 @@ a11y-harness-tests
 a11y-target-size-tests
 a11y-focus-ring-tests
 a11y-density-tests
+# PR authorship (pr-author.yml)
+pr-author-is-dev
