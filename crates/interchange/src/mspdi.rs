@@ -961,47 +961,43 @@ mod tests {
         );
     }
 
-    // Round-trip: the WBS tree must be rebuilt on import, otherwise the
-    // imported project carries dangling WBS references and the scheduling
-    // engine (which validates every activity's WBS node) rejects it.
+    // MSPDI WBS codes are strings with hierarchy metadata. Until Cadence
+    // preserves that representation, ignore the field instead of inventing
+    // numeric nodes that cannot round-trip the source meaning.
     #[test]
-    fn wbs_tree_is_rebuilt_on_import() {
-        let start = date(2026, Month::January, 5);
-        let mut project = Project::new("WBS Round Trip", start);
-        project
-            .wbs
-            .add(WbsId(2), "Survey", project.wbs.root())
-            .expect("add WBS 2");
-        project
-            .wbs
-            .add(WbsId(3), "Excavate", project.wbs.root())
-            .expect("add WBS 3");
+    fn unsupported_wbs_does_not_create_dangling_references() {
+        let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>WBS Limitation</Name>
+  <StartDate>2026-01-05T08:00:00</StartDate>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>Survey</Name>
+      <Duration>PT8H0M0S</Duration>
+      <WBS>42</WBS>
+      <OutlineNumber>1.1</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+    <Task>
+      <UID>2</UID>
+      <Name>Excavate</Name>
+      <Duration>PT16H0M0S</Duration>
+      <WBS>A.01.03</WBS>
+      <OutlineNumber>1.2</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+  </Tasks>
+</Project>"#;
 
-        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
-        survey.wbs = Some(WbsId(2));
-        project.activities.push(survey);
-        let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
-        excavate.wbs = Some(WbsId(3));
-        project.activities.push(excavate);
-
-        let document = export(&project).expect("first export");
-        let loaded = import(&document).expect("import");
-
-        // The tree exists again: both referenced nodes resolve.
-        assert!(loaded.wbs.node(WbsId(2)).is_some(), "WBS 2 missing");
-        assert!(loaded.wbs.node(WbsId(3)).is_some(), "WBS 3 missing");
-        // Node names survive where the outline code maps to one activity.
-        assert_eq!(
-            loaded.wbs.node(WbsId(2)).map(|node| node.name.as_str()),
-            Some("Survey")
-        );
-
-        // The imported project must schedule (and therefore re-export) without
-        // an unknown-WBS error — this failed before the tree was rebuilt.
-        let redocument = export(&loaded).expect("re-export of imported project");
-        let reloaded = import(&redocument).expect("re-import");
-        assert_eq!(reloaded.activities[0].wbs, Some(WbsId(2)));
-        assert_eq!(reloaded.activities[1].wbs, Some(WbsId(3)));
+        let loaded = import(mspdi).expect("import");
+        assert_eq!(loaded.wbs.node_count(), 1);
+        assert!(loaded.activities.iter().all(|activity| activity.wbs.is_none()));
+        engine::schedule(&loaded).expect("unsupported WBS must not block scheduling");
+        let document = export(&loaded).expect("export");
+        assert!(!document.contains("<WBS>"));
     }
 
     // Round-trip: named calendars (weekly pattern + holidays) must survive
@@ -1151,41 +1147,6 @@ mod tests {
         let loaded = import(&document).expect("import");
         assert_eq!(loaded.activities[0].calendar, Some(CalendarId(1)));
         assert_eq!(loaded.activities[1].calendar, None);
-    }
-
-    // New test: WBS code import from MSPDI
-    #[test]
-    fn wbs_code_is_imported_from_mspdi() {
-        let start = date(2026, Month::January, 5);
-        let mut project = Project::new("WBS Test", start);
-
-        // Add WBS nodes to the tree so export can validate them
-        // (root is WbsId(1), so children start at 2)
-        project
-            .wbs
-            .add(WbsId(2), "Survey", project.wbs.root())
-            .expect("add WBS 2");
-        project
-            .wbs
-            .add(WbsId(3), "Excavate", project.wbs.root())
-            .expect("add WBS 3");
-
-        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
-        survey.wbs = Some(WbsId(2));
-        project.activities.push(survey);
-
-        let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
-        excavate.wbs = Some(WbsId(3));
-        project.activities.push(excavate);
-
-        let document = export(&project).expect("export");
-        // WBS codes are written as plain numbers in MSPDI
-        assert!(document.contains("<WBS>2</WBS>"));
-        assert!(document.contains("<WBS>3</WBS>"));
-
-        let loaded = import(&document).expect("import");
-        assert_eq!(loaded.activities[0].wbs, Some(WbsId(2)));
-        assert_eq!(loaded.activities[1].wbs, Some(WbsId(3)));
     }
 
     // New test: Named calendars are imported from MSPDI
