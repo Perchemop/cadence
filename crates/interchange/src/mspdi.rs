@@ -122,9 +122,8 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             if let Some(weekdays) = cal.child("WeekDays") {
                 workweek = [false; 7];
                 for day in weekdays.children_named("WeekDay") {
-                    if let Some(day_type) = day.parse_of::<usize>("DayType")
-                        && (1..=7).contains(&day_type)
-                    {
+                    let day_type = day.parse_of::<usize>("DayType").unwrap_or(0);
+                    if (1..=7).contains(&day_type) {
                         // MSPDI is Sunday-first (1..7); Cadence is Monday-first (0..6).
                         workweek[(day_type + 5) % 7] =
                             matches!(day.text_of("DayWorking"), Some("1" | "true"));
@@ -147,13 +146,13 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                     if matches!(exception.text_of("DayWorking"), Some("1" | "true")) {
                         continue;
                     }
-                    if let Some(period) = exception.child("TimePeriod")
-                        && let Some(from) = period
-                            .text_of("FromDate")
-                            .and_then(parse_date_prefix)
-                    {
+                    let period = exception.child("TimePeriod");
+                    let from = period
+                        .and_then(|value| value.text_of("FromDate"))
+                        .and_then(parse_date_prefix);
+                    if let Some(from) = from {
                         let to = period
-                            .text_of("ToDate")
+                            .and_then(|value| value.text_of("ToDate"))
                             .and_then(parse_date_prefix)
                             .unwrap_or(from);
                         let days = (to - from).whole_days();
