@@ -4,7 +4,7 @@ P1 — Must-address before next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| (none — previous P1 rows verified done; see completion notes below) | | |
+| PR-author identity check | Guide II.26.7 requires a CI check that fails when the PR author is not `"<App Name> Dev"`. The live branch-protection contexts, inspected through the GitHub API on 2026-12-06, contain 18 required checks but no `pr-author-is-dev` check. Add the check to the shared CI workflow and branch protection before treating the merge guard as complete. | guide II.26.7; live `main` required-status-check contexts |
 
 P2 — Important but not blocking the next release.
 

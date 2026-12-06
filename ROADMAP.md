@@ -9,6 +9,11 @@ Status is updated **only from evidence**: a capability is counted when it is
 implemented and verified (CI run on the platforms, or hands-on local test
 where CI cannot see it).
 
+## Next slice
+
+**Merge guard:** add the guide-required PR-author identity check and make it a
+required branch-protection check (guide II.26.7; `docs/gaps.md` P1).
+
 ## Release milestones
 
 ### Released: v0.21.0 (2026-12-02)
