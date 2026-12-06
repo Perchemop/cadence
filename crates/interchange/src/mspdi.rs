@@ -993,9 +993,12 @@ mod tests {
 </Project>"#;
 
         let loaded = import(mspdi).expect("import");
-        assert_eq!(loaded.wbs.node_count(), 1);
-        assert!(loaded.activities.iter().all(|activity| activity.wbs.is_none()));
-        engine::schedule(&loaded).expect("unsupported WBS must not block scheduling");
+        assert_eq!(loaded.wbs.nodes().len(), 1);
+        assert!(loaded
+            .activities
+            .iter()
+            .all(|activity| activity.wbs.is_none()));
+        schedule(&loaded).expect("unsupported WBS must not block scheduling");
         let document = export(&loaded).expect("export");
         assert!(!document.contains("<WBS>"));
     }
