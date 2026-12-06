@@ -3,9 +3,10 @@
 //! Every format is a documented subset, so the properties here check exactly
 //! what each one promises:
 //!
-//! * **JSON** and **MSPDI** carry the whole project, so a round trip must
-//!   preserve activities (with progress, costs and actual dates), links,
-//!   resources with kinds and capacities, assignments and baselines.
+//! * **JSON** carries the whole project. **MSPDI** preserves activities (with
+//!   progress, costs and actual dates), links, resources with kinds and
+//!   capacities, assignments and baselines; its WBS/calendar subset is covered
+//!   by the module tests.
 //! * **CSV** and **MPX** carry the plan, not the money: the activity graph,
 //!   links and assignments must survive, while costs and progress are allowed
 //!   to be absent. CSV additionally loses resource kinds and capacities, which
@@ -387,8 +388,9 @@ proptest! {
         assert_plan_survived(&project, &loaded);
     }
 
-    /// JSON is the only interchange format that carries the WBS tree and named
-    /// calendars, so those must survive exactly, sibling order included.
+    /// JSON is the only interchange format that carries the full WBS hierarchy
+    /// and named calendars losslessly, so sibling order must survive exactly.
+    /// MSPDI's flattened-WBS/calendar subset has focused module tests.
     #[test]
     fn json_round_trips_the_work_breakdown_and_calendars(
         durations in prop::collection::vec(1u32..4, 1..MAX_ACTIVITIES),

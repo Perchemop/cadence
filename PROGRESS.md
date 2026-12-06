@@ -3,26 +3,54 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
-## 2026-12-04 — High-contrast theme (P2 accessibility) in review
+## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
 
-- PR #225 (opencode/ci → main) carries the dedicated `ThemeVariant::HighContrast`
-  slice: `HC_COLORS` token set (design_tokens.rs), `hc_tokens()` builder,
-  `ThemeRegistry`/`ThemeMode` wiring, all `dark: bool` call sites migrated to
-  `ThemeVariant` across design.rs/theme.rs/lib.rs, command-palette
-  `theme:high-contrast` entry, evidence renders per theme.
-- Headless validation: `hc_colors_meet_wcag_aa` (token_validation.rs:2206) runs
-  the same contrast gates as light/dark; `text_secondary` = 0xE6E6E6 after the
-  distinctness test caught a pure-white duplicate of `text_primary`.
-- Docs updated: ACCESSIBILITY.md (three-theme contrast section), docs/gaps.md
-  (header 2026-12-04, HC row → implemented, v0.21.0 completion notes),
-  docs/parity.md rows for desktop-polish and accessibility-audit,
-  capability-inventory CAP-052, this file.
-- CI loop on the branch: 47210406818 → 47304429912 → 47305987972 →
-  47307212278 (formatting-only failures) → rustfmt fixes applied by hand from
-  the CI `Diff in ...` lines (commit add2c7c); final run pending at write time.
-- Branch protection recorded in docs/development.md (2026-12-04): PR-only
-  `main`, 18 required checks, linear history, no force-push/deletion,
-  enforce-admins, conversation resolution.
+- **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
+  head `1b95edc`; all 23 reported checks green.** The Ubuntu Verify job ran
+  85 interchange tests, including `wbs_tree_is_rebuilt_on_import`,
+  `named_calendars_round_trip_through_mspdi`,
+  `calendar_holidays_are_read_from_flat_date_elements` and
+  `activity_calendar_assignment_round_trips`; all four passed.
+- MSPDI now exports named calendars (working week and flat-date holidays) and
+  per-activity `CalendarUID`, imports those fields, and rebuilds referenced
+  numeric WBS nodes under the root so an imported project schedules and
+  re-exports. MPX/CSV limitations and MSPDI's unrecovered WBS hierarchy remain
+  documented; JSON retains the full tree.
+- The fix pass renamed the WBS root binding that shadowed the XML document
+  root, restored the existing duplicate/blank-calendar-name import fallback,
+  and applied the CI-required rustfmt output.
+
+## 2026-12-04 — High-contrast theme (P2) merged; main green
+
+- **Verification: `=== CI RESULT: SUCCESS ===` — PR #225 head `d7bc52fa`
+  all 23 checks green (run on the branch); **`main` green run
+  `47315324462`** after the rebase merge. Merge = rebase (linear history
+  now enforced; see below), main at `045fb45`.
+- Slice scope: dedicated `ThemeVariant::HighContrast` with the `HC_COLORS`
+  token set (design_tokens.rs:313, `hc_tokens()` at :1883), headless
+  validation `hc_colors_meet_wcag_aa` (token_validation.rs:2206), all
+  `dark: bool` call sites migrated to `ThemeVariant` across
+  design.rs/theme.rs/lib.rs, command-palette `theme:high-contrast` entry,
+  evidence + a11y harness loops now render/assert all three themes
+  (high-contrast PNGs confirmed in the `cadence-ui-evidence` artefact).
+- `text_secondary` = 0xE6E6E6 (14.2:1 on black) — the
+  color_roles_complete_and_distinct test caught the original pure-white
+  duplicate of `text_primary` (run 47305987972).
+- Docs updated in-slice: ACCESSIBILITY.md, docs/gaps.md (full triage: P1
+  evidence-phase-2b and RP-4..6 rows verified done; P3 undo-toasts and
+  command-palette rows verified done; completion list added),
+  docs/parity.md (§34 rows), capability-inventory CAP-052, CHANGELOG
+  [Unreleased], ROADMAP accessibility row, README (three-theme sentence),
+  docs/development.md (branch-protection record).
+- **Branch protection enabled on `main` (2026-12-04)**: PR-only, 18 required
+  checks (strict), linear history (merge commits disallowed → merges are
+  `--rebase`/`--squash`), no force-push/deletion, enforce-admins,
+  conversation resolution. Settings recorded in docs/development.md.
+- Dependabot queue cleared: #201/#216/#217/#224 merged; #215 closed
+  (stale pre-fix base, rebase never landed); #219 closed (jiff 1.0.3
+  incompatible with egui-extras' jiff-0.2 pin — reopen when upstream moves);
+  #218 closed earlier (CodeQL lockstep PR replaced it).
+- security.yml dependency-review comment fixed to "# v5" after #201's merge.
 
 ## 2026-12-02 — Time-phased cost rates verified green (v0.21.0)
 

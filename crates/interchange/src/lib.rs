@@ -13,17 +13,18 @@
 //! Cadence models — the activity list, durations, constraints, relationships
 //! with lag, the resource dictionary, assignments with their per-assignment
 //! units and baselines — is written and read back. Fields the dialects have no
-//! Cadence mapping for (resource cost rates, calendars, custom fields,
-//! levelling results) are ignored on import and omitted on export rather than
-//! silently invented.
+//! Cadence mapping for (resource cost rates, custom fields, levelling results)
+//! are ignored on import and omitted on export rather than silently invented.
 //!
 //! [`csv`] is the exception to that scope: a CSV table carries one row per
 //! activity, so it exchanges the activity list, its constraints and links, and
 //! its assignments, but not baselines (see the module documentation for the
 //! exact column list). [`json`] is the opposite: it is Cadence's own schema, so
 //! it carries everything Cadence models — including the WBS tree, named
-//! calendars and activity membership — and converts nothing. The other three
-//! formats have no way to express the WBS or named calendars and leave them
+//! calendars and activity membership — and converts nothing. [`mspdi`] carries
+//! numeric WBS codes, named calendars and per-activity calendar selections;
+//! imported WBS nodes are rebuilt under the root because MSPDI does not carry
+//! their parent-child hierarchy. MPX and CSV leave WBS and named calendars
 //! empty on import. Outside the interchange family, [`schedule`] writes the
 //! *derived* schedule of a project (dates, float, criticality) and [`audit`]
 //! writes the derived *audit* of that schedule (programme-quality checks and
