@@ -15,7 +15,6 @@
 //! | `Task/ActualCost` | [`Activity::actual_cost`] (minor units) |
 //! | `Task/ActualStart`, `Task/ActualFinish` | [`Activity::actual_start`], [`Activity::actual_finish`] |
 //! | `Task/PredecessorLink` | [`Relationship`] (type and lag) |
-//! | `Task/WBS` | [`Activity::wbs`] — WBS outline code |
 //! | `Task/CalendarUID` | [`Activity::calendar`] — named-calendar selection |
 //! | `Resource/UID`, `Name`, `Type`, `MaxUnits` | [`Resource`] |
 //! | `Assignment/TaskUID`, `ResourceUID`, `Units` | [`Activity::resources`], [`Activity::assignment_units`] |
@@ -46,15 +45,12 @@
 //! no imported calendar is ignored and the activity stays on the project
 //! default calendar.
 //!
-//! The WBS outline code is imported from `Task/WBS` and stored on the
-//! activity. MSPDI carries only the code, never the tree, so the reader
-//! rebuilds the tree: every referenced code becomes a node under the root,
-//! named after the first activity that uses it. The hierarchy between WBS
-//! nodes is therefore not recovered — codes and node identity round trip,
-//! parent-child structure does not. Everything the reader does not model
+//! `Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are ignored because
+//! Cadence does not yet preserve MSPDI's string codes and outline hierarchy.
+//! Use JSON for lossless WBS interchange. Everything the reader does not model
 //! (resource cost rates, custom fields) is ignored rather than rejected.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use cadence_core::engine::schedule;
@@ -62,7 +58,7 @@ use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Constraint, LinkType,
     Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
-use cadence_core::{Calendar, CalendarId, CalendarSet, WbsId};
+use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
 use crate::xml::{escape, parse_document, Element};
@@ -188,8 +184,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     }
     project.calendars = calendar_set;
 
-    // --- Import tasks with WBS codes ---------------------------------------
-    let mut wbs_map: std::collections::HashMap<u64, WbsId> = std::collections::HashMap::new();
+    // --- Import tasks -------------------------------------------------------
     if let Some(tasks) = root.child("Tasks") {
         for task in tasks.children_named("Task") {
             let uid = task_uid(task)?;
@@ -214,13 +209,6 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             activity.actual_cost = task.text_of("ActualCost").and_then(parse_money);
             activity.actual_start = task.text_of("ActualStart").and_then(parse_date_prefix);
             activity.actual_finish = task.text_of("ActualFinish").and_then(parse_date_prefix);
-
-            // Import WBS code from Task/WBS
-            if let Some(wbs_text) = task.text_of("WBS") {
-                if let Ok(wbs_id) = wbs_text.parse::<u64>() {
-                    wbs_map.insert(uid, WbsId(wbs_id));
-                }
-            }
 
             // Import the activity's named-calendar selection. A CalendarUID
             // that does not match an imported calendar is ignored so the
@@ -251,38 +239,6 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
 
             project.activities.push(activity);
         }
-    }
-
-    // --- Apply WBS codes to activities -------------------------------------
-    for (uid, wbs_id) in &wbs_map {
-        if let Some(activity) = project.activities.iter_mut().find(|a| a.id.0 == *uid) {
-            activity.wbs = Some(*wbs_id);
-        }
-    }
-
-    // --- Rebuild the WBS tree ----------------------------------------------
-    // MSPDI carries only the outline code on each task, so the tree itself
-    // has to be reconstructed: every referenced code becomes a node. Without
-    // this the imported project holds dangling WBS references and the
-    // scheduling engine rejects it with an unknown-WBS error.
-    let wbs_root = project.wbs.root();
-    let mut referenced: BTreeSet<u64> = wbs_map.values().map(|id| id.0).collect();
-    referenced.remove(&wbs_root.0);
-    for code in referenced {
-        let wbs_id = WbsId(code);
-        if project.wbs.node(wbs_id).is_some() {
-            continue;
-        }
-        // Name the node after the first activity that uses it, so a
-        // single-task outline code keeps a meaningful label.
-        let name = project
-            .activities
-            .iter()
-            .find(|activity| activity.wbs == Some(wbs_id))
-            .map(|activity| activity.name.clone())
-            .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| format!("WBS {code}"));
-        let _ = project.wbs.add(wbs_id, name, wbs_root);
     }
 
     // --- Relationships -----------------------------------------------------
@@ -553,11 +509,6 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
                 "      <ActualFinish>{}</ActualFinish>",
                 format_datetime(finish, "17:00:00")
             );
-        }
-
-        // Export WBS code
-        if let Some(wbs) = activity.wbs {
-            let _ = writeln!(output, "      <WBS>{}</WBS>", wbs.0);
         }
 
         // Export the activity's named-calendar selection
