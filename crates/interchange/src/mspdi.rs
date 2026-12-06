@@ -38,9 +38,10 @@
 //! Two MSPDI constraints have no exact Cadence equivalent: *must start on* is
 //! read as *start no earlier than* and *must finish on* as *finish no earlier
 //! than*. Named calendars are imported from `<Project><Calendars>` and added
-//! to the project's calendar set; the writer emits the same section, so the
-//! weekly working pattern (`WorkWeek`, Monday first) and the non-working
-//! exceptions (`Date` children) survive a round trip. An activity's
+//! to the project's calendar set. The writer emits standard `WeekDays` and
+//! `Exceptions` elements, so weekly working patterns and non-working exception
+//! dates survive a round trip. The reader also accepts the `WorkWeek` and flat
+//! `Date` elements written by earlier Cadence builds. An activity's
 //! named-calendar selection travels in `Task/CalendarUID`; a UID that matches
 //! no imported calendar is ignored and the activity stays on the project
 //! default calendar.
@@ -117,20 +118,60 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                 .parse_of::<u64>("UID")
                 .ok_or_else(|| InterchangeError::MissingField("Calendar/UID".to_string()))?;
             let cal_name = cal.text_of("Name").unwrap_or_default().to_string();
-            let workweek_raw = cal.text_of("WorkWeek").unwrap_or("1111110");
-            let workweek: [bool; 7] = workweek_raw
-                .chars()
-                .take(7)
-                .map(|c| c == '1')
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap_or([false; 7]);
+            let mut workweek = [true, true, true, true, true, true, false];
+            if let Some(weekdays) = cal.child("WeekDays") {
+                workweek = [false; 7];
+                for day in weekdays.children_named("WeekDay") {
+                    if let Some(day_type) = day.parse_of::<usize>("DayType")
+                        && (1..=7).contains(&day_type)
+                    {
+                        // MSPDI is Sunday-first (1..7); Cadence is Monday-first (0..6).
+                        workweek[(day_type + 5) % 7] =
+                            matches!(day.text_of("DayWorking"), Some("1" | "true"));
+                    }
+                }
+            } else if let Some(workweek_raw) = cal.text_of("WorkWeek") {
+                // Read the private shape emitted by earlier Cadence builds.
+                workweek = workweek_raw
+                    .chars()
+                    .take(7)
+                    .map(|c| c == '1')
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap_or([false; 7]);
+            }
             let mut calendar = Calendar::new(workweek).unwrap_or_else(|_| Calendar::weekend());
-            // Read holidays from flat <Date> children
             let mut holidays = Vec::new();
-            for h in cal.children_named("Date") {
-                if let Some(d) = parse_date_prefix(h.text_trimmed()) {
-                    holidays.push(d);
+            if let Some(exceptions) = cal.child("Exceptions") {
+                for exception in exceptions.children_named("Exception") {
+                    if matches!(exception.text_of("DayWorking"), Some("1" | "true")) {
+                        continue;
+                    }
+                    if let Some(period) = exception.child("TimePeriod")
+                        && let Some(from) = period
+                            .text_of("FromDate")
+                            .and_then(parse_date_prefix)
+                    {
+                        let to = period
+                            .text_of("ToDate")
+                            .and_then(parse_date_prefix)
+                            .unwrap_or(from);
+                        let days = (to - from).whole_days();
+                        if (0..=100_000).contains(&days) {
+                            for offset in 0..=days {
+                                if let Some(day) = from.checked_add(time::Duration::days(offset)) {
+                                    holidays.push(day);
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Read flat holidays from earlier Cadence builds.
+                for holiday in cal.children_named("Date") {
+                    if let Some(day) = parse_date_prefix(holiday.text_trimmed()) {
+                        holidays.push(day);
+                    }
                 }
             }
             calendar = calendar.with_holidays(holidays);
@@ -393,26 +434,40 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
     );
     output.push_str("  <ScheduleFromStart>1</ScheduleFromStart>\n");
 
-    // Named calendars: weekly working pattern plus non-working exceptions.
+    // Named calendars use the documented MSPDI WeekDays/Exceptions shape.
+    // WorkingTimes are omitted because Cadence models whole working days.
     if !project.calendars.is_empty() {
         output.push_str("  <Calendars>\n");
         for named in project.calendars.calendars() {
             output.push_str("    <Calendar>\n");
             let _ = writeln!(output, "      <UID>{}</UID>", named.id.0);
             let _ = writeln!(output, "      <Name>{}</Name>", escape(&named.name));
-            let workweek: String = named
-                .calendar
-                .working_weekdays()
-                .iter()
-                .map(|&working| if working { '1' } else { '0' })
-                .collect();
-            let _ = writeln!(output, "      <WorkWeek>{workweek}</WorkWeek>");
-            for holiday in named.calendar.holidays() {
-                let _ = writeln!(
-                    output,
-                    "      <Date>{}</Date>",
-                    crate::format_date(*holiday)
-                );
+            output.push_str("      <IsBaseCalendar>1</IsBaseCalendar>\n");
+            output.push_str("      <WeekDays>\n");
+            let workweek = named.calendar.working_weekdays();
+            for day_type in 1..=7 {
+                output.push_str("        <WeekDay>\n");
+                let _ = writeln!(output, "          <DayType>{day_type}</DayType>");
+                let working = u8::from(workweek[(day_type + 5) % 7]);
+                let _ = writeln!(output, "          <DayWorking>{working}</DayWorking>");
+                output.push_str("        </WeekDay>\n");
+            }
+            output.push_str("      </WeekDays>\n");
+            if !named.calendar.holidays().is_empty() {
+                output.push_str("      <Exceptions>\n");
+                for holiday in named.calendar.holidays() {
+                    let date = crate::format_date(*holiday);
+                    output.push_str("        <Exception>\n");
+                    output.push_str("          <EnteredByOccurrences>0</EnteredByOccurrences>\n");
+                    output.push_str("          <TimePeriod>\n");
+                    let _ = writeln!(output, "            <FromDate>{date}T00:00:00</FromDate>");
+                    let _ = writeln!(output, "            <ToDate>{date}T23:59:00</ToDate>");
+                    output.push_str("          </TimePeriod>\n");
+                    output.push_str("          <Name>Holiday</Name>\n");
+                    output.push_str("          <DayWorking>0</DayWorking>\n");
+                    output.push_str("        </Exception>\n");
+                }
+                output.push_str("      </Exceptions>\n");
             }
             output.push_str("    </Calendar>\n");
         }
@@ -972,7 +1027,10 @@ mod tests {
         assert!(document.contains("<WeekDays>"), "missing standard weekdays");
         assert!(document.contains("<DayType>1</DayType>"));
         assert!(document.contains("<DayWorking>0</DayWorking>"));
-        assert!(document.contains("<Exceptions>"), "missing standard exceptions");
+        assert!(
+            document.contains("<Exceptions>"),
+            "missing standard exceptions"
+        );
         assert!(document.contains("<TimePeriod>"));
         assert!(document.contains("<IsBaseCalendar>1</IsBaseCalendar>"));
         assert!(!document.contains("<WorkWeek>1111110</WorkWeek>"));
@@ -1145,6 +1203,7 @@ mod tests {
       <UID>1</UID>
       <Name>Six day</Name>
       <WorkWeek>1111110</WorkWeek>
+      <Date>2026-01-01</Date>
     </Calendar>
   </Calendars>
   <Tasks>
@@ -1158,12 +1217,18 @@ mod tests {
 </Project>"#;
 
         let loaded = import(mspdi).expect("import");
-        // The project should have the named calendar in its calendar set
+        // Earlier Cadence files keep their weekly pattern and flat holidays.
         assert_eq!(loaded.calendars.len(), 1);
+        let named = loaded.calendars.named(CalendarId(1)).expect("named");
+        assert_eq!(named.name, "Six day");
         assert_eq!(
-            loaded.calendars.named(CalendarId(1)).expect("named").name,
-            "Six day"
+            named.calendar.working_weekdays(),
+            [true, true, true, true, true, true, false]
         );
+        assert!(named
+            .calendar
+            .holidays()
+            .contains(&date(2026, Month::January, 1)));
     }
 
     #[test]
