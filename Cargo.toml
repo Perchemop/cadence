@@ -38,7 +38,7 @@ serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
 proptest = "1"
-eframe = "0.36"
+eframe = "0.38"
 egui = "0.36"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 cadence-update-check = { path = "crates/update-check", version = "0.21.0" }
