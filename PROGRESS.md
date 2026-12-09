@@ -23,6 +23,9 @@ green CI (`main` branch).
   round-trip, with legacy Cadence calendar files still readable. MSPDI WBS
   string codes and outline hierarchy are open P2 in `docs/gaps.md`; JSON stays
   the lossless WBS path. CAP-046 is `partial`, not `implemented`.
+- **Dependency security:** run `48276235779` later failed on new serde
+  advisories/yanked pins. The CI Lockfile workflow regenerated `Cargo.lock`;
+  run `48281681997` and Security run `48281681934` are green on head `d8954ee`.
 - **Branch state:** PR #227 carries the correction and records; main merge and
   post-merge verification are pending. The earlier invalid WBS harness run
   `47624687242` and Rust-2021 let-chain run `47623000829` are not counted as
