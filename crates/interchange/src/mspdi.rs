@@ -1040,6 +1040,19 @@ mod tests {
           <Name>Christmas</Name>
           <DayWorking>0</DayWorking>
         </Exception>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2007-01-01T00:00:00</FromDate>
+            <ToDate>2026-01-01T23:59:00</ToDate>
+          </TimePeriod>
+          <Occurrences>20</Occurrences>
+          <Name>New Year's Day</Name>
+          <Type>2</Type>
+          <Month>0</Month>
+          <MonthDay>1</MonthDay>
+          <DayWorking>0</DayWorking>
+        </Exception>
       </Exceptions>
     </Calendar>
   </Calendars>
@@ -1072,6 +1085,10 @@ mod tests {
             .calendar
             .holidays()
             .contains(&date(2026, Month::December, 25)));
+        assert!(!named
+            .calendar
+            .holidays()
+            .contains(&date(2020, Month::January, 1)));
     }
 
     // Round-trip: an activity's named-calendar selection must survive
