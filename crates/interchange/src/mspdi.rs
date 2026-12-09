@@ -142,6 +142,31 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                     if matches!(exception.text_of("DayWorking"), Some("1" | "true")) {
                         continue;
                     }
+                    // Expand only single, non-recurring ranges. Recurrence rules
+                    // must not turn a multi-year TimePeriod into daily holidays.
+                    let exception_type = exception.parse_of::<u32>("Type").unwrap_or(9);
+                    let occurrences = exception.parse_of::<u32>("Occurrences").unwrap_or(1);
+                    let entered_by_occurrences = matches!(
+                        exception.text_of("EnteredByOccurrences"),
+                        Some("1" | "true")
+                    );
+                    let has_recurrence_fields = [
+                        "Period",
+                        "DaysOfWeek",
+                        "Month",
+                        "MonthItem",
+                        "MonthPosition",
+                        "MonthDay",
+                    ]
+                    .iter()
+                    .any(|name| exception.child(name).is_some());
+                    if exception_type != 9
+                        || occurrences > 1
+                        || (entered_by_occurrences && exception.child("Occurrences").is_some())
+                        || has_recurrence_fields
+                    {
+                        continue;
+                    }
                     let period = exception.child("TimePeriod");
                     let from = period
                         .and_then(|value| value.text_of("FromDate"))
@@ -171,7 +196,10 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             }
             calendar = calendar.with_holidays(holidays);
             let cid = CalendarId(cal_id);
-            // Preserve the existing import fallback for duplicate or blank names.
+            if calendar_set.named(cid).is_some() {
+                continue;
+            }
+            // A duplicate or blank name gets one suffixed retry.
             let cal_name_for_fallback = cal_name.clone();
             let calendar_for_fallback = calendar.clone();
             calendar_set
@@ -511,7 +539,6 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
             );
         }
 
-        // Export the activity's named-calendar selection
         if let Some(calendar) = activity.calendar {
             let _ = writeln!(output, "      <CalendarUID>{}</CalendarUID>", calendar.0);
         }
@@ -1120,11 +1147,9 @@ mod tests {
         assert_eq!(loaded.activities[1].calendar, None);
     }
 
-    // New test: Named calendars are imported from MSPDI
+    // Legacy Cadence calendar shapes remain readable.
     #[test]
     fn named_calendars_are_imported_from_mspdi() {
-        // This test verifies that MSPDI with calendars imports them correctly.
-        // We create an MSPDI document with a calendar section manually.
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Calendar Test</Name>
