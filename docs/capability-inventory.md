@@ -100,7 +100,7 @@ before; capability claims previously lived only in `docs/parity.md` and
 | CAP-043 | Cadence | CSV import/export | One row per activity with constraints, links, assignments and progress | `csv.rs` round-trip tests; CSV-vs-MSPDI equivalence tests; CLI `export-csv`/`import-csv` | Cadence original format definition | implemented |
 | CAP-044 | Cadence | JSON interchange (lossless) | Cadence's own versioned schema; the only lossless format — carries WBS, named calendars, membership | `json.rs` round-trip + JSON-vs-MSPDI equivalence tests; CLI `export-json`/`import-json` | Cadence original schema | implemented |
 | CAP-045 | Cadence | Machine-readable schedule output (`--json`) | `cadence [--json]` and `cadence load <file> --json` emit the schedule document for scripts and assistive technology | `schedule.rs` document-parsing tests; documented in `docs/usage.md` | guide §21.5 tooling accessibility | implemented |
-| CAP-046 | Cadence | Lossless WBS + named calendars in interchange | JSON preserves the full WBS and named calendars. MSPDI round-trips named calendars through standard `WeekDays` and date-level `Exceptions`, plus per-activity CalendarUID; its WBS string codes and outline hierarchy remain unsupported. MPX and CSV import WBS and named calendars empty | `mspdi.rs` tests: `standard_mspdi_calendar_elements_are_read`, `named_calendars_round_trip_through_mspdi`, `activity_calendar_assignment_round_trips`, `unsupported_wbs_does_not_create_dangling_references`; JSON round-trip tests | format-expressiveness analysis; public MSPDI calendar and task schema; PR #227 | partial — WBS interchange remains P2 |
+| CAP-046 | Cadence | Lossless WBS + named calendars in interchange | JSON preserves the full WBS and named calendars. MSPDI round-trips named calendars through standard `WeekDays` and single non-recurring date-level `Exceptions`, plus per-activity CalendarUID; recurring exceptions are ignored, and WBS string codes and outline hierarchy remain unsupported. MPX and CSV import WBS and named calendars empty | `mspdi.rs` tests: `standard_mspdi_calendar_elements_are_read`, `named_calendars_round_trip_through_mspdi`, `activity_calendar_assignment_round_trips`, `unsupported_wbs_does_not_create_dangling_references`; JSON round-trip tests | format-expressiveness analysis; public MSPDI calendar and task schema; PR #227 | partial — WBS interchange remains P2 |
 
 ## I. Persistence
 
@@ -151,5 +151,5 @@ trigger; the crate is headless backend only. All rows below are therefore
 
 ## Counts
 
-61 rows: **55 implemented, 4 partial, 2 not started, 0 out of scope.**
+61 rows: **54 implemented, 5 partial, 2 not started, 0 out of scope.**
 The partial rows are honest: CAP-046 is a documented format limitation; CAP-056…059 are backend-only assistant slices awaiting their user surfaces.

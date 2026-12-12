@@ -1157,7 +1157,9 @@ The one-time signing setup hit two facts worth recording:
   maintenance; its independent-review discipline still applies. Replica recon
   is not a substitute for Cadence's clean-room boundary.
 - **MSPDI scope corrected after independent review.** Standard `WeekDays` and
-  date-level `Exceptions` carry named calendars and per-activity selections.
+  single non-recurring date-level `Exceptions` carry named calendars and
+  per-activity selections. Recurring exceptions are ignored rather than
+  expanded into years of non-working days.
   The earlier private `WorkWeek`/flat-`Date` writer was not MSPDI-compatible.
   MSPDI WBS is a string outline code with hierarchy metadata, not Cadence's
   numeric internal ID. The lossy numeric mapping is removed; full WBS support

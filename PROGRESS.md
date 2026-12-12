@@ -10,11 +10,17 @@ green CI (`main` branch).
   not standard MSPDI compatibility. The review identified the private calendar
   XML, lossy numeric WBS mapping, and non-Dev web-squash identity. Main commit
   `a5412a4` remains as history; no rewrite is planned.
-- **Calendar TDD:** red run `47621056435` (head `2ff8380`) failed the two
-  expected standard-calendar tests on every Verify platform. Green run
-  `47623961681` (head `d9fd3d65`) passed all required checks. The fixture uses
-  Microsoft `WeekDays`/`Exceptions`, Sunday-only working time, and a two-day
-  holiday range; export/import and per-activity CalendarUID are also covered.
+- **Calendar TDD:** red run `47621056435` (head `2ff8380`) failed both
+  expected standard-calendar tests on macOS and Windows; Ubuntu and ARM
+  stopped at the formatting gate before running tests. Green run `47623961681`
+  (head `d9fd3d65`) passed all required checks. The fixture uses Microsoft
+  `WeekDays`/`Exceptions`, Sunday-only working time, and a two-day holiday
+  range; export/import and per-activity CalendarUID are also covered.
+- **Recurrence correction TDD:** red run `48296213927` produced 6,943 holidays
+  instead of 3 on all four platforms when given Microsoft's 20-year yearly
+  exception. Green run `48298528629` (head `23cb4fd`) passed all required
+  checks. Only single non-recurring ranges are expanded; recurrence metadata
+  is ignored rather than corrupting the calendar.
 - **WBS correction TDD:** red run `47625642805` (head `5a791b57`) failed because
   numeric code `42` invented a second WBS node. Green run `47627333796` (head
   `1346266`) passed all required checks. Unsupported WBS now remains empty so

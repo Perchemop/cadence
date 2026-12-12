@@ -23,8 +23,9 @@
 //! it carries everything Cadence models — including the WBS tree, named
 //! calendars and activity membership — and converts nothing. [`mspdi`] carries
 //! named calendars and per-activity calendar selections through standard
-//! `WeekDays` and date-level `Exceptions`; it does not carry WBS string codes
-//! or outline hierarchy. MPX and CSV leave WBS and named calendars empty on
+//! `WeekDays` and single non-recurring date-level `Exceptions`; recurring
+//! exceptions are ignored. It does not carry WBS string codes or outline
+//! hierarchy. MPX and CSV leave WBS and named calendars empty on
 //! import. Outside the interchange family, [`schedule`] writes the
 //! *derived* schedule of a project (dates, float, criticality) and [`audit`]
 //! writes the derived *audit* of that schedule (programme-quality checks and

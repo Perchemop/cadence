@@ -432,3 +432,26 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Run density tests
         run: cargo test -p cadence-ui-egui --lib -- density --nocapture
+
+  pr-author-is-dev:
+    name: PR author identity
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Get PR author login
+        run: echo "PR_AUTHOR_LOGIN=${{ github.event.pull_request.user.login }}" >> $GITHUB_ENV
+      - name: Get Dev account GitHub login
+        env:
+          CI_DECISIONS_PATH: DECISIONS.md
+        run: |
+          DEV_LOGIN=$(gh api user --jq .login 2>/dev/null || echo "unknown")
+          echo "DEV_LOGIN=$DEV_LOGIN" >> $GITHUB_ENV
+      - name: Verify PR author is the Dev account
+        run: |
+          if [ "$PR_AUTHOR_LOGIN" != "$DEV_LOGIN" ]; then
+            echo "::error::PR author login ($PR_AUTHOR_LOGIN) does not match the Dev account GitHub login ($DEV_LOGIN). Only the Dev account may open PRs."
+            exit 1
+          fi

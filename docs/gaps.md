@@ -94,4 +94,4 @@ P3 — Design-audit minors; nice-to-have for polish.
 
 ### Verified ✅
 
-- **Interchange named-calendar fidelity**: corrected in PR #227 after independent review rejected PR #226's private XML and lossy numeric WBS mapping. MSPDI now writes and reads standard `WeekDays` and date-level `Exceptions`, plus per-activity `CalendarUID`; a hand-written public-schema fixture covers Sunday-first mapping and ranged holidays. WBS string codes and outline hierarchy remain open in the P2 table above; JSON remains lossless for WBS and named calendars.
+- **Interchange named-calendar fidelity**: corrected in PR #227 after independent review rejected PR #226's private XML and lossy numeric WBS mapping. MSPDI now writes and reads standard `WeekDays` and single non-recurring date-level `Exceptions`, plus per-activity `CalendarUID`; recurring exceptions are ignored. A hand-written public-schema fixture covers Sunday-first mapping, ranged holidays and a 20-year recurrence. WBS string codes and outline hierarchy remain open in the P2 table above; JSON remains lossless for WBS and named calendars.

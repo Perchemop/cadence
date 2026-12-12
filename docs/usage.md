@@ -141,7 +141,7 @@ logic alone, so plan-versus-reality comparisons stay honest.
 | Format | Scope | Notes |
 |---|---|---|
 | Project file (SQLite) | Everything, versioned | The native format; migrations in place |
-| MSPDI (XML) | Activities, constraints, links, resources, assignments, baselines, named calendars and per-activity calendar selections | Durations convert at 8 h/day; lag is quantised to days and progress to whole percents (D14); calendars use standard `WeekDays` and date-level `Exceptions` (working times are not modelled); WBS string codes and outline hierarchy are not carried |
+| MSPDI (XML) | Activities, constraints, links, resources, assignments, baselines, named calendars and per-activity calendar selections | Durations convert at 8 h/day; lag is quantised to days and progress to whole percents (D14); calendars use standard `WeekDays` and non-recurring date-level `Exceptions` (working times and recurring exceptions are not modelled); WBS string codes and outline hierarchy are not carried |
 | MPX | Activities, constraints, links, resources and assignments | Older Microsoft Project Exchange dialect; no money, baselines, WBS or named calendars |
 | CSV | One activity per row | Links, resources and progress folded into the row; no baselines, WBS, calendars or resource kinds |
 | JSON | Everything Cadence models: WBS tree, named calendars, activities, links, resources, assignments, baselines | Cadence's own schema, versioned in the document, lossless |

@@ -45,6 +45,11 @@
 //! no imported calendar is ignored and the activity stays on the project
 //! default calendar.
 //!
+//! Only single non-recurring `Exception/TimePeriod` ranges are expanded into
+//! holidays. Exceptions with a recurrence `Type`, recurrence fields, or
+//! multiple occurrences are ignored rather than turning their whole time
+//! period into non-working days.
+//!
 //! `Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are ignored because
 //! Cadence does not yet preserve MSPDI's string codes and outline hierarchy.
 //! Use JSON for lossless WBS interchange. Everything the reader does not model
