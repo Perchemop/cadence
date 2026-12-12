@@ -4,13 +4,13 @@ P1 — Must-address before next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| (none — previous P1 rows verified done; see completion notes below) | | |
+| PR-author identity check | Guide II.26.7 requires a CI check that fails when the PR author is not `"<App Name> Dev"`. The live branch-protection contexts, inspected through the GitHub API on 2026-12-06, contain 18 required checks but no `pr-author-is-dev` check. Add the check to the shared CI workflow and branch protection before treating the merge guard as complete. | guide II.26.7; live `main` required-status-check contexts |
 
 P2 — Important but not blocking the next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| (none — previous P2 row verified done; see completion notes below) | | |
+| MSPDI WBS string codes and hierarchy | MSPDI `WBS` is a string outline code, and `OutlineNumber`/`OutlineLevel` carry hierarchy. The numeric mapping added in PR #226 discarded valid codes such as `A.01.03` and flattened structure. PR #227 removes that mapping and keeps imports schedulable. Full preservation needs a model/interchange design that stores external string codes and parent hierarchy, with SQLite and JSON migration coverage. | CAP-046; public MSPDI Task schema; independent review of PR #226 |
 
 P3 — Design-audit minors; nice-to-have for polish.
 
@@ -94,4 +94,4 @@ P3 — Design-audit minors; nice-to-have for polish.
 
 ### Verified ✅
 
-- **Interchange WBS / calendars round-trip fidelity (P2)**: MSPDI export now writes `<Calendars>` section (UID/Name/WorkWeek/holidays) and `<CalendarUID>` per activity; import parses flat `<Date>` holiday elements; WBS tree is rebuilt from referenced codes (hierarchy not recovered — documented limitation). Calendar assignment round-trips via export → import. JSON interchange already lossless for WBS + named calendars. Resolves `docs/gaps.md` P2 row and `capability-inventory.md` CAP-046.
+- **Interchange named-calendar fidelity**: corrected in PR #227 after independent review rejected PR #226's private XML and lossy numeric WBS mapping. MSPDI now writes and reads standard `WeekDays` and single non-recurring date-level `Exceptions`, plus per-activity `CalendarUID`; recurring exceptions are ignored. A hand-written public-schema fixture covers Sunday-first mapping, ranged holidays and a 20-year recurrence. WBS string codes and outline hierarchy remain open in the P2 table above; JSON remains lossless for WBS and named calendars.

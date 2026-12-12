@@ -1143,3 +1143,32 @@ The one-time signing setup hit two facts worth recording:
   every `f32`; the derive carries an explanatory comment so the removal is
   not "fixed" back.
 
+## D42 — Guide precedence, skill use, and MSPDI interchange scope (2026-12-06)
+
+- **Guide precedence reaffirmed.** `guide.md` is the single source of truth.
+  This supersedes D4's allowance for local `cargo fmt`: no local Rust
+  toolchain commands, including standalone rustfmt, are permitted. Formatting
+  fixes follow CI diffs, and verification runs through GitHub Actions. The
+  2026-12-06 process-feedback entry records the deviation without waiving it.
+- **Skills are aids, not authority.** The owner-directed ponytail, poteto,
+  caveman, replica-skill, 100x, billion-context, and ADHD workflows apply
+  where relevant and feasible, subject to the guide and task scope. The 100x
+  prototype pipeline and local-build CLI are not used for ordinary Cadence
+  maintenance; its independent-review discipline still applies. Replica recon
+  is not a substitute for Cadence's clean-room boundary.
+- **MSPDI scope corrected after independent review.** Standard `WeekDays` and
+  single non-recurring date-level `Exceptions` carry named calendars and
+  per-activity selections. Recurring exceptions are ignored rather than
+  expanded into years of non-working days.
+  The earlier private `WorkWeek`/flat-`Date` writer was not MSPDI-compatible.
+  MSPDI WBS is a string outline code with hierarchy metadata, not Cadence's
+  numeric internal ID. The lossy numeric mapping is removed; full WBS support
+  remains P2 and JSON remains the lossless WBS path.
+- **Merge records and identity are mandatory.** The repository PR template,
+  exact red/green CI run IDs, and `REQUIREMENTS_TRACEABILITY.md` evidence must
+  be complete before merge. A generic rolling-driver PR body is not sufficient.
+  The web squash for PR #226 produced `Perchemop <71909294+Perchemop@users.noreply.github.com>`
+  and `GitHub <noreply@github.com>` instead of `Cadence Dev <dev@example.com>`.
+  That historical commit will not be rewritten. Future merges require a
+  verified Dev-authored path before they can be called process-complete.
+

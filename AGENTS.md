@@ -56,6 +56,27 @@ overall completion of the application**, not to a convenient stopping point.
 - The application is complete only when the quality gates pass (guide Part I §9,
   the §2.5 per-release legal checklist, and CI green on the default branch).
 
+## Recommended Agent Skills
+
+Load these Hermes skills autonomously when their triggers match:
+
+| Skill | Trigger |
+|---|---|
+| `ci-verified-development` | cargo blocked locally — verify via `ci.sh` only, never run cargo locally |
+| `surgical-patch` | Bug fix, small behavior change — narrowest layer, regression proof |
+| `systematic-debugging` | Hard bug, performance regression — 4-phase root cause |
+| `tdd` / `test-driven-development` | TDD, red-green-refactor, test-first |
+| `test-audit` | Audit test suite — find low-value/duplicate tests |
+| `review` | Review a diff, branch, or PR |
+| `scope-creep-check` | Before opening/merging any PR |
+| `verify-and-stop` | Prove work meets acceptance against real artifact |
+| `ponytail` | Delete-first minimal-diff coding |
+| `principle-fix-root-causes` | Debugging — trace symptom to root cause |
+| `principle-prove-it-works` | Verify against real artifact |
+| `principle-laziness-protocol` | Refactoring — bias toward deletion, smallest change |
+| `principle-subtract-before-you-add` | Sequencing — remove dead code first |
+| `principle-test-behavior-not-implementation` | Writing tests — assert user-visible behavior |
+
 ## Questions and user input — always via the question tool
 
 If you need a decision, clarification, or input from the owner, **present it
