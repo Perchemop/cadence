@@ -146,3 +146,13 @@ Workaround I used (if any): none — relaxed `required_linear_history` on
 Confirm: did NOT violate clean-room / v0.1.0 gate / no-secrets /
   CI-before-client-try / no meta-guide push
 ```
+
+## 2026-12-14 — Store attributes sessions by launch directory (D34 gap)
+
+- What I was trying to do: regenerate docs/tokens.{md,json} per D34 before/after tagging so release notes carry real token metrics.
+- Block/friction: OpenCode's store records a session's project by launch directory. Sessions launched from the home directory (the default for this setup, and unavoidable when work spans repos) are recorded against the home project even when all work was for Cadence. D34 forbids the script from reading titles/content, so no automatic attribution is possible; the ancestor closure also fails because orchestrator sessions are pruned from the store over time (parent chains dangle).
+- Why it happened: D34/D36 assumed sessions would be path-attributable; nothing enforces launching from the repo checkout.
+- Suggested change: (a) operator habit — launch Cadence sessions with the repo as working directory (recorded in PROGRESS); (b) considered upstream feature — persist the repository in session metadata at creation time; out of our control here.
+- Severity: slows-work
+- Workaround used: Tier S operator-asserted seeds (--seed) in scripts/token-ledger.py, selection rule recorded in PROGRESS.md.
+- Confirm: no clean-room / v0.1.0-gate / no-secrets / CI-before-client-try / meta-guide-push violations.
