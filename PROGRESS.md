@@ -26,6 +26,13 @@ green CI (`main` branch).
   the conflict and resolution are recorded in D43 and
   `docs/process-feedback.md`. Q8 is answered: the Dev-credential merge
   commit is the identity-compliant path; no GitHub App is required.
+- **Required-context name corrected (post-run):** the branch protection and
+  `.ci-required.txt` must carry the check run's reported name
+  `PR author identity`, not the job id `pr-author-is-dev`; with the job id
+  listed, GitHub never reports the context and the merge stays BLOCKED even
+  with every check green. Protection PUT made `mergeStateStatus` CLEAN; the
+  remaining `ci.sh merge` refusal came from the local `.ci-required.txt`
+  copy, fixed here.
 - **Next:** PR #227 merge and post-merge main verification, then the
   `v0.22.0` release (main is 26 commits ahead of `v0.21.0`, which excludes
   the MSPDI calendar/WBS corrections).

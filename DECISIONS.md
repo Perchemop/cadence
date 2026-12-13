@@ -1198,8 +1198,11 @@ The one-time signing setup hit two facts worth recording:
   rule 14 (Dev authorship, "never personal") are the stricter rules and win
   over the §9.3 linear-history preference. The protection was updated on
   2026-12-13: linear history off, the 17 required status contexts
-  unchanged; `pr-author-is-dev` was added to the required contexts after
-  its first green run. The friction is logged in `docs/process-feedback.md`.
+  unchanged; the PR author check (check-run name `PR author identity`) was
+  added to the required contexts after its first green run — the context
+  must carry the check run's reported name, not the job id (the same
+  mismatch class an earlier `.ci-required.txt` rewrite hit). The friction
+  is logged in `docs/process-feedback.md`.
 - **Yanked-pin policy extended.** `owned_ttf_parser 0.25.1` was yanked from
   crates.io (cargo-deny `advisories (yanked = "deny")` failed Security run
   `48927100910`). The Lockfile workflow's "Move off any yanked pin" step

@@ -29,4 +29,5 @@ a11y-harness-tests
 a11y-target-size-tests
 a11y-focus-ring-tests
 a11y-density-tests
-pr-author-is-dev
+# PR authorship (ci.yml; check-run name is the job's display name)
+PR author identity
