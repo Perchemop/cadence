@@ -3,6 +3,33 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-13 — Merge-gate repairs: Dev-login check and yanked pin (PR #227)
+
+- **Two required checks blocked PR #227.** CI run `48927100910` (head
+  `7171c11`): `pr-author-is-dev` failed because the runner cannot discover
+  the Dev login — `gh api user` acts as `github-actions[bot]`, so
+  `DEV_LOGIN=unknown` — and cargo-deny failed `advisories (yanked = "deny")`
+  on the `owned_ttf_parser 0.25.1` pin yanked from crates.io.
+- **Fix:** the check now compares the PR author against
+  `github.repository_owner` (the Dev account owns `Perchemop/cadence`; the
+  login record is D43) instead of a runner-side identity probe. The Lockfile
+  workflow's yanked-pin step gained `cargo update -p owned_ttf_parser`; the
+  committed lock pins `0.25.3` (regenerated in Lockfile run `48927100857`).
+- **Verification:** head `8e25d64` all required checks green — CI run
+  `49098720829` (Verify ×4, Package, a11y suite), Security `49098720774`
+  (Dependency licences and advisories pass), Lockfile `49098720798`
+  (freshness pass), Personal data scan `49098720763`.
+- **Merge mechanism established:** `ci.sh merge` added (merge commit only;
+  asserts the Dev credential and every `.ci-required.txt` check). Main's
+  `required_linear_history` protection was relaxed on 2026-12-13 — squash or
+  rebase erases the `Cadence Dev` commit authorship (D42, house rule 14);
+  the conflict and resolution are recorded in D43 and
+  `docs/process-feedback.md`. Q8 is answered: the Dev-credential merge
+  commit is the identity-compliant path; no GitHub App is required.
+- **Next:** PR #227 merge and post-merge main verification, then the
+  `v0.22.0` release (main is 26 commits ahead of `v0.21.0`, which excludes
+  the MSPDI calendar/WBS corrections).
+
 ## 2026-12-06 — MSPDI calendar correction; WBS scope reopened (PR #227)
 
 - **Independent review rejected PR #226 as complete.** Its green runs

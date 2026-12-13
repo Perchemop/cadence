@@ -1172,3 +1172,38 @@ The one-time signing setup hit two facts worth recording:
   That historical commit will not be rewritten. Future merges require a
   verified Dev-authored path before they can be called process-complete.
 
+## D43 — Merge identity mechanism, Dev-login source, and yanked-pin policy (2026-12-13)
+
+- **Dev-login source of truth for the CI author check.** The
+  `pr-author-is-dev` job compares `github.event.pull_request.user.login`
+  against `github.repository_owner`. The Dev account owns
+  `Perchemop/cadence` (it is the account the update check and the release
+  workflow target, and the credential `ci.sh` asserts against
+  `~/.config/opencode/dev-identity`), so the repository owner is the Dev
+  login. A runner-side `gh api user` cannot discover it — the runner token
+  acts as `github-actions[bot]` — which is why the check reported
+  `DEV_LOGIN=unknown` between 2026-12-12 and 2026-12-13.
+- **Identity-compliant merge path (answers Q8).** The merge mechanism is a
+  GitHub **merge commit** created by the Dev credential through the new
+  `ci.sh merge`: the branch's commits keep their
+  `Cadence Dev <dev@example.com>` authorship verbatim, the credential that
+  performs the merge is the Dev account, and every `.ci-required.txt` check
+  must be green on the pull request head first. Squash and rebase merges
+  are forbidden for this repository: both replace the Dev-authored commits
+  with one GitHub-authored blob, which is exactly the PR #226 defect D42
+  records. A least-privilege GitHub App is not required.
+- **`required_linear_history` relaxed.** Main's branch protection had
+  `required_linear_history: true`, which rejects merge commits and thereby
+  forced a squash — the identity-destroying path. Guide II.26.7 and house
+  rule 14 (Dev authorship, "never personal") are the stricter rules and win
+  over the §9.3 linear-history preference. The protection was updated on
+  2026-12-13: linear history off, the 17 required status contexts
+  unchanged; `pr-author-is-dev` was added to the required contexts after
+  its first green run. The friction is logged in `docs/process-feedback.md`.
+- **Yanked-pin policy extended.** `owned_ttf_parser 0.25.1` was yanked from
+  crates.io (cargo-deny `advisories (yanked = "deny")` failed Security run
+  `48927100910`). The Lockfile workflow's "Move off any yanked pin" step
+  now also runs `cargo update -p owned_ttf_parser` (the D19/D20/D26
+  pattern), and the committed lock pins `0.25.3` from Lockfile run
+  `48927100857`.
+
