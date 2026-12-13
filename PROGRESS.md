@@ -17,22 +17,36 @@ green CI (`main` branch).
   `cadence-macos-aarch64.dmg`, `cadence-windows-x86_64.msi`, plus
   `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig` and the CycloneDX SBOM.
   `main` is 0 commits ahead of the tag.
-- **Token-ledger gap (open).** The release notes read
-  `docs/tokens.json`, whose last row is still `v0.18.1` — the release
-  workflow never writes the ledger, and the pre-tag aggregation step
-  (D34: maintainer runs `scripts/token-ledger.py` before tagging) was not
-  performed for 0.19–0.22. Worse, a post-release dry run of the script
-  regressed **below** the committed totals (1,711,676,910 vs 1,715,581,189
-  committed; every release since 0.17.1 at +0), so the local session
-  store's attribution has changed shape. The measured-only rule (§19.3)
-  blocks rewriting the ledger from a regressed source. Follow-up slice:
-  investigate the aggregator/store drift (`investigate-first`), fix the
-  attribution, then run the script and correct `docs/tokens.{md,json}` and
-  the v0.22.0 release notes in one PR.
-- **Next:** token-ledger investigation; then the WBS preservation slice
-  (spec `docs/specs/mspdi-wbs-preservation.md`, ticket
+- **Token-ledger gap — RESOLVED (2026-12-14).** Root cause: OpenCode
+  assigns a session's project by **launch directory**, so the 1,140
+  sessions of the 0.19–0.22 window are recorded against the *home*
+  project with no store-level link to Cadence; Tier-A path matching saw
+  none of them, and the ancestor closure can't reach them because their
+  orchestrators were pruned from the store (all parent chains dangle).
+  The committed `v0.18.0` delta (+3,904,279) is likewise no longer
+  derivable (its sessions are gone), so that row now reads +0 — the only
+  historical rewrite, documented here. Fix: `scripts/token-ledger.py`
+  gained **Tier S** — repeatable `--seed SESSION_ID` adds
+  operator-asserted sessions to Tier A; they pull in descendants but
+  **never ancestors** (asserted parents may be unrelated multi-repo
+  work); the strict Direct (Tier A) column stays path-only; the
+  aggregate lands in the additive `tokens_operator_seeded` JSON key.
+  Tokens remain measured (store numbers only); only the attribution is
+  asserted. Selection rule (mechanical, since the v0.18.1 tag date):
+  home-project sessions whose title matches
+  `cadence|CADENCE-|ui-egui|v0\.(19|20|21|22)\.0` (case-insensitive) —
+  ambiguous titles excluded (residual under-attribution stays a floor).
+  Result: 29 seeds, 539,255,882 own tokens; headline 2,257,011,384
+  cumulative; release rows v0.19.0 +183,454,506, v0.20.0 +71,513,425,
+  v0.21.0 +0 (window's cadence sessions carry ambiguous titles),
+  v0.22.0 +290,366,543. Future regenerations re-derive seeds from the
+  rule above; the session-ID list is ephemeral by design.
+- **Next:** WBS preservation slice (spec
+  `docs/specs/mspdi-wbs-preservation.md`, ticket
   `docs/tickets/wbs-1-external-code.md` ready in tree; WBS-2+ tickets to
-  draft).
+  draft). Habit note: launch cadence sessions with the repository as the
+  working directory so future sessions are path-attributable without
+  Tier S.
 
 ## 2026-12-13 — Merge-gate repairs: Dev-login check and yanked pin (PR #227)
 

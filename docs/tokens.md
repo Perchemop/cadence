@@ -19,6 +19,15 @@ local OpenCode usage records — never estimated, never invented.
   transitively over the store's parent links. Release rows and
   `total_tokens_since_start` report the Tier A+B headline; the
   Direct (Tier A) column reports the strict subset.
+- **Tier S (operator-asserted seeds).** Sessions launched from the
+  home directory carry the home project in the store, so recent
+  Cadence work is invisible to path attribution. The operator
+  asserts specific session IDs via ``--seed``; they join Tier A
+  and pull in their descendants (never their ancestors — those
+  may be unrelated multi-repo work). Their measured mass is
+  reported as ``tokens_operator_seeded``; the strict Direct (Tier
+  A) column stays path-attributable only. Selection rule and the
+  invoking command are recorded in PROGRESS.md.
 - **Known caveat (conservative over-attribution).** An orchestrator
   session that worked across multiple repositories attributes wholly
   to Cadence under the ancestor rule — the store records no
@@ -29,9 +38,9 @@ local OpenCode usage records — never estimated, never invented.
   numeric usage columns and opaque path/ID/timestamp metadata
   (including the parent links used for attribution); message and
   part tables, message JSON and session titles are never read.
-- **Regenerate:** run `python3 scripts/token-ledger.py` before
-  tagging a release; it rewrites this file and `docs/tokens.json`
-  together.
+- **Regenerate:** run `python3 scripts/token-ledger.py --seed ID...`
+  before tagging a release (seed IDs per the PROGRESS.md record);
+  it rewrites this file and `docs/tokens.json` together.
 
 | Version | Date | Tokens this release | Tokens cumulative | Direct (Tier A) | Notes |
 |---------|------|--------------------:|------------------:|----------------:|-------|
@@ -52,5 +61,10 @@ local OpenCode usage records — never estimated, never invented.
 | v0.16.2 | 2026-11-20 | 0 | 1,711,676,910 | 0 | |
 | v0.17.0 | 2026-11-21 | 0 | 1,711,676,910 | 0 | |
 | v0.17.1 | 2026-11-21 | 0 | 1,711,676,910 | 0 | |
-| v0.18.0 | 2026-11-24 | 3,904,279 | 1,715,581,189 | 3,904,279 | UI redesign v0.17.0 + Wayland fix v0.17.1 + egui 0.36 upgrade |
-| v0.18.1 | 2026-11-24 | 0 | 1,715,581,189 | 0 | Release fixes (Windows build, token ledger consistency) |
+| v0.18.1 | 2026-11-24 | 0 | 1,711,676,910 | 0 | |
+| v0.18.2 | 2026-11-25 | 0 | 1,711,676,910 | 0 | |
+| v0.18.3 | 2026-11-25 | 0 | 1,711,676,910 | 0 | |
+| v0.19.0 | 2026-11-28 | 183,454,506 | 1,895,131,416 | 0 | |
+| v0.20.0 | 2026-11-30 | 71,513,425 | 1,966,644,841 | 0 | |
+| v0.21.0 | 2026-12-02 | 0 | 1,966,644,841 | 0 | |
+| v0.22.0 | 2026-12-13 | 290,366,543 | 2,257,011,384 | 0 | |

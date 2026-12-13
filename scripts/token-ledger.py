@@ -57,6 +57,21 @@ ATTRIBUTION — two tiers (D36):
   any Tier-A session's ancestor/descendant closure remain EXCLUDED — for
   those, the ledger is still a measured floor.
 
+TIER S — OPERATOR-ASSERTED SEEDS (--seed ID, repeatable): OpenCode assigns
+  a session's project by LAUNCH directory, so sessions started from the
+  home directory are recorded against the home project even when all their
+  work was for this repository. No store metadata links them to Cadence,
+  and the script must not read titles/content to infer attribution (D34).
+  The operator may therefore assert specific session IDs as Cadence work;
+  asserted IDs join the Tier-A seed set and their ancestors/descendants
+  enter the closure like any other seed member. Tokens stay MEASURED (the
+  usage numbers come from the store); only the ATTRIBUTION is asserted.
+  Every asserted ID must exist in the store (typos are refused) and the
+  assertion is recorded in PROGRESS.md together with the invocation. The
+  strict Tier-A "direct" column remains path-attributable only; the
+  aggregate ``tokens_operator_seeded`` key reports how much of the
+  headline came from asserted seeds.
+
 BUCKETING: git tags (semver ``vX.Y.Z``) with their tag dates split the
 timeline into release cycles ``(previous tag, this tag]``; sessions that
 started before the first tag fall into the first release's cycle. A session
@@ -68,7 +83,8 @@ tagged — so ``total_tokens_since_start`` equals the last release's
 ``tokens_cumulative`` plus ``tokens_unreleased`` (the shape CI validates).
 
 Usage:
-    python3 scripts/token-ledger.py [--db PATH] [--repo PATH] [--dry-run]
+    python3 scripts/token-ledger.py [--db PATH] [--repo PATH]
+                                    [--seed SESSION_ID]... [--dry-run]
 
 Stdlib only. Python 3.9+.
 """
@@ -366,6 +382,15 @@ def write_ledger_md(
         "  transitively over the store's parent links. Release rows and",
         "  `total_tokens_since_start` report the Tier A+B headline; the",
         "  Direct (Tier A) column reports the strict subset.",
+        "- **Tier S (operator-asserted seeds).** Sessions launched from the",
+        "  home directory carry the home project in the store, so recent",
+        "  Cadence work is invisible to path attribution. The operator",
+        "  asserts specific session IDs via ``--seed``; they join Tier A",
+        "  and pull in their descendants (never their ancestors — those",
+        "  may be unrelated multi-repo work). Their measured mass is",
+        "  reported as ``tokens_operator_seeded``; the strict Direct (Tier",
+        "  A) column stays path-attributable only. Selection rule and the",
+        "  invoking command are recorded in PROGRESS.md.",
         "- **Known caveat (conservative over-attribution).** An orchestrator",
         "  session that worked across multiple repositories attributes wholly",
         "  to Cadence under the ancestor rule — the store records no",
@@ -376,9 +401,9 @@ def write_ledger_md(
         "  numeric usage columns and opaque path/ID/timestamp metadata",
         "  (including the parent links used for attribution); message and",
         "  part tables, message JSON and session titles are never read.",
-        "- **Regenerate:** run `python3 scripts/token-ledger.py` before",
-        "  tagging a release; it rewrites this file and `docs/tokens.json`",
-        "  together.",
+        "- **Regenerate:** run `python3 scripts/token-ledger.py --seed ID...`",
+        "  before tagging a release (seed IDs per the PROGRESS.md record);",
+        "  it rewrites this file and `docs/tokens.json` together.",
         "",
         "| Version | Date | Tokens this release | Tokens cumulative | Direct (Tier A) | Notes |",
         "|---------|------|--------------------:|------------------:|----------------:|-------|",
@@ -407,6 +432,7 @@ def write_ledger_json(
     total_direct: int,
     unreleased: int,
     unreleased_direct: int,
+    asserted_tokens: int = 0,
 ) -> None:
     doc = {
         "_comment": (
@@ -420,7 +446,11 @@ def write_ledger_json(
             "orchestration-inclusive Tier A+B; tokens_direct / "
             "total_tokens_direct are the strict path-attributable Tier-A "
             "subset. *_unreleased count measured sessions started after the "
-            "newest tag, which have no release row yet."
+            "newest tag, which have no release row yet. "
+            "tokens_operator_seeded is the measured mass of Tier-S sessions "
+            "the operator asserted into Tier A via --seed (attribution "
+            "asserted, tokens measured; see the script header and "
+            "PROGRESS.md for the invocation record)."
         ),
         "current_version": rows[-1][0],
         "total_tokens_since_start": total,
@@ -429,6 +459,7 @@ def write_ledger_json(
         "total_tokens_direct": total_direct,
         "tokens_unreleased": unreleased,
         "tokens_direct_unreleased": unreleased_direct,
+        "tokens_operator_seeded": asserted_tokens,
         "releases": [
             {
                 "version": version,
@@ -450,6 +481,15 @@ def main() -> int:
     parser.add_argument("--db", type=Path, default=db_default())
     parser.add_argument("--repo", type=Path, default=repo_default())
     parser.add_argument(
+        "--seed",
+        action="append",
+        default=[],
+        metavar="SESSION_ID",
+        help="operator-asserted Tier-S seed session ID (repeatable); its "
+        "ancestors/descendants enter the attribution closure. Tokens stay "
+        "measured; the assertion is recorded in PROGRESS.md.",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="print the result, write nothing"
     )
     args = parser.parse_args()
@@ -469,8 +509,27 @@ def main() -> int:
     by_id = {s["id"]: s for s in sessions}
 
     seed = {s["id"] for s in sessions if is_direct(s, repo, wt_dirs)}
-    ancestors, descendants = orchestration_closure(seed, by_id)
-    attributed = seed | ancestors | descendants
+    asserted = set(args.seed)
+    unknown = sorted(a for a in asserted if a not in by_id)
+    if unknown:
+        print(
+            "error: --seed IDs not found in the store: " + ", ".join(unknown),
+            file=sys.stderr,
+        )
+        return 1
+    # Ancestors follow PATH-DIRECT seeds only: a path-direct session is
+    # known cadence work, so its orchestrators are cadence orchestrators
+    # (D36 ancestor rule). An ASSERTED seed asserts only that session's
+    # own work; its parents are of unknown mass and may be unrelated
+    # multi-repo work, so they are NOT pulled in. Descendants follow both
+    # (a cadence session's subagents are cadence work).
+    ancestors, _ = orchestration_closure(seed, by_id)
+    _, descendants = orchestration_closure(seed | asserted, by_id)
+    attributed = seed | asserted | ancestors | descendants
+    # Conservative reporting: the asserted seeds' OWN tokens (their
+    # descendants show up in the headline; attributing them to the
+    # assertion specifically would need a per-subset closure).
+    asserted_tokens = sum(by_id[sid]["tokens"] for sid in asserted)
 
     tags = git_tags(repo)
     if not tags:
@@ -502,6 +561,11 @@ def main() -> int:
 
     excluded = len(sessions) - len(attributed)
     print(f"store sessions: {len(sessions)}")
+    if asserted:
+        print(
+            f"  Tier S (operator-asserted): {len(asserted)} sessions, "
+            f"{asserted_tokens:,} own tokens"
+        )
     print(
         f"  Tier A (direct): {len(seed)} sessions, "
         f"{total_direct:,} tokens"
@@ -531,7 +595,13 @@ def main() -> int:
     json_path = checkout / LEDGER_JSON
     md_path = checkout / LEDGER_MD
     write_ledger_json(
-        json_path, rows, total, total_direct, unreleased, unreleased_direct
+        json_path,
+        rows,
+        total,
+        total_direct,
+        unreleased,
+        unreleased_direct,
+        asserted_tokens,
     )
     write_ledger_md(
         md_path, rows, tags[-1][0][1:], unreleased, unreleased_direct
