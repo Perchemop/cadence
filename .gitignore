@@ -8,3 +8,6 @@ guide.md
 .env
 .env.*
 !.env.example
+
+# Local-only session log (guide §11) — never commit
+docs/devlog.md

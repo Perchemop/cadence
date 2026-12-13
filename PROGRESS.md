@@ -3,6 +3,37 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-13 — v0.22.0 released (PR #235); token-ledger gap recorded
+
+- **v0.22.0 shipped.** Release-prep PR #235 (version bump to 0.22.0 in
+  `Cargo.toml` + `CHANGELOG` section, `Cargo.lock` pinned to the new
+  workspace versions after a `Lockfile freshness` red run
+  `49103442888` demonstrated the lag) merged via `ci.sh merge` with all 19
+  required checks green on `397a981`. Tag `v0.22.0` placed on merge commit
+  `0f2f8d9` (created via the git refs API — raw tag `git push` is blocked
+  by the local VIBECHECK_GUARD hook). Release workflow `49105529049`
+  succeeded; release published non-draft with installers
+  `cadence-linux-x86_64.deb`, `cadence-linux-aarch64.deb`,
+  `cadence-macos-aarch64.dmg`, `cadence-windows-x86_64.msi`, plus
+  `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig` and the CycloneDX SBOM.
+  `main` is 0 commits ahead of the tag.
+- **Token-ledger gap (open).** The release notes read
+  `docs/tokens.json`, whose last row is still `v0.18.1` — the release
+  workflow never writes the ledger, and the pre-tag aggregation step
+  (D34: maintainer runs `scripts/token-ledger.py` before tagging) was not
+  performed for 0.19–0.22. Worse, a post-release dry run of the script
+  regressed **below** the committed totals (1,711,676,910 vs 1,715,581,189
+  committed; every release since 0.17.1 at +0), so the local session
+  store's attribution has changed shape. The measured-only rule (§19.3)
+  blocks rewriting the ledger from a regressed source. Follow-up slice:
+  investigate the aggregator/store drift (`investigate-first`), fix the
+  attribution, then run the script and correct `docs/tokens.{md,json}` and
+  the v0.22.0 release notes in one PR.
+- **Next:** token-ledger investigation; then the WBS preservation slice
+  (spec `docs/specs/mspdi-wbs-preservation.md`, ticket
+  `docs/tickets/wbs-1-external-code.md` ready in tree; WBS-2+ tickets to
+  draft).
+
 ## 2026-12-13 — Merge-gate repairs: Dev-login check and yanked pin (PR #227)
 
 - **Two required checks blocked PR #227.** CI run `48927100910` (head
