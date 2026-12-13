@@ -13,7 +13,7 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
-## [Unreleased]
+## [0.22.0] — 2026-12-13
 
 ### Added
 - **High-contrast theme (P2 accessibility gap)**: a dedicated `HC_COLORS` token set (pure-black surfaces, white primary text, gold accent, bright status colours) behind `ThemeVariant::HighContrast`, threaded through the design system, all ten views, the evidence-render pipeline and the command palette (`theme:high-contrast` entry). Tokens are validated headlessly by `hc_colors_meet_wcag_aa` against the same WCAG gates as light/dark; `text_secondary` uses 0xE6E6E6 (14.2:1 on black) to keep the distinctness test green. `docs/gaps.md` and `ACCESSIBILITY.md` updated accordingly.
