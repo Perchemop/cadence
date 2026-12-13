@@ -314,10 +314,10 @@ mod tests {
         let design = WbsId(2);
         let build = WbsId(3);
         let concrete = WbsId(4);
-        tree.add(design, "Design", tree.root()).expect("add design");
-        tree.add(build, "Construction", tree.root())
+        tree.add(design, "Design", tree.root(), None).expect("add design");
+        tree.add(build, "Construction", tree.root(), None)
             .expect("add construction");
-        tree.add(concrete, "Concrete works", build)
+        tree.add(concrete, "Concrete works", build, None)
             .expect("add concrete");
         (tree, design, build, concrete)
     }
@@ -345,15 +345,15 @@ mod tests {
     fn add_rejects_duplicate_and_unknown_parent_and_empty_name() {
         let (mut tree, _, build, _) = tree_with_children();
         assert_eq!(
-            tree.add(build, "Again", tree.root()),
+            tree.add(build, "Again", tree.root(), None),
             Err(WbsError::DuplicateNode(build))
         );
         assert_eq!(
-            tree.add(WbsId(9), "Orphan", WbsId(99)),
+            tree.add(WbsId(9), "Orphan", WbsId(99), None),
             Err(WbsError::UnknownNode(WbsId(99)))
         );
         assert_eq!(
-            tree.add(WbsId(10), "   ", tree.root()),
+            tree.add(WbsId(10), "   ", tree.root(), None),
             Err(WbsError::EmptyName)
         );
     }
@@ -406,9 +406,9 @@ mod tests {
         // Moving a parent under its own descendant is a cycle too.
         let design_tree = {
             let mut tree = WbsTree::new();
-            tree.add(WbsId(2), "Parent", tree.root()).expect("parent");
-            tree.add(WbsId(3), "Child", WbsId(2)).expect("child");
-            tree.add(WbsId(4), "Grandchild", WbsId(3))
+            tree.add(WbsId(2), "Parent", tree.root(), None).expect("parent");
+            tree.add(WbsId(3), "Child", WbsId(2), None).expect("child");
+            tree.add(WbsId(4), "Grandchild", WbsId(3), None)
                 .expect("grandchild");
             tree
         };

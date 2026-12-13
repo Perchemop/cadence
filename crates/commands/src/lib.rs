@@ -2304,7 +2304,7 @@ impl Command for CreateWbsNode {
     fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
         project
             .wbs
-            .add(self.id, self.name.clone(), self.parent)
+            .add(self.id, self.name.clone(), self.parent, None)
             .map_err(|error| error.to_string())?;
         Ok(Box::new(DeleteWbsNode { id: self.id }))
     }
