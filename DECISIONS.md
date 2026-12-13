@@ -1143,3 +1143,70 @@ The one-time signing setup hit two facts worth recording:
   every `f32`; the derive carries an explanatory comment so the removal is
   not "fixed" back.
 
+## D42 — Guide precedence, skill use, and MSPDI interchange scope (2026-12-06)
+
+- **Guide precedence reaffirmed.** `guide.md` is the single source of truth.
+  This supersedes D4's allowance for local `cargo fmt`: no local Rust
+  toolchain commands, including standalone rustfmt, are permitted. Formatting
+  fixes follow CI diffs, and verification runs through GitHub Actions. The
+  2026-12-06 process-feedback entry records the deviation without waiving it.
+- **Skills are aids, not authority.** The owner-directed ponytail, poteto,
+  caveman, replica-skill, 100x, billion-context, and ADHD workflows apply
+  where relevant and feasible, subject to the guide and task scope. The 100x
+  prototype pipeline and local-build CLI are not used for ordinary Cadence
+  maintenance; its independent-review discipline still applies. Replica recon
+  is not a substitute for Cadence's clean-room boundary.
+- **MSPDI scope corrected after independent review.** Standard `WeekDays` and
+  single non-recurring date-level `Exceptions` carry named calendars and
+  per-activity selections. Recurring exceptions are ignored rather than
+  expanded into years of non-working days.
+  The earlier private `WorkWeek`/flat-`Date` writer was not MSPDI-compatible.
+  MSPDI WBS is a string outline code with hierarchy metadata, not Cadence's
+  numeric internal ID. The lossy numeric mapping is removed; full WBS support
+  remains P2 and JSON remains the lossless WBS path.
+- **Merge records and identity are mandatory.** The repository PR template,
+  exact red/green CI run IDs, and `REQUIREMENTS_TRACEABILITY.md` evidence must
+  be complete before merge. A generic rolling-driver PR body is not sufficient.
+  The web squash for PR #226 produced `Perchemop <71909294+Perchemop@users.noreply.github.com>`
+  and `GitHub <noreply@github.com>` instead of `Cadence Dev <dev@example.com>`.
+  That historical commit will not be rewritten. Future merges require a
+  verified Dev-authored path before they can be called process-complete.
+
+## D43 — Merge identity mechanism, Dev-login source, and yanked-pin policy (2026-12-13)
+
+- **Dev-login source of truth for the CI author check.** The
+  `pr-author-is-dev` job compares `github.event.pull_request.user.login`
+  against `github.repository_owner`. The Dev account owns
+  `Perchemop/cadence` (it is the account the update check and the release
+  workflow target, and the credential `ci.sh` asserts against
+  `~/.config/opencode/dev-identity`), so the repository owner is the Dev
+  login. A runner-side `gh api user` cannot discover it — the runner token
+  acts as `github-actions[bot]` — which is why the check reported
+  `DEV_LOGIN=unknown` between 2026-12-12 and 2026-12-13.
+- **Identity-compliant merge path (answers Q8).** The merge mechanism is a
+  GitHub **merge commit** created by the Dev credential through the new
+  `ci.sh merge`: the branch's commits keep their
+  `Cadence Dev <dev@example.com>` authorship verbatim, the credential that
+  performs the merge is the Dev account, and every `.ci-required.txt` check
+  must be green on the pull request head first. Squash and rebase merges
+  are forbidden for this repository: both replace the Dev-authored commits
+  with one GitHub-authored blob, which is exactly the PR #226 defect D42
+  records. A least-privilege GitHub App is not required.
+- **`required_linear_history` relaxed.** Main's branch protection had
+  `required_linear_history: true`, which rejects merge commits and thereby
+  forced a squash — the identity-destroying path. Guide II.26.7 and house
+  rule 14 (Dev authorship, "never personal") are the stricter rules and win
+  over the §9.3 linear-history preference. The protection was updated on
+  2026-12-13: linear history off, the 17 required status contexts
+  unchanged; the PR author check (check-run name `PR author identity`) was
+  added to the required contexts after its first green run — the context
+  must carry the check run's reported name, not the job id (the same
+  mismatch class an earlier `.ci-required.txt` rewrite hit). The friction
+  is logged in `docs/process-feedback.md`.
+- **Yanked-pin policy extended.** `owned_ttf_parser 0.25.1` was yanked from
+  crates.io (cargo-deny `advisories (yanked = "deny")` failed Security run
+  `48927100910`). The Lockfile workflow's "Move off any yanked pin" step
+  now also runs `cargo update -p owned_ttf_parser` (the D19/D20/D26
+  pattern), and the committed lock pins `0.25.3` from Lockfile run
+  `48927100857`.
+

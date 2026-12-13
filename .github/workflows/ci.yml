@@ -432,3 +432,33 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Run density tests
         run: cargo test -p cadence-ui-egui --lib -- density --nocapture
+
+  pr-author-is-dev:
+    name: PR author identity
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Get PR author login
+        run: echo "PR_AUTHOR_LOGIN=${{ github.event.pull_request.user.login }}" >> $GITHUB_ENV
+      - name: Verify PR author is the Dev account
+        env:
+          # guide.md II.26.7: every GitHub action comes from the Dev account.
+          # The Dev account owns this repository (it is the account the update
+          # check and the release workflow target), and DECISIONS.md records
+          # the login, so the repository owner is the Dev login. A runner-side
+          # `gh api user` cannot discover it: the runner's token acts as
+          # github-actions[bot], which is why this check failed with
+          # DEV_LOGIN=unknown before 2026-12-13.
+          DEV_LOGIN: ${{ github.repository_owner }}
+        run: |
+          if [ -z "$DEV_LOGIN" ] || [ "$DEV_LOGIN" = "null" ]; then
+            echo "::error::Cannot resolve the Dev account login from github.repository_owner."
+            exit 1
+          fi
+          if [ "$PR_AUTHOR_LOGIN" != "$DEV_LOGIN" ]; then
+            echo "::error::PR author login ($PR_AUTHOR_LOGIN) does not match the Dev account GitHub login ($DEV_LOGIN). Only the Dev account may open PRs."
+            exit 1
+          fi

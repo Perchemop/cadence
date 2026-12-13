@@ -22,10 +22,11 @@
 //! exact column list). [`json`] is the opposite: it is Cadence's own schema, so
 //! it carries everything Cadence models — including the WBS tree, named
 //! calendars and activity membership — and converts nothing. [`mspdi`] carries
-//! numeric WBS codes, named calendars and per-activity calendar selections;
-//! imported WBS nodes are rebuilt under the root because MSPDI does not carry
-//! their parent-child hierarchy. MPX and CSV leave WBS and named calendars
-//! empty on import. Outside the interchange family, [`schedule`] writes the
+//! named calendars and per-activity calendar selections through standard
+//! `WeekDays` and single non-recurring date-level `Exceptions`; recurring
+//! exceptions are ignored. It does not carry WBS string codes or outline
+//! hierarchy. MPX and CSV leave WBS and named calendars empty on
+//! import. Outside the interchange family, [`schedule`] writes the
 //! *derived* schedule of a project (dates, float, criticality) and [`audit`]
 //! writes the derived *audit* of that schedule (programme-quality checks and
 //! findings) as JSON for scripts and assistive technology; they are the only

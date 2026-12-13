@@ -9,6 +9,11 @@ Status is updated **only from evidence**: a capability is counted when it is
 implemented and verified (CI run on the platforms, or hands-on local test
 where CI cannot see it).
 
+## Next slice
+
+**Merge guard:** add the guide-required PR-author identity check and make it a
+required branch-protection check (guide II.26.7; `docs/gaps.md` P1).
+
 ## Release milestones
 
 ### Released: v0.21.0 (2026-12-02)
@@ -47,7 +52,7 @@ clippy with warnings denied, release binary packaged for all three.
 | Progress updating | 100% | command + persistence tests |
 | Gantt + table GUI | 100% of built views | Phase-2/3 QC checklists (interactive parts hands-on) |
 | Reports (Markdown + PDF) and printing | 100% | report + PDF writer tests; dialog hands-on |
-| Interchange MSPDI (WBS + calendars), MPX, CSV, JSON | 100% of documented subsets | round-trip + property tests |
+| Interchange MSPDI (named calendars), MPX, CSV, JSON | 100% of documented subsets; MSPDI WBS is open P2 | standard-calendar round-trip + hand-written schema fixtures + property tests |
 | CI: multi-OS verify + release artefacts | 100% | runs on every push; release.yml on tags |
 | Accessibility | 100% (code-level audit) | WCAG AA contrast tests across light, dark and high-contrast themes (dedicated `HC_COLORS` variant, headless-validated); AccessKit on through eframe; keyboard-only pass over every view; pointer-free link creation and Gantt zoom; limits recorded in `ACCESSIBILITY.md` |
 | Crash reporting | stub | local panic hook + crash log (guide §6.1 allows a stub) |

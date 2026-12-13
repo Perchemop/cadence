@@ -5,8 +5,8 @@
 //!
 //! * **JSON** carries the whole project. **MSPDI** preserves activities (with
 //!   progress, costs and actual dates), links, resources with kinds and
-//!   capacities, assignments and baselines; its WBS/calendar subset is covered
-//!   by the module tests.
+//!   capacities, assignments and baselines; its named-calendar subset and WBS
+//!   limitation are covered by the module tests.
 //! * **CSV** and **MPX** carry the plan, not the money: the activity graph,
 //!   links and assignments must survive, while costs and progress are allowed
 //!   to be absent. CSV additionally loses resource kinds and capacities, which
@@ -390,7 +390,7 @@ proptest! {
 
     /// JSON is the only interchange format that carries the full WBS hierarchy
     /// and named calendars losslessly, so sibling order must survive exactly.
-    /// MSPDI's flattened-WBS/calendar subset has focused module tests.
+    /// MSPDI's named-calendar subset and WBS limitation have focused module tests.
     #[test]
     fn json_round_trips_the_work_breakdown_and_calendars(
         durations in prop::collection::vec(1u32..4, 1..MAX_ACTIVITIES),

@@ -15,7 +15,6 @@
 //! | `Task/ActualCost` | [`Activity::actual_cost`] (minor units) |
 //! | `Task/ActualStart`, `Task/ActualFinish` | [`Activity::actual_start`], [`Activity::actual_finish`] |
 //! | `Task/PredecessorLink` | [`Relationship`] (type and lag) |
-//! | `Task/WBS` | [`Activity::wbs`] — WBS outline code |
 //! | `Task/CalendarUID` | [`Activity::calendar`] — named-calendar selection |
 //! | `Resource/UID`, `Name`, `Type`, `MaxUnits` | [`Resource`] |
 //! | `Assignment/TaskUID`, `ResourceUID`, `Units` | [`Activity::resources`], [`Activity::assignment_units`] |
@@ -38,22 +37,25 @@
 //! Two MSPDI constraints have no exact Cadence equivalent: *must start on* is
 //! read as *start no earlier than* and *must finish on* as *finish no earlier
 //! than*. Named calendars are imported from `<Project><Calendars>` and added
-//! to the project's calendar set; the writer emits the same section, so the
-//! weekly working pattern (`WorkWeek`, Monday first) and the non-working
-//! exceptions (`Date` children) survive a round trip. An activity's
+//! to the project's calendar set. The writer emits standard `WeekDays` and
+//! `Exceptions` elements, so weekly working patterns and non-working exception
+//! dates survive a round trip. The reader also accepts the `WorkWeek` and flat
+//! `Date` elements written by earlier Cadence builds. An activity's
 //! named-calendar selection travels in `Task/CalendarUID`; a UID that matches
 //! no imported calendar is ignored and the activity stays on the project
 //! default calendar.
 //!
-//! The WBS outline code is imported from `Task/WBS` and stored on the
-//! activity. MSPDI carries only the code, never the tree, so the reader
-//! rebuilds the tree: every referenced code becomes a node under the root,
-//! named after the first activity that uses it. The hierarchy between WBS
-//! nodes is therefore not recovered — codes and node identity round trip,
-//! parent-child structure does not. Everything the reader does not model
+//! Only single non-recurring `Exception/TimePeriod` ranges are expanded into
+//! holidays. Exceptions with a recurrence `Type`, recurrence fields, or
+//! multiple occurrences are ignored rather than turning their whole time
+//! period into non-working days.
+//!
+//! `Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are ignored because
+//! Cadence does not yet preserve MSPDI's string codes and outline hierarchy.
+//! Use JSON for lossless WBS interchange. Everything the reader does not model
 //! (resource cost rates, custom fields) is ignored rather than rejected.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use cadence_core::engine::schedule;
@@ -61,7 +63,7 @@ use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Constraint, LinkType,
     Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
-use cadence_core::{Calendar, CalendarId, CalendarSet, WbsId};
+use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
 use crate::xml::{escape, parse_document, Element};
@@ -117,25 +119,92 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                 .parse_of::<u64>("UID")
                 .ok_or_else(|| InterchangeError::MissingField("Calendar/UID".to_string()))?;
             let cal_name = cal.text_of("Name").unwrap_or_default().to_string();
-            let workweek_raw = cal.text_of("WorkWeek").unwrap_or("1111110");
-            let workweek: [bool; 7] = workweek_raw
-                .chars()
-                .take(7)
-                .map(|c| c == '1')
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap_or([false; 7]);
+            let mut workweek = [true, true, true, true, true, true, false];
+            if let Some(weekdays) = cal.child("WeekDays") {
+                workweek = [false; 7];
+                for day in weekdays.children_named("WeekDay") {
+                    let day_type = day.parse_of::<usize>("DayType").unwrap_or(0);
+                    if (1..=7).contains(&day_type) {
+                        // MSPDI is Sunday-first (1..7); Cadence is Monday-first (0..6).
+                        workweek[(day_type + 5) % 7] =
+                            matches!(day.text_of("DayWorking"), Some("1" | "true"));
+                    }
+                }
+            } else if let Some(workweek_raw) = cal.text_of("WorkWeek") {
+                // Read the private shape emitted by earlier Cadence builds.
+                workweek = workweek_raw
+                    .chars()
+                    .take(7)
+                    .map(|c| c == '1')
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap_or([false; 7]);
+            }
             let mut calendar = Calendar::new(workweek).unwrap_or_else(|_| Calendar::weekend());
-            // Read holidays from flat <Date> children
             let mut holidays = Vec::new();
-            for h in cal.children_named("Date") {
-                if let Some(d) = parse_date_prefix(h.text_trimmed()) {
-                    holidays.push(d);
+            if let Some(exceptions) = cal.child("Exceptions") {
+                for exception in exceptions.children_named("Exception") {
+                    if matches!(exception.text_of("DayWorking"), Some("1" | "true")) {
+                        continue;
+                    }
+                    // Expand only single, non-recurring ranges. Recurrence rules
+                    // must not turn a multi-year TimePeriod into daily holidays.
+                    let exception_type = exception.parse_of::<u32>("Type").unwrap_or(9);
+                    let occurrences = exception.parse_of::<u32>("Occurrences").unwrap_or(1);
+                    let entered_by_occurrences = matches!(
+                        exception.text_of("EnteredByOccurrences"),
+                        Some("1" | "true")
+                    );
+                    let has_recurrence_fields = [
+                        "Period",
+                        "DaysOfWeek",
+                        "Month",
+                        "MonthItem",
+                        "MonthPosition",
+                        "MonthDay",
+                    ]
+                    .iter()
+                    .any(|name| exception.child(name).is_some());
+                    if exception_type != 9
+                        || occurrences > 1
+                        || (entered_by_occurrences && exception.child("Occurrences").is_some())
+                        || has_recurrence_fields
+                    {
+                        continue;
+                    }
+                    let period = exception.child("TimePeriod");
+                    let from = period
+                        .and_then(|value| value.text_of("FromDate"))
+                        .and_then(parse_date_prefix);
+                    if let Some(from) = from {
+                        let to = period
+                            .and_then(|value| value.text_of("ToDate"))
+                            .and_then(parse_date_prefix)
+                            .unwrap_or(from);
+                        let days = (to - from).whole_days();
+                        if (0..=100_000).contains(&days) {
+                            for offset in 0..=days {
+                                if let Some(day) = from.checked_add(time::Duration::days(offset)) {
+                                    holidays.push(day);
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Read flat holidays from earlier Cadence builds.
+                for holiday in cal.children_named("Date") {
+                    if let Some(day) = parse_date_prefix(holiday.text_trimmed()) {
+                        holidays.push(day);
+                    }
                 }
             }
             calendar = calendar.with_holidays(holidays);
             let cid = CalendarId(cal_id);
-            // Preserve the existing import fallback for duplicate or blank names.
+            if calendar_set.named(cid).is_some() {
+                continue;
+            }
+            // A duplicate or blank name gets one suffixed retry.
             let cal_name_for_fallback = cal_name.clone();
             let calendar_for_fallback = calendar.clone();
             calendar_set
@@ -148,8 +217,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     }
     project.calendars = calendar_set;
 
-    // --- Import tasks with WBS codes ---------------------------------------
-    let mut wbs_map: std::collections::HashMap<u64, WbsId> = std::collections::HashMap::new();
+    // --- Import tasks -------------------------------------------------------
     if let Some(tasks) = root.child("Tasks") {
         for task in tasks.children_named("Task") {
             let uid = task_uid(task)?;
@@ -174,13 +242,6 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             activity.actual_cost = task.text_of("ActualCost").and_then(parse_money);
             activity.actual_start = task.text_of("ActualStart").and_then(parse_date_prefix);
             activity.actual_finish = task.text_of("ActualFinish").and_then(parse_date_prefix);
-
-            // Import WBS code from Task/WBS
-            if let Some(wbs_text) = task.text_of("WBS") {
-                if let Ok(wbs_id) = wbs_text.parse::<u64>() {
-                    wbs_map.insert(uid, WbsId(wbs_id));
-                }
-            }
 
             // Import the activity's named-calendar selection. A CalendarUID
             // that does not match an imported calendar is ignored so the
@@ -211,38 +272,6 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
 
             project.activities.push(activity);
         }
-    }
-
-    // --- Apply WBS codes to activities -------------------------------------
-    for (uid, wbs_id) in &wbs_map {
-        if let Some(activity) = project.activities.iter_mut().find(|a| a.id.0 == *uid) {
-            activity.wbs = Some(*wbs_id);
-        }
-    }
-
-    // --- Rebuild the WBS tree ----------------------------------------------
-    // MSPDI carries only the outline code on each task, so the tree itself
-    // has to be reconstructed: every referenced code becomes a node. Without
-    // this the imported project holds dangling WBS references and the
-    // scheduling engine rejects it with an unknown-WBS error.
-    let wbs_root = project.wbs.root();
-    let mut referenced: BTreeSet<u64> = wbs_map.values().map(|id| id.0).collect();
-    referenced.remove(&wbs_root.0);
-    for code in referenced {
-        let wbs_id = WbsId(code);
-        if project.wbs.node(wbs_id).is_some() {
-            continue;
-        }
-        // Name the node after the first activity that uses it, so a
-        // single-task outline code keeps a meaningful label.
-        let name = project
-            .activities
-            .iter()
-            .find(|activity| activity.wbs == Some(wbs_id))
-            .map(|activity| activity.name.clone())
-            .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| format!("WBS {code}"));
-        let _ = project.wbs.add(wbs_id, name, wbs_root);
     }
 
     // --- Relationships -----------------------------------------------------
@@ -393,26 +422,40 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
     );
     output.push_str("  <ScheduleFromStart>1</ScheduleFromStart>\n");
 
-    // Named calendars: weekly working pattern plus non-working exceptions.
+    // Named calendars use the documented MSPDI WeekDays/Exceptions shape.
+    // WorkingTimes are omitted because Cadence models whole working days.
     if !project.calendars.is_empty() {
         output.push_str("  <Calendars>\n");
         for named in project.calendars.calendars() {
             output.push_str("    <Calendar>\n");
             let _ = writeln!(output, "      <UID>{}</UID>", named.id.0);
             let _ = writeln!(output, "      <Name>{}</Name>", escape(&named.name));
-            let workweek: String = named
-                .calendar
-                .working_weekdays()
-                .iter()
-                .map(|&working| if working { '1' } else { '0' })
-                .collect();
-            let _ = writeln!(output, "      <WorkWeek>{workweek}</WorkWeek>");
-            for holiday in named.calendar.holidays() {
-                let _ = writeln!(
-                    output,
-                    "      <Date>{}</Date>",
-                    crate::format_date(*holiday)
-                );
+            output.push_str("      <IsBaseCalendar>1</IsBaseCalendar>\n");
+            output.push_str("      <WeekDays>\n");
+            let workweek = named.calendar.working_weekdays();
+            for day_type in 1..=7 {
+                output.push_str("        <WeekDay>\n");
+                let _ = writeln!(output, "          <DayType>{day_type}</DayType>");
+                let working = u8::from(workweek[(day_type + 5) % 7]);
+                let _ = writeln!(output, "          <DayWorking>{working}</DayWorking>");
+                output.push_str("        </WeekDay>\n");
+            }
+            output.push_str("      </WeekDays>\n");
+            if !named.calendar.holidays().is_empty() {
+                output.push_str("      <Exceptions>\n");
+                for holiday in named.calendar.holidays() {
+                    let date = crate::format_date(*holiday);
+                    output.push_str("        <Exception>\n");
+                    output.push_str("          <EnteredByOccurrences>0</EnteredByOccurrences>\n");
+                    output.push_str("          <TimePeriod>\n");
+                    let _ = writeln!(output, "            <FromDate>{date}T00:00:00</FromDate>");
+                    let _ = writeln!(output, "            <ToDate>{date}T23:59:00</ToDate>");
+                    output.push_str("          </TimePeriod>\n");
+                    output.push_str("          <Name>Holiday</Name>\n");
+                    output.push_str("          <DayWorking>0</DayWorking>\n");
+                    output.push_str("        </Exception>\n");
+                }
+                output.push_str("      </Exceptions>\n");
             }
             output.push_str("    </Calendar>\n");
         }
@@ -501,12 +544,6 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
             );
         }
 
-        // Export WBS code
-        if let Some(wbs) = activity.wbs {
-            let _ = writeln!(output, "      <WBS>{}</WBS>", wbs.0);
-        }
-
-        // Export the activity's named-calendar selection
         if let Some(calendar) = activity.calendar {
             let _ = writeln!(output, "      <CalendarUID>{}</CalendarUID>", calendar.0);
         }
@@ -907,47 +944,46 @@ mod tests {
         );
     }
 
-    // Round-trip: the WBS tree must be rebuilt on import, otherwise the
-    // imported project carries dangling WBS references and the scheduling
-    // engine (which validates every activity's WBS node) rejects it.
+    // MSPDI WBS codes are strings with hierarchy metadata. Until Cadence
+    // preserves that representation, ignore the field instead of inventing
+    // numeric nodes that cannot round-trip the source meaning.
     #[test]
-    fn wbs_tree_is_rebuilt_on_import() {
-        let start = date(2026, Month::January, 5);
-        let mut project = Project::new("WBS Round Trip", start);
-        project
-            .wbs
-            .add(WbsId(2), "Survey", project.wbs.root())
-            .expect("add WBS 2");
-        project
-            .wbs
-            .add(WbsId(3), "Excavate", project.wbs.root())
-            .expect("add WBS 3");
+    fn unsupported_wbs_does_not_create_dangling_references() {
+        let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>WBS Limitation</Name>
+  <StartDate>2026-01-05T08:00:00</StartDate>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>Survey</Name>
+      <Duration>PT8H0M0S</Duration>
+      <WBS>42</WBS>
+      <OutlineNumber>1.1</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+    <Task>
+      <UID>2</UID>
+      <Name>Excavate</Name>
+      <Duration>PT16H0M0S</Duration>
+      <WBS>A.01.03</WBS>
+      <OutlineNumber>1.2</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+  </Tasks>
+</Project>"#;
 
-        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
-        survey.wbs = Some(WbsId(2));
-        project.activities.push(survey);
-        let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
-        excavate.wbs = Some(WbsId(3));
-        project.activities.push(excavate);
-
-        let document = export(&project).expect("first export");
-        let loaded = import(&document).expect("import");
-
-        // The tree exists again: both referenced nodes resolve.
-        assert!(loaded.wbs.node(WbsId(2)).is_some(), "WBS 2 missing");
-        assert!(loaded.wbs.node(WbsId(3)).is_some(), "WBS 3 missing");
-        // Node names survive where the outline code maps to one activity.
-        assert_eq!(
-            loaded.wbs.node(WbsId(2)).map(|node| node.name.as_str()),
-            Some("Survey")
-        );
-
-        // The imported project must schedule (and therefore re-export) without
-        // an unknown-WBS error — this failed before the tree was rebuilt.
-        let redocument = export(&loaded).expect("re-export of imported project");
-        let reloaded = import(&redocument).expect("re-import");
-        assert_eq!(reloaded.activities[0].wbs, Some(WbsId(2)));
-        assert_eq!(reloaded.activities[1].wbs, Some(WbsId(3)));
+        let loaded = import(mspdi).expect("import");
+        assert_eq!(loaded.wbs.nodes().len(), 1);
+        assert!(loaded
+            .activities
+            .iter()
+            .all(|activity| activity.wbs.is_none()));
+        schedule(&loaded).expect("unsupported WBS must not block scheduling");
+        let document = export(&loaded).expect("export");
+        assert!(!document.contains("<WBS>"));
     }
 
     // Round-trip: named calendars (weekly pattern + holidays) must survive
@@ -969,10 +1005,17 @@ mod tests {
         project.activities.push(survey);
 
         let document = export(&project).expect("export");
+        assert!(document.contains("<WeekDays>"), "missing standard weekdays");
+        assert!(document.contains("<DayType>1</DayType>"));
+        assert!(document.contains("<DayWorking>0</DayWorking>"));
         assert!(
-            document.contains("<Calendars>"),
-            "export wrote no calendars"
+            document.contains("<Exceptions>"),
+            "missing standard exceptions"
         );
+        assert!(document.contains("<TimePeriod>"));
+        assert!(document.contains("<IsBaseCalendar>1</IsBaseCalendar>"));
+        assert!(!document.contains("<WorkWeek>1111110</WorkWeek>"));
+        assert!(!document.contains("<Date>2026-01-01</Date>"));
 
         let loaded = import(&document).expect("import");
         assert_eq!(loaded.calendars.len(), 1);
@@ -988,10 +1031,10 @@ mod tests {
             .contains(&date(2026, Month::January, 1)));
     }
 
-    // Holidays written as flat <Date> children (the shape the exporter uses)
-    // must be read; previously only a nested <Date><Date> shape parsed.
+    // Read the documented MSPDI calendar shape, not a Cadence-private
+    // self-round-trip. DayType 1 is Sunday and Cadence weeks start on Monday.
     #[test]
-    fn calendar_holidays_are_read_from_flat_date_elements() {
+    fn standard_mspdi_calendar_elements_are_read() {
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Holiday Test</Name>
@@ -999,10 +1042,50 @@ mod tests {
   <Calendars>
     <Calendar>
       <UID>1</UID>
-      <Name>Six day</Name>
-      <WorkWeek>1111110</WorkWeek>
-      <Date>2026-01-01</Date>
-      <Date>2026-12-25</Date>
+      <Name>Sunday only</Name>
+      <IsBaseCalendar>1</IsBaseCalendar>
+      <WeekDays>
+        <WeekDay><DayType>1</DayType><DayWorking>1</DayWorking></WeekDay>
+        <WeekDay><DayType>2</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>3</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>4</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>5</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>6</DayType><DayWorking>0</DayWorking></WeekDay>
+        <WeekDay><DayType>7</DayType><DayWorking>0</DayWorking></WeekDay>
+      </WeekDays>
+      <Exceptions>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2026-01-01T00:00:00</FromDate>
+            <ToDate>2026-01-02T23:59:00</ToDate>
+          </TimePeriod>
+          <Name>New Year</Name>
+          <DayWorking>0</DayWorking>
+        </Exception>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2026-12-25T00:00:00</FromDate>
+            <ToDate>2026-12-25T23:59:00</ToDate>
+          </TimePeriod>
+          <Name>Christmas</Name>
+          <DayWorking>0</DayWorking>
+        </Exception>
+        <Exception>
+          <EnteredByOccurrences>0</EnteredByOccurrences>
+          <TimePeriod>
+            <FromDate>2007-01-01T00:00:00</FromDate>
+            <ToDate>2026-01-01T23:59:00</ToDate>
+          </TimePeriod>
+          <Occurrences>20</Occurrences>
+          <Name>New Year's Day</Name>
+          <Type>2</Type>
+          <Month>0</Month>
+          <MonthDay>1</MonthDay>
+          <DayWorking>0</DayWorking>
+        </Exception>
+      </Exceptions>
     </Calendar>
   </Calendars>
   <Tasks>
@@ -1017,7 +1100,11 @@ mod tests {
 
         let loaded = import(mspdi).expect("import");
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
-        assert_eq!(named.calendar.holidays().len(), 2);
+        assert_eq!(
+            named.calendar.working_weekdays(),
+            [false, false, false, false, false, false, true]
+        );
+        assert_eq!(named.calendar.holidays().len(), 3);
         assert!(named
             .calendar
             .holidays()
@@ -1025,7 +1112,15 @@ mod tests {
         assert!(named
             .calendar
             .holidays()
+            .contains(&date(2026, Month::January, 2)));
+        assert!(named
+            .calendar
+            .holidays()
             .contains(&date(2026, Month::December, 25)));
+        assert!(!named
+            .calendar
+            .holidays()
+            .contains(&date(2020, Month::January, 1)));
     }
 
     // Round-trip: an activity's named-calendar selection must survive
@@ -1057,46 +1152,9 @@ mod tests {
         assert_eq!(loaded.activities[1].calendar, None);
     }
 
-    // New test: WBS code import from MSPDI
-    #[test]
-    fn wbs_code_is_imported_from_mspdi() {
-        let start = date(2026, Month::January, 5);
-        let mut project = Project::new("WBS Test", start);
-
-        // Add WBS nodes to the tree so export can validate them
-        // (root is WbsId(1), so children start at 2)
-        project
-            .wbs
-            .add(WbsId(2), "Survey", project.wbs.root())
-            .expect("add WBS 2");
-        project
-            .wbs
-            .add(WbsId(3), "Excavate", project.wbs.root())
-            .expect("add WBS 3");
-
-        let mut survey = Activity::new(ActivityId(1), "Survey", 2);
-        survey.wbs = Some(WbsId(2));
-        project.activities.push(survey);
-
-        let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
-        excavate.wbs = Some(WbsId(3));
-        project.activities.push(excavate);
-
-        let document = export(&project).expect("export");
-        // WBS codes are written as plain numbers in MSPDI
-        assert!(document.contains("<WBS>2</WBS>"));
-        assert!(document.contains("<WBS>3</WBS>"));
-
-        let loaded = import(&document).expect("import");
-        assert_eq!(loaded.activities[0].wbs, Some(WbsId(2)));
-        assert_eq!(loaded.activities[1].wbs, Some(WbsId(3)));
-    }
-
-    // New test: Named calendars are imported from MSPDI
+    // Legacy Cadence calendar shapes remain readable.
     #[test]
     fn named_calendars_are_imported_from_mspdi() {
-        // This test verifies that MSPDI with calendars imports them correctly.
-        // We create an MSPDI document with a calendar section manually.
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>Calendar Test</Name>
@@ -1106,6 +1164,7 @@ mod tests {
       <UID>1</UID>
       <Name>Six day</Name>
       <WorkWeek>1111110</WorkWeek>
+      <Date>2026-01-01</Date>
     </Calendar>
   </Calendars>
   <Tasks>
@@ -1119,12 +1178,18 @@ mod tests {
 </Project>"#;
 
         let loaded = import(mspdi).expect("import");
-        // The project should have the named calendar in its calendar set
+        // Earlier Cadence files keep their weekly pattern and flat holidays.
         assert_eq!(loaded.calendars.len(), 1);
+        let named = loaded.calendars.named(CalendarId(1)).expect("named");
+        assert_eq!(named.name, "Six day");
         assert_eq!(
-            loaded.calendars.named(CalendarId(1)).expect("named").name,
-            "Six day"
+            named.calendar.working_weekdays(),
+            [true, true, true, true, true, true, false]
         );
+        assert!(named
+            .calendar
+            .holidays()
+            .contains(&date(2026, Month::January, 1)));
     }
 
     #[test]

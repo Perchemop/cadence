@@ -61,6 +61,7 @@ jobs:
         run: |
           cargo update -p clipboard-win
           cargo update -p async-executor
+          cargo update -p owned_ttf_parser
       - name: Summarise the result
         shell: bash
         run: |

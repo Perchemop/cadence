@@ -52,7 +52,7 @@ Rituals: Weekly schedule review, baseline comparison, earned-value review at sta
 - Earned value: PV, EV, AC, SV, CV, SPI, CPI, EAC, BAC, TCPI, VAC per PMI standard
 - Schedule audit: 18 DCMA/GAO-style checks, CPLI, BEI, forensic + baseline comparison with machine-readable JSON
 - Lookahead/field planning: rolling windows, owner/promise/delay-reason tracking, published snapshots with variance, diary/huddle notes, location clash detection, production tracking
-- Interchange: MSPDI round-trips WBS + named calendars; MPX/CSV import them empty (documented); lossless Cadence JSON
+- Interchange: MSPDI round-trips named calendars and per-activity selections using standard `WeekDays` and non-recurring `Exceptions` (recurring exceptions are ignored); MSPDI WBS remains unsupported; MPX/CSV import WBS and named calendars empty; lossless Cadence JSON preserves WBS and named calendars
 - CLI `--json` output for schedule, audit, comparison (headless, scriptable, AT-friendly)
 - Optional AI integration (off by default): provider seam (OpenAI-compatible, Anthropic, Ollama, Gemini), typed validated proposals, secret-redacting config (API key session-only), command-stack mapping for undoable apply; **Assistant view (tenth tab) landed** — enabling form, request flow, review-before-apply with apply/discard
 - Desktop UI (egui): ten keyboard-switchable views (Table, Gantt, Resources, Baselines, Audit, Lookahead, Diary, Production, Calendars, Assistant), virtualised table, dependency drag-to-create, inspector, zoom/pan, column chooser

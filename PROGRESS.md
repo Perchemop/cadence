@@ -3,22 +3,74 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
-## 2026-12-06 — MSPDI WBS/calendar round-trip fidelity verified (PR #226)
+## 2026-12-13 — Merge-gate repairs: Dev-login check and yanked pin (PR #227)
 
-- **Product verification: `=== CI RESULT: SUCCESS ===` — run `47606794386`,
-  head `1b95edc`; all 23 reported checks green.** The Ubuntu Verify job ran
-  85 interchange tests, including `wbs_tree_is_rebuilt_on_import`,
-  `named_calendars_round_trip_through_mspdi`,
-  `calendar_holidays_are_read_from_flat_date_elements` and
-  `activity_calendar_assignment_round_trips`; all four passed.
-- MSPDI now exports named calendars (working week and flat-date holidays) and
-  per-activity `CalendarUID`, imports those fields, and rebuilds referenced
-  numeric WBS nodes under the root so an imported project schedules and
-  re-exports. MPX/CSV limitations and MSPDI's unrecovered WBS hierarchy remain
-  documented; JSON retains the full tree.
-- The fix pass renamed the WBS root binding that shadowed the XML document
-  root, restored the existing duplicate/blank-calendar-name import fallback,
-  and applied the CI-required rustfmt output.
+- **Two required checks blocked PR #227.** CI run `48927100910` (head
+  `7171c11`): `pr-author-is-dev` failed because the runner cannot discover
+  the Dev login — `gh api user` acts as `github-actions[bot]`, so
+  `DEV_LOGIN=unknown` — and cargo-deny failed `advisories (yanked = "deny")`
+  on the `owned_ttf_parser 0.25.1` pin yanked from crates.io.
+- **Fix:** the check now compares the PR author against
+  `github.repository_owner` (the Dev account owns `Perchemop/cadence`; the
+  login record is D43) instead of a runner-side identity probe. The Lockfile
+  workflow's yanked-pin step gained `cargo update -p owned_ttf_parser`; the
+  committed lock pins `0.25.3` (regenerated in Lockfile run `48927100857`).
+- **Verification:** head `8e25d64` all required checks green — CI run
+  `49098720829` (Verify ×4, Package, a11y suite), Security `49098720774`
+  (Dependency licences and advisories pass), Lockfile `49098720798`
+  (freshness pass), Personal data scan `49098720763`.
+- **Merge mechanism established:** `ci.sh merge` added (merge commit only;
+  asserts the Dev credential and every `.ci-required.txt` check). Main's
+  `required_linear_history` protection was relaxed on 2026-12-13 — squash or
+  rebase erases the `Cadence Dev` commit authorship (D42, house rule 14);
+  the conflict and resolution are recorded in D43 and
+  `docs/process-feedback.md`. Q8 is answered: the Dev-credential merge
+  commit is the identity-compliant path; no GitHub App is required.
+- **Required-context name corrected (post-run):** the branch protection and
+  `.ci-required.txt` must carry the check run's reported name
+  `PR author identity`, not the job id `pr-author-is-dev`; with the job id
+  listed, GitHub never reports the context and the merge stays BLOCKED even
+  with every check green. Protection PUT made `mergeStateStatus` CLEAN; the
+  remaining `ci.sh merge` refusal came from the local `.ci-required.txt`
+  copy, fixed here.
+- **Next:** PR #227 merge and post-merge main verification, then the
+  `v0.22.0` release (main is 26 commits ahead of `v0.21.0`, which excludes
+  the MSPDI calendar/WBS corrections).
+
+## 2026-12-06 — MSPDI calendar correction; WBS scope reopened (PR #227)
+
+- **Independent review rejected PR #226 as complete.** Its green runs
+  `47609124780` (PR) and `47609918244` (main) proved self-round-trip behavior,
+  not standard MSPDI compatibility. The review identified the private calendar
+  XML, lossy numeric WBS mapping, and non-Dev web-squash identity. Main commit
+  `a5412a4` remains as history; no rewrite is planned.
+- **Calendar TDD:** red run `47621056435` (head `2ff8380`) failed both
+  expected standard-calendar tests on macOS and Windows; Ubuntu and ARM
+  stopped at the formatting gate before running tests. Green run `47623961681`
+  (head `d9fd3d65`) passed all required checks. The fixture uses Microsoft
+  `WeekDays`/`Exceptions`, Sunday-only working time, and a two-day holiday
+  range; export/import and per-activity CalendarUID are also covered.
+- **Recurrence correction TDD:** red run `48296213927` produced 6,943 holidays
+  instead of 3 on all four platforms when given Microsoft's 20-year yearly
+  exception. Green run `48298528629` (head `23cb4fd`) passed all required
+  checks. Only single non-recurring ranges are expanded; recurrence metadata
+  is ignored rather than corrupting the calendar.
+- **WBS correction TDD:** red run `47625642805` (head `5a791b57`) failed because
+  numeric code `42` invented a second WBS node. Green run `47627333796` (head
+  `1346266`) passed all required checks. Unsupported WBS now remains empty so
+  imports schedule; no numeric replacement is emitted.
+- **Current scope:** standard MSPDI named calendars and per-activity selections
+  round-trip, with legacy Cadence calendar files still readable. MSPDI WBS
+  string codes and outline hierarchy are open P2 in `docs/gaps.md`; JSON stays
+  the lossless WBS path. CAP-046 is `partial`, not `implemented`.
+- **Dependency security:** run `48276235779` later failed on new serde
+  advisories/yanked pins. The CI Lockfile workflow regenerated `Cargo.lock`;
+  run `48281681997` and Security run `48281681934` are green on head `d8954ee`.
+- **Branch state:** PR #227 carries the correction and records; main merge and
+  post-merge verification are pending. The earlier invalid WBS harness run
+  `47624687242` and Rust-2021 let-chain run `47623000829` are not counted as
+  product red/green evidence. The local-rustfmt deviation is recorded in
+  `docs/process-feedback.md` and D42.
 
 ## 2026-12-04 — High-contrast theme (P2) merged; main green
 
