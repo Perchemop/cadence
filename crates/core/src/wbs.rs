@@ -35,6 +35,10 @@ pub struct WbsNode {
     /// Direct children in display order.
     #[serde(default)]
     pub children: Vec<WbsId>,
+    /// External WBS code from an imported schedule (e.g. MSPDI `Task/WBS`).
+    /// Empty/whitespace strings are normalised to `None` on add.
+    #[serde(default)]
+    pub external_code: Option<String>,
 }
 
 /// Errors produced by WBS mutations.
@@ -88,6 +92,7 @@ impl WbsTree {
                 name: "Project".to_string(),
                 parent: None,
                 children: Vec::new(),
+                external_code: None,
             }],
             next: 2,
         }
@@ -131,6 +136,7 @@ impl WbsTree {
         id: WbsId,
         name: impl Into<String>,
         parent: WbsId,
+        external_code: Option<String>,
     ) -> Result<(), WbsError> {
         if self.node(id).is_some() {
             return Err(WbsError::DuplicateNode(id));
@@ -144,11 +150,13 @@ impl WbsTree {
             return Err(WbsError::EmptyName);
         }
 
+        let external_code = external_code.map(|c| c.trim()).filter(|c| !c.is_empty());
         self.nodes.push(WbsNode {
             id,
             name: name.to_string(),
             parent: Some(parent),
             children: Vec::new(),
+            external_code,
         });
         // The parent was validated above, so this cannot fail.
         if let Some(parent_node) = self.node_mut(parent) {
@@ -248,7 +256,7 @@ impl WbsTree {
             return Err(WbsError::DuplicateNode(node.id));
         }
         let parent = node.parent.ok_or(WbsError::RootImmutable)?;
-        self.add(node.id, node.name, parent)
+        self.add(node.id, node.name, parent, node.external_code)
     }
 
     /// Whether `ancestor` is `node` itself or an ancestor of it.
@@ -436,5 +444,62 @@ mod tests {
         tree.restore(snapshot).expect("restore");
         assert_eq!(tree.node(concrete).expect("concrete").parent, Some(build));
         assert_eq!(tree.node(build).expect("build").children, vec![concrete]);
+    }
+
+    #[test]
+    fn external_code_serialises_and_deserialises() {
+        let mut tree = WbsTree::new();
+        let node_id = WbsId(2);
+        tree.add(node_id, "Task A", tree.root(), Some("A.01".to_string()))
+            .expect("add node with code");
+        let json = serde_json::to_string(&tree).expect("serialise");
+        let deserialized: WbsTree = serde_json::from_str(&json).expect("deserialise");
+        let node = deserialized.node(node_id).expect("node exists");
+        assert_eq!(node.external_code, Some("A.01".to_string()));
+    }
+
+    #[test]
+    fn external_code_defaults_to_none_for_old_json() {
+        let old_json = r#"{
+            "root": 1,
+            "nodes": [
+                {"id": 1, "name": "Project", "parent": null, "children": [2], "external_code": null},
+                {"id": 2, "name": "Task A", "parent": 1, "children": []}
+            ],
+            "next": 3
+        }"#;
+        let tree: WbsTree = serde_json::from_str(old_json).expect("deserialise old json");
+        let node = tree.node(WbsId(2)).expect("node exists");
+        assert_eq!(node.external_code, None);
+    }
+
+    #[test]
+    fn add_normalises_whitespace_code_to_none() {
+        let mut tree = WbsTree::new();
+        tree.add(WbsId(2), "Task A", tree.root(), Some("   ".to_string()))
+            .expect("add with whitespace code");
+        assert_eq!(tree.node(WbsId(2)).unwrap().external_code, None);
+        tree.add(WbsId(3), "Task B", tree.root(), Some("".to_string()))
+            .expect("add with empty code");
+        assert_eq!(tree.node(WbsId(3)).unwrap().external_code, None);
+    }
+
+    #[test]
+    fn add_stores_non_blank_code_verbatim() {
+        let mut tree = WbsTree::new();
+        tree.add(WbsId(2), "Task A", tree.root(), Some("A.01.03".to_string()))
+            .expect("add with code");
+        assert_eq!(tree.node(WbsId(2)).unwrap().external_code, Some("A.01.03".to_string()));
+    }
+
+    #[test]
+    fn restore_preserves_external_code() {
+        let mut tree = WbsTree::new();
+        let id = WbsId(2);
+        tree.add(id, "Task A", tree.root(), Some("A.01".to_string()))
+            .expect("add");
+        let snapshot = tree.delete(id).expect("delete");
+        tree.restore(snapshot).expect("restore");
+        assert_eq!(tree.node(id).unwrap().external_code, Some("A.01".to_string()));
     }
 }

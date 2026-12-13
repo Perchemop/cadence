@@ -1961,14 +1961,14 @@ mod tests {
 
         let root = project.wbs.root();
         project.wbs.rename(root, "Programme").expect("rename root");
-        project.wbs.add(WbsId(2), "Design", root).expect("add node");
+        project.wbs.add(WbsId(2), "Design", root, None).expect("add node");
         project
             .wbs
-            .add(WbsId(3), "Construction", root)
+            .add(WbsId(3), "Construction", root, None)
             .expect("add node");
         project
             .wbs
-            .add(WbsId(4), "Concrete works", WbsId(3))
+            .add(WbsId(4), "Concrete works", WbsId(3), None)
             .expect("add node");
 
         let mut a = Activity::new(ActivityId(1), "Site preparation", 5);
