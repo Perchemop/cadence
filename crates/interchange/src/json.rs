@@ -320,7 +320,7 @@ fn import_wbs(value: Option<&Value>) -> Result<WbsTree, InterchangeError> {
                         "the root must be the first WBS node".to_string(),
                     ));
                 }
-                tree.add(id, name, WbsId(parent))
+                tree.add(id, name, WbsId(parent), None)
                     .map_err(|error| missing_reference("wbs", error.to_string()))?;
             }
         }
@@ -1684,11 +1684,11 @@ mod tests {
         let mut tree = WbsTree::new();
         tree.rename(tree.root(), "Bridge & Road")
             .expect("rename root");
-        tree.add(WbsId(2), "Design", tree.root())
+        tree.add(WbsId(2), "Design", tree.root(), None)
             .expect("first child");
-        tree.add(WbsId(3), "Construction", tree.root())
+        tree.add(WbsId(3), "Construction", tree.root(), None)
             .expect("second child");
-        tree.add(WbsId(4), "Foundations", WbsId(3))
+        tree.add(WbsId(4), "Foundations", WbsId(3), None)
             .expect("grandchild");
         tree
     }

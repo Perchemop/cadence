@@ -409,7 +409,8 @@ proptest! {
         for (index, parent_choice) in child_parents.iter().enumerate() {
             let parent = created[usize::from(*parent_choice) % created.len()];
             let id = WbsId(index as u64 + 2);
-            tree.add(id, format!("W{index}"), parent).expect("valid node");
+            tree.add(id, format!("W{index}"), parent, None)
+                .expect("valid node");
             created.push(id);
         }
 
