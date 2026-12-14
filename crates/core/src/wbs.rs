@@ -316,9 +316,12 @@ mod tests {
         let design = WbsId(2);
         let build = WbsId(3);
         let concrete = WbsId(4);
-        tree.add(design, "Design", tree.root(), None).expect("add design");
-        tree.add(build, "Construction", tree.root(), None).expect("add construction");
-        tree.add(concrete, "Concrete works", build, None).expect("add concrete");
+        tree.add(design, "Design", tree.root(), None)
+            .expect("add design");
+        tree.add(build, "Construction", tree.root(), None)
+            .expect("add construction");
+        tree.add(concrete, "Concrete works", build, None)
+            .expect("add concrete");
         (tree, design, build, concrete)
     }
 
