@@ -1369,7 +1369,7 @@ fn read_wbs(connection: &Connection) -> Result<WbsTree> {
                     ));
                 }
                 let parent = WbsId(from_sql_id(parent, "WBS node")?);
-                tree.add(id, name, parent)
+                tree.add(id, name, parent, None)
                     .map_err(|error| PersistenceError::InvalidData(error.to_string()))?;
             }
         }

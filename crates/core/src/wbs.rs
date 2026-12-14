@@ -151,9 +151,8 @@ impl WbsTree {
         }
 
         let external_code = external_code
-            .map(|c| c.trim())
-            .filter(|c| !c.is_empty())
-            .map(|c| c.to_string());
+            .map(|c| c.trim().to_string())
+            .filter(|c| !c.is_empty());
         self.nodes.push(WbsNode {
             id,
             name: name.to_string(),
@@ -317,8 +316,11 @@ mod tests {
         let design = WbsId(2);
         let build = WbsId(3);
         let concrete = WbsId(4);
-        tree.add(design, "Design", tree.root(), None).expect("add design");
-        tree.add(build, "Construction", tree.root(), None)
+        tree
+            .add(design, "Design", tree.root(), None)
+            .expect("add design");
+        tree
+            .add(build, "Construction", tree.root(), None)
             .expect("add construction");
         tree.add(concrete, "Concrete works", build, None)
             .expect("add concrete");
@@ -409,9 +411,14 @@ mod tests {
         // Moving a parent under its own descendant is a cycle too.
         let design_tree = {
             let mut tree = WbsTree::new();
-            tree.add(WbsId(2), "Parent", tree.root(), None).expect("parent");
-            tree.add(WbsId(3), "Child", WbsId(2), None).expect("child");
-            tree.add(WbsId(4), "Grandchild", WbsId(3), None)
+            tree
+                .add(WbsId(2), "Parent", tree.root(), None)
+                .expect("parent");
+            tree
+                .add(WbsId(3), "Child", WbsId(2), None)
+                .expect("child");
+            tree
+                .add(WbsId(4), "Grandchild", WbsId(3), None)
                 .expect("grandchild");
             tree
         };
@@ -453,7 +460,8 @@ mod tests {
     fn external_code_serialises_and_deserialises() {
         let mut tree = WbsTree::new();
         let node_id = WbsId(2);
-        tree.add(node_id, "Task A", tree.root(), Some("A.01".to_string()))
+        tree
+            .add(node_id, "Task A", tree.root(), Some("A.01".to_string()))
             .expect("add node with code");
         let json = serde_json::to_string(&tree).expect("serialise");
         let deserialized: WbsTree = serde_json::from_str(&json).expect("deserialise");
@@ -479,10 +487,12 @@ mod tests {
     #[test]
     fn add_normalises_whitespace_code_to_none() {
         let mut tree = WbsTree::new();
-        tree.add(WbsId(2), "Task A", tree.root(), Some("   ".to_string()))
+        tree
+            .add(WbsId(2), "Task A", tree.root(), Some("   ".to_string()))
             .expect("add with whitespace code");
         assert_eq!(tree.node(WbsId(2)).unwrap().external_code, None);
-        tree.add(WbsId(3), "Task B", tree.root(), Some("".to_string()))
+        tree
+            .add(WbsId(3), "Task B", tree.root(), Some("".to_string()))
             .expect("add with empty code");
         assert_eq!(tree.node(WbsId(3)).unwrap().external_code, None);
     }
@@ -490,7 +500,8 @@ mod tests {
     #[test]
     fn add_stores_non_blank_code_verbatim() {
         let mut tree = WbsTree::new();
-        tree.add(WbsId(2), "Task A", tree.root(), Some("A.01.03".to_string()))
+        tree
+            .add(WbsId(2), "Task A", tree.root(), Some("A.01.03".to_string()))
             .expect("add with code");
         assert_eq!(
             tree.node(WbsId(2)).unwrap().external_code,
@@ -502,7 +513,8 @@ mod tests {
     fn restore_preserves_external_code() {
         let mut tree = WbsTree::new();
         let id = WbsId(2);
-        tree.add(id, "Task A", tree.root(), Some("A.01".to_string()))
+        tree
+            .add(id, "Task A", tree.root(), Some("A.01".to_string()))
             .expect("add");
         let snapshot = tree.delete(id).expect("delete");
         tree.restore(snapshot).expect("restore");
