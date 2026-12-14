@@ -152,7 +152,11 @@ fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo
         // OutlineLevel = depth (root=0, so level-1 children = 1).
         let outline_level = child_depth as u32;
         // OutlineNumber = dotted path.
-        let outline_number = child_outline_parts.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(".");
+        let outline_number = child_outline_parts
+            .iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join(".");
 
         // Get the child node to check for external_code.
         if let Some(child_node) = tree.node(child_id) {
@@ -665,9 +669,21 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
 
         // WBS / OutlineNumber / OutlineLevel — always emitted for every task.
         if let Some(info) = wbs_map.get(&activity.id) {
-            let _ = writeln!(output, "      <OutlineLevel>{}</OutlineLevel>", info.outline_level);
-            let _ = writeln!(output, "      <OutlineNumber>{}</OutlineNumber>", escape(&info.outline_number));
-            let _ = writeln!(output, "      <WBS>{}</WBS>", escape(&info.wbs_code));
+            let _ = writeln!(
+                output,
+                "      <OutlineLevel>{}</OutlineLevel>",
+                info.outline_level
+            );
+            let _ = writeln!(
+                output,
+                "      <OutlineNumber>{}</OutlineNumber>",
+                escape(&info.outline_number)
+            );
+            let _ = writeln!(
+                output,
+                "      <WBS>{}</WBS>",
+                escape(&info.wbs_code)
+            );
         } else {
             // Activity not in WBS tree (should not happen with default root), emit flat level 1.
             output.push_str("      <OutlineLevel>1</OutlineLevel>\n");
