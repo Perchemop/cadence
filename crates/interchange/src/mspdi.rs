@@ -1017,17 +1017,15 @@ mod tests {
         );
     }
 
-    // MSPDI WBS codes and OutlineLevel are now imported and exported.
-    // The reader rebuilds the hierarchy from OutlineLevel (1 = top-level
-    // under the project root) and stores each task's WBS string on the
-    // corresponding WbsNode as external_code. The writer emits all three
-    // elements for every task. A Cadence -> MSPDI -> Cadence round trip
-    // preserves hierarchy and codes.
+    // MSPDI WBS codes and OutlineLevel are now imported. The reader
+    // rebuilds the hierarchy from OutlineLevel (1 = top-level under the
+    // project root) and stores each task's WBS string on the corresponding
+    // WbsNode as external_code. Export (WBS-3) will emit all three elements.
     #[test]
-    fn wbs_hierarchy_and_codes_round_trip() {
+    fn wbs_hierarchy_and_codes_on_import() {
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
-  <Name>WBS Round Trip</Name>
+  <Name>WBS Import</Name>
   <StartDate>2026-01-05T08:00:00</StartDate>
   <Tasks>
     <Task>
@@ -1060,27 +1058,21 @@ mod tests {
             .iter()
             .all(|activity| activity.wbs.is_some()));
         schedule(&loaded).expect("WBS must not block scheduling");
-        let document = export(&loaded).expect("export");
-        // Export should contain WBS elements.
-        assert!(document.contains("<WBS>42</WBS>"));
-        assert!(document.contains("<WBS>A.01.03</WBS>"));
-        // Re-import and verify codes survive.
-        let reloaded = import(&document).expect("re-import");
-        assert_eq!(reloaded.wbs.nodes().len(), 3);
-        let survey_wbs = reloaded
+        // Verify codes are stored on nodes.
+        let survey_wbs = loaded
             .activities
             .iter()
             .find(|a| a.name == "Survey")
             .and_then(|a| a.wbs)
-            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|id| loaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
         assert_eq!(survey_wbs, Some("42".to_string()));
-        let excavate_wbs = reloaded
+        let excavate_wbs = loaded
             .activities
             .iter()
             .find(|a| a.name == "Excavate")
             .and_then(|a| a.wbs)
-            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|id| loaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
         assert_eq!(excavate_wbs, Some("A.01.03".to_string()));
     }
