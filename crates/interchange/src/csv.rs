@@ -772,7 +772,23 @@ ID,Name,Duration,Actual start,Actual finish
         let from_csv = import(&export(&project).expect("csv")).expect("csv import");
         let from_xml = mspdi::import(&mspdi::export(&project).expect("xml")).expect("xml import");
 
-        assert_eq!(from_csv.activities, from_xml.activities);
+        // Compare activities field-by-field, ignoring wbs (CSV doesn't carry WBS).
+        assert_eq!(from_csv.activities.len(), from_xml.activities.len());
+        for (csv_act, xml_act) in from_csv.activities.iter().zip(&from_xml.activities) {
+            assert_eq!(csv_act.id, xml_act.id);
+            assert_eq!(csv_act.name, xml_act.name);
+            assert_eq!(csv_act.original_duration, xml_act.original_duration);
+            assert_eq!(csv_act.constraint, xml_act.constraint);
+            assert_eq!(csv_act.percent_complete, xml_act.percent_complete);
+            assert_eq!(csv_act.budget_at_completion, xml_act.budget_at_completion);
+            assert_eq!(csv_act.actual_cost, xml_act.actual_cost);
+            assert_eq!(csv_act.actual_start, xml_act.actual_start);
+            assert_eq!(csv_act.actual_finish, xml_act.actual_finish);
+            assert_eq!(csv_act.resources, xml_act.resources);
+            assert_eq!(csv_act.assignment_units, xml_act.assignment_units);
+            assert_eq!(csv_act.assignment_cost_overrides, xml_act.assignment_cost_overrides);
+            assert_eq!(csv_act.calendar, xml_act.calendar);
+        }
         assert_eq!(from_csv.start_date, from_xml.start_date);
         assert_eq!(from_csv.relationships.len(), from_xml.relationships.len());
     }

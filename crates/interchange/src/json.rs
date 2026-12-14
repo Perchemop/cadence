@@ -1697,16 +1697,28 @@ mod tests {
         let start = date(2026, Month::January, 5);
         let mut project = Project::new("Bridge & Road", start);
 
+        // Build WBS tree: root (1) -> Survey (2) -> Excavate (3)
+        project
+            .wbs
+            .add(WbsId(2), "Survey", WbsId(1), Some("1.1".to_string()))
+            .expect("add Survey");
+        project
+            .wbs
+            .add(WbsId(3), "Excavate", WbsId(1), Some("1.2".to_string()))
+            .expect("add Excavate");
+
         let mut survey = Activity::new(ActivityId(1), "Survey", 2);
         survey.percent_complete = Some(5000);
         survey.budget_at_completion = Some(150_000);
         survey.actual_cost = Some(75_050);
         survey.actual_start = Some(start);
         survey.actual_finish = Some(date(2026, Month::January, 6));
+        survey.wbs = Some(WbsId(2));
         project.activities.push(survey);
 
         let mut excavate = Activity::new(ActivityId(2), "Excavate", 3);
         excavate.constraint = Constraint::StartNoEarlierThan(date(2026, Month::January, 8));
+        excavate.wbs = Some(WbsId(3));
         project.activities.push(excavate);
 
         project.relationships.push(Relationship {

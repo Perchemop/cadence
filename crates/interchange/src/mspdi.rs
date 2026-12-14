@@ -250,7 +250,10 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             };
 
             // Parse WBS code and OutlineLevel for hierarchy reconstruction.
-            let wbs_code = task.text_of("WBS").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let wbs_code = task
+                .text_of("WBS")
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
             let outline_level = task.parse_of::<u32>("OutlineLevel");
 
             let mut activity = Activity::new(ActivityId(uid), activity_name.clone(), duration);
@@ -325,14 +328,20 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             next_wbs_id = next_wbs_id.saturating_add(1);
 
             // Add node to WBS tree.
-            project.wbs.add(wbs_id, &info.name, parent_wbs_id, info.wbs_code.clone())
+            project
+                .wbs
+                .add(wbs_id, &info.name, parent_wbs_id, info.wbs_code.clone())
                 .map_err(|e| InterchangeError::Unsupported(format!("WBS add failed: {}", e)))?;
 
             // Update level map.
             level_to_last_task.insert(effective_level, wbs_id);
 
             // Assign WBS to activity.
-            if let Some(activity) = project.activities.iter_mut().find(|a| a.id == ActivityId(info.uid)) {
+            if let Some(activity) = project
+                .activities
+                .iter_mut()
+                .find(|a| a.id == ActivityId(info.uid))
+            {
                 activity.wbs = Some(wbs_id);
             }
         }
@@ -1008,14 +1017,17 @@ mod tests {
         );
     }
 
-    // MSPDI WBS codes are strings with hierarchy metadata. Until Cadence
-    // preserves that representation, ignore the field instead of inventing
-    // numeric nodes that cannot round-trip the source meaning.
+    // MSPDI WBS codes and OutlineLevel are now imported and exported.
+    // The reader rebuilds the hierarchy from OutlineLevel (1 = top-level
+    // under the project root) and stores each task's WBS string on the
+    // corresponding WbsNode as external_code. The writer emits all three
+    // elements for every task. A Cadence -> MSPDI -> Cadence round trip
+    // preserves hierarchy and codes.
     #[test]
-    fn unsupported_wbs_does_not_create_dangling_references() {
+    fn wbs_hierarchy_and_codes_round_trip() {
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
-  <Name>WBS Limitation</Name>
+  <Name>WBS Round Trip</Name>
   <StartDate>2026-01-05T08:00:00</StartDate>
   <Tasks>
     <Task>
@@ -1024,7 +1036,7 @@ mod tests {
       <Duration>PT8H0M0S</Duration>
       <WBS>42</WBS>
       <OutlineNumber>1.1</OutlineNumber>
-      <OutlineLevel>2</OutlineLevel>
+      <OutlineLevel>1</OutlineLevel>
       <ConstraintType>0</ConstraintType>
     </Task>
     <Task>
@@ -1033,21 +1045,44 @@ mod tests {
       <Duration>PT16H0M0S</Duration>
       <WBS>A.01.03</WBS>
       <OutlineNumber>1.2</OutlineNumber>
-      <OutlineLevel>2</OutlineLevel>
+      <OutlineLevel>1</OutlineLevel>
       <ConstraintType>0</ConstraintType>
     </Task>
   </Tasks>
 </Project>"#;
 
         let loaded = import(mspdi).expect("import");
-        assert_eq!(loaded.wbs.nodes().len(), 1);
+        // Root + 2 task nodes = 3 nodes total.
+        assert_eq!(loaded.wbs.nodes().len(), 3);
+        // Both activities should have WBS assigned.
         assert!(loaded
             .activities
             .iter()
-            .all(|activity| activity.wbs.is_none()));
-        schedule(&loaded).expect("unsupported WBS must not block scheduling");
+            .all(|activity| activity.wbs.is_some()));
+        schedule(&loaded).expect("WBS must not block scheduling");
         let document = export(&loaded).expect("export");
-        assert!(!document.contains("<WBS>"));
+        // Export should contain WBS elements.
+        assert!(document.contains("<WBS>42</WBS>"));
+        assert!(document.contains("<WBS>A.01.03</WBS>"));
+        // Re-import and verify codes survive.
+        let reloaded = import(&document).expect("re-import");
+        assert_eq!(reloaded.wbs.nodes().len(), 3);
+        let survey_wbs = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Survey")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(survey_wbs, Some("42".to_string()));
+        let excavate_wbs = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Excavate")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(excavate_wbs, Some("A.01.03".to_string()));
     }
 
     // Round-trip: named calendars (weekly pattern + holidays) must survive
