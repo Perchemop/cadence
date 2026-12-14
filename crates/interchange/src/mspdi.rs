@@ -78,7 +78,6 @@ use crate::{format_money, parse_date_prefix, parse_money, InterchangeError};
 /// XML declaration written at the top of every exported document.
 const XML_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 /// Namespace of the MSPDI schema.
-
 /// WBS export information for a single task.
 #[derive(Debug, Clone)]
 struct WbsExportInfo {
