@@ -409,9 +409,12 @@ mod tests {
         // Moving a parent under its own descendant is a cycle too.
         let design_tree = {
             let mut tree = WbsTree::new();
-            tree.add(WbsId(2), "Parent", tree.root(), None).expect("parent");
-            tree.add(WbsId(3), "Child", WbsId(2), None).expect("child");
-            tree.add(WbsId(4), "Grandchild", WbsId(3), None).expect("grandchild");
+            tree.add(WbsId(2), "Parent", tree.root(), None)
+                .expect("parent");
+            tree.add(WbsId(3), "Child", WbsId(2), None)
+                .expect("child");
+            tree.add(WbsId(4), "Grandchild", WbsId(3), None)
+                .expect("grandchild");
             tree
         };
         let mut design_tree = design_tree;
