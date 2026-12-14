@@ -678,11 +678,7 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
                 "      <OutlineNumber>{}</OutlineNumber>",
                 escape(&info.outline_number)
             );
-            let _ = writeln!(
-                output,
-                "      <WBS>{}</WBS>",
-                escape(&info.wbs_code)
-            );
+            let _ = writeln!(output, "      <WBS>{}</WBS>", escape(&info.wbs_code));
         } else {
             // Activity not in WBS tree (should not happen with default root), emit flat level 1.
             output.push_str("      <OutlineLevel>1</OutlineLevel>\n");
