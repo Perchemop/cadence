@@ -68,6 +68,7 @@ use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Constraint, LinkType,
     Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
+use cadence_core::wbs::WbsId;
 use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
