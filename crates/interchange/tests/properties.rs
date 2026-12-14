@@ -319,6 +319,8 @@ proptest! {
         for (expected, actual) in project.activities.iter().zip(&loaded.activities) {
             let mut quantised = expected.clone();
             quantised.percent_complete = whole_percent(expected.percent_complete);
+            // MSPDI import assigns all activities to the root WBS node (OutlineLevel 1).
+            quantised.wbs = Some(WbsId(1));
             prop_assert_eq!(actual, &quantised);
         }
         prop_assert_eq!(&loaded.resources, &project.resources);

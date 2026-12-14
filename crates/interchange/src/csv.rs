@@ -786,7 +786,10 @@ ID,Name,Duration,Actual start,Actual finish
             assert_eq!(csv_act.actual_finish, xml_act.actual_finish);
             assert_eq!(csv_act.resources, xml_act.resources);
             assert_eq!(csv_act.assignment_units, xml_act.assignment_units);
-            assert_eq!(csv_act.assignment_cost_overrides, xml_act.assignment_cost_overrides);
+            assert_eq!(
+                csv_act.assignment_cost_overrides,
+                xml_act.assignment_cost_overrides
+            );
             assert_eq!(csv_act.calendar, xml_act.calendar);
         }
         assert_eq!(from_csv.start_date, from_xml.start_date);
