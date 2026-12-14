@@ -150,7 +150,10 @@ impl WbsTree {
             return Err(WbsError::EmptyName);
         }
 
-        let external_code = external_code.map(|c| c.trim()).filter(|c| !c.is_empty());
+        let external_code = external_code
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty())
+            .map(|c| c.to_string());
         self.nodes.push(WbsNode {
             id,
             name: name.to_string(),
@@ -489,7 +492,10 @@ mod tests {
         let mut tree = WbsTree::new();
         tree.add(WbsId(2), "Task A", tree.root(), Some("A.01.03".to_string()))
             .expect("add with code");
-        assert_eq!(tree.node(WbsId(2)).unwrap().external_code, Some("A.01.03".to_string()));
+        assert_eq!(
+            tree.node(WbsId(2)).unwrap().external_code,
+            Some("A.01.03".to_string())
+        );
     }
 
     #[test]
@@ -500,6 +506,9 @@ mod tests {
             .expect("add");
         let snapshot = tree.delete(id).expect("delete");
         tree.restore(snapshot).expect("restore");
-        assert_eq!(tree.node(id).unwrap().external_code, Some("A.01".to_string()));
+        assert_eq!(
+            tree.node(id).unwrap().external_code,
+            Some("A.01".to_string())
+        );
     }
 }

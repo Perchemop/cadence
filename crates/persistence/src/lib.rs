@@ -1961,7 +1961,10 @@ mod tests {
 
         let root = project.wbs.root();
         project.wbs.rename(root, "Programme").expect("rename root");
-        project.wbs.add(WbsId(2), "Design", root, None).expect("add node");
+        project
+            .wbs
+            .add(WbsId(2), "Design", root, None)
+            .expect("add node");
         project
             .wbs
             .add(WbsId(3), "Construction", root, None)
