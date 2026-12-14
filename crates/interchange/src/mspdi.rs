@@ -78,6 +78,119 @@ use crate::{format_money, parse_date_prefix, parse_money, InterchangeError};
 /// XML declaration written at the top of every exported document.
 const XML_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 /// Namespace of the MSPDI schema.
+/// WBS export information for a single task.
+#[derive(Debug, Clone)]
+struct WbsExportInfo {
+    /// Outline level (1 = top-level under project root, root = 0 not exported).
+    outline_level: u32,
+    /// Dotted outline number (e.g. "1.2.1").
+    outline_number: String,
+    /// WBS code: external_code if present, otherwise outline_number.
+    wbs_code: String,
+}
+
+/// Build a map from activity ID to WBS export info by walking the WbsTree in
+/// preorder. Nodes without assigned activities are skipped in the output but
+/// contribute to the outline numbering of their descendants.
+fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo> {
+    let mut map = BTreeMap::new();
+    let tree = &project.wbs;
+
+    // Build a reverse index: WbsId -> list of ActivityIds assigned to this node.
+    let mut activities_by_wbs: BTreeMap<WbsId, Vec<ActivityId>> = BTreeMap::new();
+    for activity in &project.activities {
+        if let Some(wbs_id) = activity.wbs {
+            activities_by_wbs
+                .entry(wbs_id)
+                .or_default()
+                .push(activity.id);
+        }
+    }
+
+    // Walk the tree in preorder, computing depth and outline number for each node.
+    // We use a stack of (WbsId, depth, outline_number_so_far, child_index).
+    // child_index tracks which child we're on for outline numbering.
+    struct StackEntry {
+        wbs_id: WbsId,
+        depth: usize,
+        outline_parts: Vec<usize>,
+        child_idx: usize,
+    }
+
+    let root = tree.root();
+    let mut stack = vec![StackEntry {
+        wbs_id: root,
+        depth: 0,
+        outline_parts: Vec::new(),
+        child_idx: 0,
+    }];
+
+    while let Some(entry) = stack.last_mut() {
+        let node = match tree.node(entry.wbs_id) {
+            Some(n) => n,
+            None => {
+                stack.pop();
+                continue;
+            }
+        };
+
+        // If we've processed all children, pop and continue.
+        if entry.child_idx >= node.children.len() {
+            stack.pop();
+            continue;
+        }
+
+        // Process the next child.
+        let child_id = node.children[entry.child_idx];
+        entry.child_idx += 1;
+
+        let child_depth = entry.depth + 1;
+        let mut child_outline_parts = entry.outline_parts.clone();
+        child_outline_parts.push(entry.child_idx); // 1-based index
+
+        // OutlineLevel = depth (root=0, so level-1 children = 1).
+        let outline_level = child_depth as u32;
+        // OutlineNumber = dotted path.
+        let outline_number = child_outline_parts
+            .iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join(".");
+
+        // Get the child node to check for external_code.
+        if let Some(child_node) = tree.node(child_id) {
+            let wbs_code = child_node
+                .external_code
+                .clone()
+                .unwrap_or_else(|| outline_number.clone());
+
+            // Assign this WBS info to all activities on this node.
+            if let Some(activity_ids) = activities_by_wbs.get(&child_id) {
+                for activity_id in activity_ids {
+                    map.insert(
+                        *activity_id,
+                        WbsExportInfo {
+                            outline_level,
+                            outline_number: outline_number.clone(),
+                            wbs_code: wbs_code.clone(),
+                        },
+                    );
+                }
+            }
+
+            // Push child onto stack to process its children.
+            stack.push(StackEntry {
+                wbs_id: child_id,
+                depth: child_depth,
+                outline_parts: child_outline_parts,
+                child_idx: 0,
+            });
+        }
+    }
+
+    map
+}
+/// Namespace of the MSPDI schema.
 const NAMESPACE: &str = "http://schemas.microsoft.com/project";
 /// Working hours in one day, used for duration and lag conversion.
 const HOURS_PER_DAY: f64 = 8.0;
@@ -477,6 +590,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
 pub fn export(project: &Project) -> Result<String, InterchangeError> {
     let schedule =
         schedule(project).map_err(|error| InterchangeError::Schedule(error.to_string()))?;
+    let wbs_map = build_wbs_export_map(project);
     let mut output = String::new();
 
     output.push_str(XML_HEADER);
@@ -551,6 +665,26 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
             "      <Milestone>{}</Milestone>",
             u8::from(activity.original_duration == 0)
         );
+
+        // WBS / OutlineNumber / OutlineLevel — always emitted for every task.
+        if let Some(info) = wbs_map.get(&activity.id) {
+            let _ = writeln!(
+                output,
+                "      <OutlineLevel>{}</OutlineLevel>",
+                info.outline_level
+            );
+            let _ = writeln!(
+                output,
+                "      <OutlineNumber>{}</OutlineNumber>",
+                escape(&info.outline_number)
+            );
+            let _ = writeln!(output, "      <WBS>{}</WBS>", escape(&info.wbs_code));
+        } else {
+            // Activity not in WBS tree (should not happen with default root), emit flat level 1.
+            output.push_str("      <OutlineLevel>1</OutlineLevel>\n");
+            output.push_str("      <OutlineNumber>1</OutlineNumber>\n");
+            output.push_str("      <WBS>1</WBS>\n");
+        }
 
         if let Some(result) = schedule.activity(activity.id) {
             let _ = writeln!(
