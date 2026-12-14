@@ -94,8 +94,6 @@ struct WbsExportInfo {
 /// preorder. Nodes without assigned activities are skipped in the output but
 /// contribute to the outline numbering of their descendants.
 fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo> {
-    use cadence_core::wbs::WbsTree;
-
     let mut map = BTreeMap::new();
     let tree = &project.wbs;
 
@@ -103,7 +101,10 @@ fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo
     let mut activities_by_wbs: BTreeMap<WbsId, Vec<ActivityId>> = BTreeMap::new();
     for activity in &project.activities {
         if let Some(wbs_id) = activity.wbs {
-            activities_by_wbs.entry(wbs_id).or_default().push(activity.id);
+            activities_by_wbs
+                .entry(wbs_id)
+                .or_default()
+                .push(activity.id);
         }
     }
 
