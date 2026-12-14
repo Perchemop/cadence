@@ -316,7 +316,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         for info in &task_wbs_infos {
             let level = info.outline_level.unwrap_or(1).max(1);
             // Clamp level jump: if level > parent_level + 1, treat as parent_level + 1.
-            let parent_level = if level > 1 { level - 1 } else { 0 };
+            let parent_level = level.saturating_sub(1);
             let effective_level = level.min(parent_level + 1);
 
             let parent_wbs_id = level_to_last_task
