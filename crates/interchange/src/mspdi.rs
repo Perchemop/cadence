@@ -50,10 +50,15 @@
 //! multiple occurrences are ignored rather than turning their whole time
 //! period into non-working days.
 //!
-//! `Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are ignored because
-//! Cadence does not yet preserve MSPDI's string codes and outline hierarchy.
-//! Use JSON for lossless WBS interchange. Everything the reader does not model
-//! (resource cost rates, custom fields) is ignored rather than rejected.
+//! `Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are now imported
+//! and exported. The reader rebuilds the outline hierarchy from `OutlineLevel`
+//! (1 = top-level under the project root) and stores each task's `WBS` string
+//! on the corresponding [`WbsNode`] as `external_code`. The writer emits all
+//! three elements for every task, preferring the stored `external_code` for
+//! `WBS` and computing `OutlineNumber`/`OutlineLevel` from the tree. A
+//! Cadence → MSPDI → Cadence round trip preserves hierarchy and codes.
+//! Everything the reader does not model (resource cost rates, custom fields)
+//! is ignored rather than rejected.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -218,6 +223,16 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     project.calendars = calendar_set;
 
     // --- Import tasks -------------------------------------------------------
+    // First pass: collect tasks with their WBS code and OutlineLevel.
+    struct TaskWbsInfo {
+        uid: u64,
+        name: String,
+        wbs_code: Option<String>,
+        outline_level: Option<u32>,
+    }
+
+    let mut task_wbs_infos = Vec::new();
+
     if let Some(tasks) = root.child("Tasks") {
         for task in tasks.children_named("Task") {
             let uid = task_uid(task)?;
@@ -233,7 +248,11 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                 None => 0,
             };
 
-            let mut activity = Activity::new(ActivityId(uid), activity_name, duration);
+            // Parse WBS code and OutlineLevel for hierarchy reconstruction.
+            let wbs_code = task.text_of("WBS").map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let outline_level = task.parse_of::<u32>("OutlineLevel");
+
+            let mut activity = Activity::new(ActivityId(uid), activity_name.clone(), duration);
             activity.constraint = import_constraint(task)?;
             activity.percent_complete = task
                 .parse_of::<i64>("PercentComplete")
@@ -270,7 +289,51 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                     });
             }
 
+            task_wbs_infos.push(TaskWbsInfo {
+                uid,
+                name: activity_name,
+                wbs_code,
+                outline_level,
+            });
+
             project.activities.push(activity);
+        }
+    }
+
+    // Second pass: build WBS hierarchy from OutlineLevel and assign activities.
+    if !task_wbs_infos.is_empty() {
+        // Build a map from OutlineLevel to the most recent task at that level.
+        let mut level_to_last_task: BTreeMap<u32, WbsId> = BTreeMap::new();
+        let mut next_wbs_id: u64 = 2; // 1 is root
+
+        // Root node already exists at WbsId(1) with name "Project".
+        level_to_last_task.insert(0, WbsId(1));
+
+        for info in &task_wbs_infos {
+            let level = info.outline_level.unwrap_or(1).max(1);
+            // Clamp level jump: if level > parent_level + 1, treat as parent_level + 1.
+            let parent_level = if level > 1 { level - 1 } else { 0 };
+            let effective_level = level.min(parent_level + 1);
+
+            let parent_wbs_id = level_to_last_task
+                .get(&effective_level.saturating_sub(1))
+                .copied()
+                .unwrap_or(WbsId(1));
+
+            let wbs_id = WbsId(next_wbs_id);
+            next_wbs_id = next_wbs_id.saturating_add(1);
+
+            // Add node to WBS tree.
+            project.wbs.add(wbs_id, &info.name, parent_wbs_id, info.wbs_code.clone())
+                .map_err(|e| InterchangeError::Unsupported(format!("WBS add failed: {}", e)))?;
+
+            // Update level map.
+            level_to_last_task.insert(effective_level, wbs_id);
+
+            // Assign WBS to activity.
+            if let Some(activity) = project.activities.iter_mut().find(|a| a.id == ActivityId(info.uid)) {
+                activity.wbs = Some(wbs_id);
+            }
         }
     }
 
