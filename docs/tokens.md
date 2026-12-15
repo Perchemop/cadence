@@ -68,3 +68,4 @@ local OpenCode usage records — never estimated, never invented.
 | v0.20.0 | 2026-11-30 | 71,513,425 | 1,966,644,841 | 0 | |
 | v0.21.0 | 2026-12-02 | 0 | 1,966,644,841 | 0 | |
 | v0.22.0 | 2026-12-13 | 290,366,543 | 2,257,011,384 | 0 | |
+| v0.23.0 | 2026-12-15 | 0 | 2,257,011,384 | 0 | Token ledger to be regenerated |

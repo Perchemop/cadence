@@ -13,13 +13,19 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
-## [0.22.0] — 2026-12-13
+## [0.23.0] — 2026-12-15
 
 ### Added
-- **High-contrast theme (P2 accessibility gap)**: a dedicated `HC_COLORS` token set (pure-black surfaces, white primary text, gold accent, bright status colours) behind `ThemeVariant::HighContrast`, threaded through the design system, all ten views, the evidence-render pipeline and the command palette (`theme:high-contrast` entry). Tokens are validated headlessly by `hc_colors_meet_wcag_aa` against the same WCAG gates as light/dark; `text_secondary` uses 0xE6E6E6 (14.2:1 on black) to keep the distinctness test green. `docs/gaps.md` and `ACCESSIBILITY.md` updated accordingly.
+- **MSPDI WBS string codes and hierarchy (WBS-4, closes P2 gap)**: persistence schema v12 adds `external_code` column to `wbs_nodes` with migration v11→v12; JSON interchange v2 adds `external_code` field to WBS nodes; Table view adds WBS column showing `code · name`; Inspector WBS combo shows `code · name`; MSPDI reader/writer preserve `Task/WBS`, `Task/OutlineNumber`, `Task/OutlineLevel` with correct MSPDI convention (root implicit "1", children "1.1", "1.2", etc.). CAP-046 updated to `implemented`; gaps.md P2 row removed.
+- **WBS column in Activity Table view**: sortable WBS column with `code · name` display, integrated into the existing column chooser and virtualised row rendering.
 
-### Fixed
-- **MSPDI named-calendar interchange**: export and import now use standard `WeekDays` and single non-recurring date-level `Exceptions`, including ranged holidays, plus per-activity CalendarUID. Recurring exceptions are ignored rather than expanded into years of non-working days. Earlier Cadence `WorkWeek`/flat-`Date` files remain readable. Independent review rejected the private XML shape and lossy numeric WBS mapping in PR #226; PR #227 removes that mapping and leaves full MSPDI WBS string/hierarchy support open as P2. TDD evidence: calendar red run `47621056435`, green run `47623961681`; WBS correction red run `47625642805`, green run `47627333796`; recurrence correction red run `48296213927`, green run `48298528629`.
+### Changed
+- **OutlineNumber generation**: MSPDI export now follows Microsoft Project convention where the project summary task is implicit OutlineNumber "1" and top-level tasks are "1.1", "1.2", etc., matching the import hierarchy reconstruction.
+
+### Tests
+- Added `wbs_codes_and_hierarchy_round_trip_through_mspdi` test verifying WBS codes, OutlineNumber, and OutlineLevel survive import → export → import with byte-identical WBS strings.
+
+## [0.22.0] — 2026-12-13
 
 ## [0.21.0] — 2026-12-02
 
