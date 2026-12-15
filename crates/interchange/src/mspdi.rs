@@ -121,7 +121,7 @@ fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo
     let mut stack = vec![StackEntry {
         wbs_id: root,
         depth: 0,
-        outline_parts: Vec::new(),
+        outline_parts: vec![1], // Root is implicitly OutlineNumber "1" in MSPDI convention
         child_idx: 0,
     }];
 
@@ -1030,6 +1030,7 @@ fn invalid_duration(value: &str) -> InterchangeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cadence_core::wbs::WbsTree;
     use time::Month;
 
     fn date(year: i32, month: Month, day: u8) -> Date {
@@ -1209,6 +1210,281 @@ mod tests {
             .and_then(|id| loaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
         assert_eq!(excavate_wbs, Some("A.01.03".to_string()));
+    }
+
+    // Round-trip: WBS codes and hierarchy must survive import → export → import
+    // preserving every WBS string byte-identically, hierarchy depth, and order.
+    #[test]
+    fn wbs_codes_and_hierarchy_round_trip_through_mspdi() {
+        let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>WBS Round Trip</Name>
+  <StartDate>2026-01-05T08:00:00</StartDate>
+  <Tasks>
+    <Task>
+      <UID>1</UID>
+      <Name>Survey</Name>
+      <Duration>PT8H0M0S</Duration>
+      <WBS>42</WBS>
+      <OutlineNumber>1.1</OutlineNumber>
+      <OutlineLevel>1</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+    <Task>
+      <UID>2</UID>
+      <Name>Excavate</Name>
+      <Duration>PT16H0M0S</Duration>
+      <WBS>A.01.03</WBS>
+      <OutlineNumber>1.2</OutlineNumber>
+      <OutlineLevel>1</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+    <Task>
+      <UID>3</UID>
+      <Name>Piling</Name>
+      <Duration>PT24H0M0S</Duration>
+      <WBS>A.01.03.1</WBS>
+      <OutlineNumber>1.2.1</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+    <Task>
+      <UID>4</UID>
+      <Name>Pouring</Name>
+      <Duration>PT16H0M0S</Duration>
+      <WBS>A.01.03.2</WBS>
+      <OutlineNumber>1.2.2</OutlineNumber>
+      <OutlineLevel>2</OutlineLevel>
+      <ConstraintType>0</ConstraintType>
+    </Task>
+  </Tasks>
+</Project>"#;
+
+        // First import
+        let loaded = import(mspdi).expect("first import");
+        schedule(&loaded).expect("WBS must not block scheduling");
+
+        // Verify initial codes
+        let survey_wbs_1 = loaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Survey")
+            .and_then(|a| a.wbs)
+            .and_then(|id| loaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(survey_wbs_1, Some("42".to_string()));
+
+        let excavate_wbs_1 = loaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Excavate")
+            .and_then(|a| a.wbs)
+            .and_then(|id| loaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(excavate_wbs_1, Some("A.01.03".to_string()));
+
+        let piling_wbs_1 = loaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Piling")
+            .and_then(|a| a.wbs)
+            .and_then(|id| loaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(piling_wbs_1, Some("A.01.03.1".to_string()));
+
+        let pouring_wbs_1 = loaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Pouring")
+            .and_then(|a| a.wbs)
+            .and_then(|id| loaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(pouring_wbs_1, Some("A.01.03.2".to_string()));
+
+        // Export
+        let document = export(&loaded).expect("export");
+
+        // Verify export contains all three WBS elements for each task
+        assert!(
+            document.contains("<OutlineLevel>1</OutlineLevel>"),
+            "missing OutlineLevel 1"
+        );
+        assert!(
+            document.contains("<OutlineLevel>2</OutlineLevel>"),
+            "missing OutlineLevel 2"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.1</OutlineNumber>"),
+            "missing OutlineNumber 1.1"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2</OutlineNumber>"),
+            "missing OutlineNumber 1.2"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2.1</OutlineNumber>"),
+            "missing OutlineNumber 1.2.1"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2.2</OutlineNumber>"),
+            "missing OutlineNumber 1.2.2"
+        );
+        assert!(document.contains("<WBS>42</WBS>"), "missing WBS 42");
+        assert!(
+            document.contains("<WBS>A.01.03</WBS>"),
+            "missing WBS A.01.03"
+        );
+        assert!(
+            document.contains("<WBS>A.01.03.1</WBS>"),
+            "missing WBS A.01.03.1"
+        );
+        assert!(
+            document.contains("<WBS>A.01.03.2</WBS>"),
+            "missing WBS A.01.03.2"
+        );
+
+        // Re-import
+        let reloaded = import(&document).expect("second import");
+        schedule(&reloaded).expect("WBS must not block scheduling");
+
+        // Verify hierarchy preserved: root + 4 task nodes = 5 nodes total
+        assert_eq!(reloaded.wbs.nodes().len(), 5);
+
+        // Verify all activities have WBS assigned
+        assert!(reloaded
+            .activities
+            .iter()
+            .all(|activity| activity.wbs.is_some()));
+
+        // Verify WBS codes preserved byte-identically
+        let survey_wbs_2 = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Survey")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(
+            survey_wbs_2,
+            Some("42".to_string()),
+            "Survey WBS not preserved"
+        );
+
+        let excavate_wbs_2 = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Excavate")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(
+            excavate_wbs_2,
+            Some("A.01.03".to_string()),
+            "Excavate WBS not preserved"
+        );
+
+        let piling_wbs_2 = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Piling")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(
+            piling_wbs_2,
+            Some("A.01.03.1".to_string()),
+            "Piling WBS not preserved"
+        );
+
+        let pouring_wbs_2 = reloaded
+            .activities
+            .iter()
+            .find(|a| a.name == "Pouring")
+            .and_then(|a| a.wbs)
+            .and_then(|id| reloaded.wbs.node(id))
+            .and_then(|n| n.external_code.clone());
+        assert_eq!(
+            pouring_wbs_2,
+            Some("A.01.03.2".to_string()),
+            "Pouring WBS not preserved"
+        );
+
+        // Verify OutlineLevel preserved
+        // Survey is level 1 (child of root)
+        // Excavate is level 1 (child of root)
+        // Piling is level 2 (child of Excavate)
+        // Pouring is level 2 (child of Excavate)
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Survey")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Excavate")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Piling")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(2)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Pouring")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(2)
+        );
+
+        // Verify order preserved (preorder traversal)
+        fn preorder(tree: &WbsTree) -> Vec<WbsId> {
+            let mut result = Vec::new();
+            fn visit(tree: &WbsTree, id: WbsId, out: &mut Vec<WbsId>) {
+                out.push(id);
+                if let Some(node) = tree.node(id) {
+                    for child in &node.children {
+                        visit(tree, *child, out);
+                    }
+                }
+            }
+            visit(tree, tree.root(), &mut result);
+            result
+        }
+        let order: Vec<String> = preorder(&reloaded.wbs)
+            .iter()
+            .filter_map(|id| reloaded.wbs.node(*id).map(|n| n.name.clone()))
+            .collect();
+        assert_eq!(
+            order,
+            vec!["Project", "Survey", "Excavate", "Piling", "Pouring"]
+        );
     }
 
     // Round-trip: named calendars (weekly pattern + holidays) must survive

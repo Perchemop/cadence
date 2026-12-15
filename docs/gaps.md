@@ -10,7 +10,7 @@ P2 — Important but not blocking the next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| MSPDI WBS string codes and hierarchy | MSPDI `WBS` is a string outline code, and `OutlineNumber`/`OutlineLevel` carry hierarchy. The numeric mapping added in PR #226 discarded valid codes such as `A.01.03` and flattened structure. PR #227 removes that mapping and keeps imports schedulable. Full preservation needs a model/interchange design that stores external string codes and parent hierarchy, with SQLite and JSON migration coverage. | CAP-046; public MSPDI Task schema; independent review of PR #226 |
+| (none currently) | All P2 items have been addressed. | — |
 
 P3 — Design-audit minors; nice-to-have for polish.
 
@@ -39,6 +39,13 @@ P3 — Design-audit minors; nice-to-have for polish.
   undo integration on deletes, stack cap 4).
 - **Command palette Ctrl+K (was P3)** — DONE in v0.20.0 (GUI-001,
   commit f7bd2c5; this slice added the `theme:high-contrast` entry).
+- **MSPDI WBS string codes and hierarchy (was P2)** — DONE in WBS-4 (v0.23.0).
+  Persistence schema v12 adds `external_code` column to `wbs_nodes` with
+  migration v11→v12; JSON interchange v2 adds `external_code` field to WBS
+  nodes; Table view adds WBS column showing `code · name`; Inspector WBS
+  combo shows `code · name`; MSPDI reader/writer preserve `Task/WBS`,
+  `Task/OutlineNumber`, `Task/OutlineLevel`. CAP-046 updated to
+  `implemented`; P2 gap row removed.
 
 ## Release v0.17.0 completion notes
 
