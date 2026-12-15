@@ -7,8 +7,8 @@
 
 use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, dark_tokens, hc_tokens,
-    light_tokens, ColorTokens, DesignTokenSet, ACCENT, ACCENT_ON, DARK_COLORS, HC_COLORS,
-    LIGHT_COLORS, RadiusRole,
+    light_tokens, ColorTokens, DesignTokenSet, RadiusRole, ACCENT, ACCENT_ON, DARK_COLORS,
+    HC_COLORS, LIGHT_COLORS,
 };
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily};
 

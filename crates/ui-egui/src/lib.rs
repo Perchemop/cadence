@@ -3260,7 +3260,11 @@ impl CadenceApp {
         // cluster (New activity, Undo, Redo). Global commands only; every
         // view-scoped control lives in the view that owns it.
         egui::Panel::top("toolbar")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
+            .frame(
+                egui::Frame::new()
+                    .fill(self.design_tokens().panel_bg)
+                    .corner_radius(self.design_tokens().panel_radius),
+            )
             .show(ui, |ui| {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -3492,7 +3496,11 @@ impl CadenceApp {
         // specialist views. When a specialist view is active it becomes the
         // menu label, so the current location is always visible.
         egui::Panel::top("view_switcher")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
+            .frame(
+                egui::Frame::new()
+                    .fill(self.design_tokens().panel_bg)
+                    .corner_radius(self.design_tokens().panel_radius),
+            )
             .show(ui, |ui| {
                 ui.add_space(2.0);
                 ui.horizontal_wrapped(|ui| {
@@ -3544,7 +3552,11 @@ impl CadenceApp {
         // panel, so it must be added before the per-view `CentralPanel`
         // (which claims the remaining space).
         egui::Panel::bottom("status_bar")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
+            .frame(
+                egui::Frame::new()
+                    .fill(self.design_tokens().panel_bg)
+                    .corner_radius(self.design_tokens().panel_radius),
+            )
             .show(ui, |ui| {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -4844,7 +4856,11 @@ impl CadenceApp {
                 // so it never borrows `self` inside the central Gantt panel.
                 let palette = design::palette(self.variant);
                 egui::Panel::top("gantt_toolbar")
-                    .frame(egui::Frame::new().fill(palette.panel).corner_radius(self.design_tokens().panel_radius))
+                    .frame(
+                        egui::Frame::new()
+                            .fill(palette.panel)
+                            .corner_radius(self.design_tokens().panel_radius),
+                    )
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 12.0;
@@ -7134,10 +7150,10 @@ impl CadenceApp {
 
         if let Some(action) = self.pending_file_action.clone() {
             let prompt = match &action {
-                PendingFileAction::Close => {
-                    format!("Save changes to {} before
-closing?", self.project.name)
-                }
+                PendingFileAction::Close => format!(
+                    "Save changes to {} before closing?",
+                    self.project.name
+                ),
                 PendingFileAction::Open(path) => format!(
                     "Save changes to {} before
 opening {}?",
@@ -9123,7 +9139,11 @@ fn render_gantt(
                     painter.layout_no_wrap(lag_text, egui::FontId::proportional(8.0), palette.text);
                 let centre = Pos2::new(mid_x, (y0 + y1) / 2.0);
                 let badge = Rect::from_center_size(centre, galley.size() + Vec2::new(6.0, 2.0));
-                painter.rect_filled(badge, DesignTokens::for_variant(variant).panel_radius, palette.panel);
+                painter.rect_filled(
+                    badge,
+                    DesignTokens::for_variant(variant).panel_radius,
+                    palette.panel,
+                );
                 painter.galley(badge.left_top() + Vec2::new(3.0, 1.0), galley, palette.text);
             }
         }

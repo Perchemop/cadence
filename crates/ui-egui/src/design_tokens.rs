@@ -604,10 +604,10 @@ impl RadiusRole {
     /// Returns the radius value in points for this semantic role.
     pub fn value(self) -> f32 {
         match self {
-            RadiusRole::Sharp => RadiusToken::Sm.value(),      // 2px
-            RadiusRole::Subtle => RadiusToken::Md.value(),     // 4px
-            RadiusRole::Soft => RadiusToken::Xl.value(),       // 8px
-            RadiusRole::Rounded => RadiusToken::Full.value(),  // 9999px (pill)
+            RadiusRole::Sharp => RadiusToken::Sm.value(),     // 2px
+            RadiusRole::Subtle => RadiusToken::Md.value(),    // 4px
+            RadiusRole::Soft => RadiusToken::Xl.value(),      // 8px
+            RadiusRole::Rounded => RadiusToken::Full.value(), // 9999px (pill)
         }
     }
 
