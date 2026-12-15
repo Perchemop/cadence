@@ -27,7 +27,7 @@ use thiserror::Error;
 use time::{Date, Month};
 
 /// Project-file schema version written by this build.
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 const SCHEMA: &str = r#"
 CREATE TABLE project (
@@ -65,10 +65,11 @@ CREATE TABLE calendar_holidays (
 );
 
 CREATE TABLE wbs_nodes (
-    id       INTEGER PRIMARY KEY,
-    name     TEXT    NOT NULL,
-    parent_id INTEGER REFERENCES wbs_nodes(id),
-    preorder INTEGER NOT NULL UNIQUE
+    id             INTEGER PRIMARY KEY,
+    name           TEXT    NOT NULL,
+    parent_id      INTEGER REFERENCES wbs_nodes(id),
+    preorder       INTEGER NOT NULL UNIQUE,
+    external_code  TEXT
 );
 
 CREATE TABLE activities (
@@ -696,6 +697,16 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
             transaction.commit()?;
             Ok(())
         }
+        11 => {
+            // Version 12 adds external_code column to wbs_nodes for MSPDI WBS codes.
+            let transaction = connection.unchecked_transaction()?;
+            transaction.execute_batch(
+                "ALTER TABLE wbs_nodes ADD COLUMN external_code TEXT;
+                 PRAGMA user_version = 12;",
+            )?;
+            transaction.commit()?;
+            Ok(())
+        }
         SCHEMA_VERSION => Ok(()),
         found => Err(PersistenceError::UnsupportedVersion {
             found,
@@ -710,6 +721,14 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         let transaction = connection.unchecked_transaction()?;
         transaction.execute_batch(V11_MIGRATION)?;
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.commit()?;
+    }
+    if migrated == 11 {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(
+            "ALTER TABLE wbs_nodes ADD COLUMN external_code TEXT;
+             PRAGMA user_version = 12;",
+        )?;
         transaction.commit()?;
     }
     Ok(())
@@ -883,7 +902,7 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
             .node(id)
             .ok_or_else(|| PersistenceError::InvalidData("WBS node vanished".to_string()))?;
         transaction.execute(
-            "INSERT INTO wbs_nodes (id, name, parent_id, preorder) VALUES (?1, ?2, ?3, ?4)",
+            "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 to_sql_id(id.0, "WBS node")?,
                 node.name,
@@ -891,6 +910,7 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
                     .map(|parent| to_sql_id(parent.0, "WBS node"))
                     .transpose()?,
                 preorder as i64,
+                node.external_code.clone(),
             ],
         )?;
     }
@@ -1325,20 +1345,21 @@ fn read_calendars(connection: &Connection) -> Result<CalendarSet> {
 fn read_wbs(connection: &Connection) -> Result<WbsTree> {
     let rows = collect_rows(
         connection,
-        "SELECT id, name, parent_id, preorder FROM wbs_nodes ORDER BY preorder",
+        "SELECT id, name, parent_id, preorder, external_code FROM wbs_nodes ORDER BY preorder",
         |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, Option<i64>>(2)?,
                 row.get::<_, i64>(3)?,
+                row.get::<_, Option<String>>(4)?,
             ))
         },
     )?;
 
     let mut tree = WbsTree::new();
     let mut root_seen = false;
-    for (id, name, parent, preorder) in rows {
+    for (id, name, parent, preorder, external_code) in rows {
         if preorder < 0 {
             return Err(PersistenceError::InvalidData(
                 "negative WBS preorder".to_string(),
@@ -1369,7 +1390,7 @@ fn read_wbs(connection: &Connection) -> Result<WbsTree> {
                     ));
                 }
                 let parent = WbsId(from_sql_id(parent, "WBS node")?);
-                tree.add(id, name, parent, None)
+                tree.add(id, name, parent, external_code)
                     .map_err(|error| PersistenceError::InvalidData(error.to_string()))?;
             }
         }
@@ -2327,8 +2348,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
-                     VALUES (1, 'Project', NULL, 0)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
+                     VALUES (1, 'Project', NULL, 0, NULL)",
                     [],
                 )
                 .expect("insert root");
@@ -2395,8 +2416,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
-                     VALUES (1, 'Project', NULL, 0)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
+                     VALUES (1, 'Project', NULL, 0, NULL)",
                     [],
                 )
                 .expect("insert root");
@@ -2659,8 +2680,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
-                     VALUES (1, 'Project', NULL, 0)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
+                     VALUES (1, 'Project', NULL, 0, NULL)",
                     [],
                 )
                 .expect("insert root");

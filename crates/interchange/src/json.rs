@@ -320,7 +320,12 @@ fn import_wbs(value: Option<&Value>) -> Result<WbsTree, InterchangeError> {
                         "the root must be the first WBS node".to_string(),
                     ));
                 }
-                tree.add(id, name, WbsId(parent), None)
+                let external_code = node
+                    .get("external_code")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string())
+                    .filter(|s| !s.is_empty());
+                tree.add(id, name, WbsId(parent), external_code)
                     .map_err(|error| missing_reference("wbs", error.to_string()))?;
             }
         }
@@ -1011,6 +1016,13 @@ fn wbs_node_json(node: &cadence_core::wbs::WbsNode) -> Value {
         (
             "parent".to_string(),
             identifier_json(node.parent.map(|parent| parent.0)),
+        ),
+        (
+            "external_code".to_string(),
+            node.external_code
+                .as_ref()
+                .map(|c| Value::String(c.clone()))
+                .unwrap_or(Value::Null),
         ),
     ])
 }
