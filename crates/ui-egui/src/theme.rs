@@ -8,7 +8,7 @@
 use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, dark_tokens, hc_tokens,
     light_tokens, ColorTokens, DesignTokenSet, ACCENT, ACCENT_ON, DARK_COLORS, HC_COLORS,
-    LIGHT_COLORS,
+    LIGHT_COLORS, RadiusRole,
 };
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily};
 
@@ -276,6 +276,7 @@ pub mod chrome {
         Button::new(RichText::new(label.into()).color(on_accent).strong())
             .fill(accent)
             .stroke(Stroke::NONE)
+            .corner_radius(RadiusRole::Subtle.value())
     }
 
     /// Toolbar/quick actions: invisible chrome until hovered.
@@ -312,6 +313,7 @@ pub mod chrome {
             } else {
                 Stroke::NONE
             })
+            .corner_radius(RadiusRole::Subtle.value())
     }
 
     /// Secondary button: subtle outline, no fill.
@@ -320,6 +322,7 @@ pub mod chrome {
         Button::new(label.into())
             .fill(Color32::TRANSPARENT)
             .stroke(Stroke::new(1.0, colors.border_strong))
+            .corner_radius(RadiusRole::Sharp.value())
     }
 
     /// Danger button: critical colour, for destructive actions.
@@ -330,6 +333,7 @@ pub mod chrome {
         Button::new(RichText::new(label.into()).color(on_critical).strong())
             .fill(critical)
             .stroke(Stroke::NONE)
+            .corner_radius(RadiusRole::Subtle.value())
     }
 }
 

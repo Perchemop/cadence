@@ -554,20 +554,21 @@ impl Density {
 // RADIUS TOKENS
 // ============================================================================
 
-/// Border radius tokens.
+/// Border radius tokens — semantic roles matching P3 design polish spec.
+/// Values: sharp (0-2px), subtle (4px), soft (8px), rounded (12-16px pill).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum RadiusToken {
-    /// No rounding (0).
+    /// No rounding (0) — sharp corners for secondary/ghost elements.
     None,
-    /// Small (2px).
+    /// Small (2px) — alias for sharp.
     Sm,
-    /// Medium (4px) — default widget radius.
+    /// Medium (4px) — subtle: default widget/input/button radius.
     Md,
     /// Large (6px) — window/menu radius.
     Lg,
-    /// Extra large (8px).
+    /// Extra large (8px) — soft: dialogs, popovers, primary panels.
     Xl,
-    /// Full (pill/circle).
+    /// Full (9999px) — pill/circle for badges, avatars.
     Full,
 }
 
@@ -581,6 +582,42 @@ impl RadiusToken {
             RadiusToken::Lg => 6.0,
             RadiusToken::Xl => 8.0,
             RadiusToken::Full => 9999.0,
+        }
+    }
+}
+
+/// Semantic radius scale per P3 spec (FR-RV-01).
+/// One token per role; widget code uses these, not raw RadiusToken values.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum RadiusRole {
+    /// 0-2px — secondary/ghost buttons, dividers, sharp elements.
+    Sharp,
+    /// 4px — inputs, combo boxes, primary buttons, tooltips, toasts.
+    Subtle,
+    /// 8px — dialogs, popovers, primary content panels.
+    Soft,
+    /// 12-16px (pill) — status badges, pills, avatar circles.
+    Rounded,
+}
+
+impl RadiusRole {
+    /// Returns the radius value in points for this semantic role.
+    pub fn value(self) -> f32 {
+        match self {
+            RadiusRole::Sharp => RadiusToken::Sm.value(),      // 2px
+            RadiusRole::Subtle => RadiusToken::Md.value(),     // 4px
+            RadiusRole::Soft => RadiusToken::Xl.value(),       // 8px
+            RadiusRole::Rounded => RadiusToken::Full.value(),  // 9999px (pill)
+        }
+    }
+
+    /// Returns the underlying RadiusToken for this role.
+    pub fn token(self) -> RadiusToken {
+        match self {
+            RadiusRole::Sharp => RadiusToken::Sm,
+            RadiusRole::Subtle => RadiusToken::Md,
+            RadiusRole::Soft => RadiusToken::Xl,
+            RadiusRole::Rounded => RadiusToken::Full,
         }
     }
 }
@@ -743,9 +780,19 @@ pub struct DesignTokenSet {
     pub motion: MotionSet,
 }
 
-/// Radius values for all tokens.
+/// Radius values for all semantic roles.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RadiusSet {
+    /// 0-2px — secondary/ghost buttons, dividers, sharp elements.
+    pub sharp: f32,
+    /// 4px — inputs, combo boxes, primary buttons, tooltips, toasts.
+    pub subtle: f32,
+    /// 8px — dialogs, popovers, primary content panels.
+    pub soft: f32,
+    /// 12-16px (pill) — status badges, pills, avatar circles.
+    pub rounded: f32,
+
+    // Legacy fields for backward compatibility
     pub none: f32,
     pub sm: f32,
     pub md: f32,
@@ -757,6 +804,10 @@ pub struct RadiusSet {
 impl Default for RadiusSet {
     fn default() -> Self {
         Self {
+            sharp: RadiusRole::Sharp.value(),
+            subtle: RadiusRole::Subtle.value(),
+            soft: RadiusRole::Soft.value(),
+            rounded: RadiusRole::Rounded.value(),
             none: RadiusToken::None.value(),
             sm: RadiusToken::Sm.value(),
             md: RadiusToken::Md.value(),
@@ -977,8 +1028,8 @@ pub trait Theme {
         v.faint_bg_color = colors.surface_base;
 
         // Window / menu radius
-        v.window_corner_radius = radius.lg.into();
-        v.menu_corner_radius = radius.lg.into();
+        v.window_corner_radius = radius.soft.into();
+        v.menu_corner_radius = radius.soft.into();
 
         // Widget states
         let widget_states = [
@@ -990,7 +1041,7 @@ pub trait Theme {
         ];
 
         for widget in widget_states {
-            widget.corner_radius = radius.md.into();
+            widget.corner_radius = radius.subtle.into();
             widget.fg_stroke = Stroke::new(1.0, colors.text_primary);
             widget.bg_stroke = Stroke::new(1.0, colors.border_subtle);
             widget.expansion = 0.0;

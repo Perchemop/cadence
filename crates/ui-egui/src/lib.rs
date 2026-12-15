@@ -81,6 +81,8 @@ pub struct DesignTokens {
     pub accent_bg: Color32,
     /// Panel/Toolbar background.
     pub panel_bg: Color32,
+    /// Panel corner radius (soft — 8px).
+    pub panel_radius: f32,
     /// UI density (Compact / Standard / Comfortable).
     pub density: crate::design_tokens::Density,
 }
@@ -90,6 +92,7 @@ impl DesignTokens {
     /// both themes keep their WCAG AA verified contrast.
     pub fn for_variant(variant: ThemeVariant) -> Self {
         let colors = design::palette(variant);
+        let tokens = design_tokens::light_tokens(); // get radius from tokens
         Self {
             accent: ACCENT,
             critical: colors.critical,
@@ -97,6 +100,7 @@ impl DesignTokens {
             primary_bg: ACCENT.linear_multiply(0.15),
             accent_bg: ACCENT.linear_multiply(0.2),
             panel_bg: colors.panel.linear_multiply(0.95),
+            panel_radius: tokens.radius.soft,
             density: design_tokens::Density::Standard,
         }
     }
@@ -104,6 +108,7 @@ impl DesignTokens {
     /// Creates DesignTokens from the new comprehensive token system.
     pub fn from_theme(theme: &dyn design::Theme) -> Self {
         let colors = theme.colors();
+        let radius = theme.radius();
         Self {
             accent: colors.accent,
             critical: colors.status_critical,
@@ -111,6 +116,7 @@ impl DesignTokens {
             primary_bg: colors.accent.linear_multiply(0.15),
             accent_bg: colors.accent.linear_multiply(0.2),
             panel_bg: colors.surface_raised,
+            panel_radius: radius.soft,
             density: theme.density(),
         }
     }
@@ -3254,7 +3260,7 @@ impl CadenceApp {
         // cluster (New activity, Undo, Redo). Global commands only; every
         // view-scoped control lives in the view that owns it.
         egui::Panel::top("toolbar")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg))
+            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
             .show(ui, |ui| {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -3486,7 +3492,7 @@ impl CadenceApp {
         // specialist views. When a specialist view is active it becomes the
         // menu label, so the current location is always visible.
         egui::Panel::top("view_switcher")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg))
+            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
             .show(ui, |ui| {
                 ui.add_space(2.0);
                 ui.horizontal_wrapped(|ui| {
@@ -3538,7 +3544,7 @@ impl CadenceApp {
         // panel, so it must be added before the per-view `CentralPanel`
         // (which claims the remaining space).
         egui::Panel::bottom("status_bar")
-            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg))
+            .frame(egui::Frame::new().fill(self.design_tokens().panel_bg).corner_radius(self.design_tokens().panel_radius))
             .show(ui, |ui| {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
@@ -4838,7 +4844,7 @@ impl CadenceApp {
                 // so it never borrows `self` inside the central Gantt panel.
                 let palette = design::palette(self.variant);
                 egui::Panel::top("gantt_toolbar")
-                    .frame(egui::Frame::new().fill(palette.panel))
+                    .frame(egui::Frame::new().fill(palette.panel).corner_radius(self.design_tokens().panel_radius))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 12.0;
@@ -7595,7 +7601,7 @@ impl CadenceApp {
                         .fill(palette.panel)
                         .stroke(egui::Stroke::new(1.0, palette.grid))
                         .inner_margin(10.0)
-                        .corner_radius(6.0);
+                        .corner_radius(self.design_tokens().panel_radius);
                     frame.show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 8.0;
@@ -9115,7 +9121,7 @@ fn render_gantt(
                     painter.layout_no_wrap(lag_text, egui::FontId::proportional(8.0), palette.text);
                 let centre = Pos2::new(mid_x, (y0 + y1) / 2.0);
                 let badge = Rect::from_center_size(centre, galley.size() + Vec2::new(6.0, 2.0));
-                painter.rect_filled(badge, 2.0, palette.panel);
+                painter.rect_filled(badge, self.design_tokens().panel_radius, palette.panel);
                 painter.galley(badge.left_top() + Vec2::new(3.0, 1.0), galley, palette.text);
             }
         }
