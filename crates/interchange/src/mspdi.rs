@@ -121,7 +121,7 @@ fn build_wbs_export_map(project: &Project) -> BTreeMap<ActivityId, WbsExportInfo
     let mut stack = vec![StackEntry {
         wbs_id: root,
         depth: 0,
-        outline_parts: Vec::new(),
+        outline_parts: vec![1], // Root is implicitly OutlineNumber "1" in MSPDI convention
         child_idx: 0,
     }];
 

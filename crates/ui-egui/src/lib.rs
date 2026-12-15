@@ -4592,9 +4592,7 @@ impl CadenceApp {
                                                 Some(SortKey::Wbs) => {
                                                     let wbs_text = activity
                                                         .wbs
-                                                        .and_then(|node| {
-                                                            self.project.wbs.node(node)
-                                                        })
+                                                        .and_then(|node| self.project.wbs.node(node))
                                                         .map(|node| {
                                                             if let Some(code) = &node.external_code {
                                                                 format!("{} · {}", code, node.name)
