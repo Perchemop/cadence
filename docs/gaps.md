@@ -39,6 +39,13 @@ P3 — Design-audit minors; nice-to-have for polish.
   undo integration on deletes, stack cap 4).
 - **Command palette Ctrl+K (was P3)** — DONE in v0.20.0 (GUI-001,
   commit f7bd2c5; this slice added the `theme:high-contrast` entry).
+- **MSPDI WBS string codes and hierarchy (was P2)** — DONE in WBS-4 (v0.23.0).
+  Persistence schema v12 adds `external_code` column to `wbs_nodes` with
+  migration v11→v12; JSON interchange v2 adds `external_code` field to WBS
+  nodes; Table view adds WBS column showing `code · name`; Inspector WBS
+  combo shows `code · name`; MSPDI reader/writer preserve `Task/WBS`,
+  `Task/OutlineNumber`, `Task/OutlineLevel`. CAP-046 updated to
+  `implemented`; P2 gap row removed.
 
 ## Release v0.17.0 completion notes
 
