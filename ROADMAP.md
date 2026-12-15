@@ -153,6 +153,14 @@ Progress-driven rescheduling remains queued in v0.3.x below.
       features; every view was reviewed for pointer-only paths, with the
       remaining toolkit limits recorded in `ACCESSIBILITY.md`.
 
+### v0.24.0 — P3 Design Polish spec (completed 2026-12-15)
+
+- [x] P3 Design Polish feature specification created and approved:
+      Radius Variety (anti-pattern XI.1.19) + Balanced Headlines (pattern XI.2.17).
+      Spec at `docs/specs/design-polish-p3.spec.md` with EARS requirements,
+      14 Given/When/Then acceptance criteria, and 21-item implementation checklist.
+      Target: v0.25.0 implementation.
+
 ### v0.3.x — deeper scheduling
 
 - [ ] Progress-driven rescheduling mode (actual dates feeding the engine —
