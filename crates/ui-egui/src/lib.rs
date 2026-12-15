@@ -9121,7 +9121,7 @@ fn render_gantt(
                     painter.layout_no_wrap(lag_text, egui::FontId::proportional(8.0), palette.text);
                 let centre = Pos2::new(mid_x, (y0 + y1) / 2.0);
                 let badge = Rect::from_center_size(centre, galley.size() + Vec2::new(6.0, 2.0));
-                painter.rect_filled(badge, self.design_tokens().panel_radius, palette.panel);
+                painter.rect_filled(badge, DesignTokens::for_variant(variant).panel_radius, palette.panel);
                 painter.galley(badge.left_top() + Vec2::new(3.0, 1.0), galley, palette.text);
             }
         }
