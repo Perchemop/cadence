@@ -4596,7 +4596,8 @@ impl CadenceApp {
                                                             self.project.wbs.node(node)
                                                         })
                                                         .map(|node| {
-                                                            if let Some(code) = &node.external_code {
+                                                            if let Some(code) = &node.external_code
+                                                            {
                                                                 format!("{} · {}", code, node.name)
                                                             } else {
                                                                 node.name.clone()
