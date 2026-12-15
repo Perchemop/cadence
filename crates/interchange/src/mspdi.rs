@@ -68,7 +68,7 @@ use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Constraint, LinkType,
     Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
-use cadence_core::wbs::{WbsId, WbsTree};
+use cadence_core::wbs::WbsId;
 use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
@@ -1215,6 +1215,7 @@ mod tests {
     // preserving every WBS string byte-identically, hierarchy depth, and order.
     #[test]
     fn wbs_codes_and_hierarchy_round_trip_through_mspdi() {
+        use cadence_core::wbs::WbsTree;
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>WBS Round Trip</Name>
@@ -1413,10 +1414,54 @@ mod tests {
         // Excavate is level 1 (child of root)
         // Piling is level 2 (child of Excavate)
         // Pouring is level 2 (child of Excavate)
-        assert_eq!(reloaded.wbs.depth(reloaded.activities.iter().find(|a| a.name == "Survey").unwrap().wbs.unwrap()), Some(1));
-        assert_eq!(reloaded.wbs.depth(reloaded.activities.iter().find(|a| a.name == "Excavate").unwrap().wbs.unwrap()), Some(1));
-        assert_eq!(reloaded.wbs.depth(reloaded.activities.iter().find(|a| a.name == "Piling").unwrap().wbs.unwrap()), Some(2));
-        assert_eq!(reloaded.wbs.depth(reloaded.activities.iter().find(|a| a.name == "Pouring").unwrap().wbs.unwrap()), Some(2));
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Survey")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Excavate")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Piling")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(2)
+        );
+        assert_eq!(
+            reloaded.wbs.depth(
+                reloaded
+                    .activities
+                    .iter()
+                    .find(|a| a.name == "Pouring")
+                    .unwrap()
+                    .wbs
+                    .unwrap()
+            ),
+            Some(2)
+        );
 
         // Verify order preserved (preorder traversal)
         fn preorder(tree: &WbsTree) -> Vec<WbsId> {
@@ -1432,8 +1477,14 @@ mod tests {
             visit(tree, tree.root(), &mut result);
             result
         }
-        let order: Vec<String> = preorder(&reloaded.wbs).iter().filter_map(|id| reloaded.wbs.node(*id).map(|n| n.name.clone())).collect();
-        assert_eq!(order, vec!["Project", "Survey", "Excavate", "Piling", "Pouring"]);
+        let order: Vec<String> = preorder(&reloaded.wbs)
+            .iter()
+            .filter_map(|id| reloaded.wbs.node(*id).map(|n| n.name.clone()))
+            .collect();
+        assert_eq!(
+            order,
+            vec!["Project", "Survey", "Excavate", "Piling", "Pouring"]
+        );
     }
 
     // Round-trip: named calendars (weekly pattern + holidays) must survive
