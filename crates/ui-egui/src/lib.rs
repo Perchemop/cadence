@@ -1126,7 +1126,8 @@ impl CadenceApp {
             let mut reject = false;
 
             ui.group(|ui| {
-                ui.heading("Proposal Review");
+                ui.heading("Proposal
+Review");
                 ui.add_space(4.0);
                 ui.label(&proposal.prose);
                 ui.separator();
@@ -2857,7 +2858,7 @@ impl CadenceApp {
         // requests a repaint, and re-sending an unchanged title would keep
         // the app repainting (and a headless harness stepping) forever.
         let title = format!(
-            "{}{} — Cadence {}",
+            "{}\n— Cadence {}",
             self.project.name,
             if self.dirty { " •" } else { "" },
             update_check::current_version()
@@ -4096,7 +4097,8 @@ impl CadenceApp {
                                     }
 
                                     ui.separator();
-                                    ui.heading("Add relationship");
+                                    ui.heading("Add
+relationship");
                                     ui.label(
                                         "This form is the keyboard path; dragging between \
                                          Gantt bars is a shortcut.",
@@ -4248,7 +4250,8 @@ impl CadenceApp {
                         // its view, not in the global chrome.
                         ui.menu_button("Columns", |ui| {
                             ui.set_min_width(180.0);
-                            ui.heading("Visible columns");
+                            ui.heading("Visible
+columns");
                             for key in SortKey::ordered_columns() {
                                 let mut visible = self.visible_columns.contains(&key);
                                 if ui.checkbox(&mut visible, key.label()).changed() {
@@ -5054,7 +5057,8 @@ impl CadenceApp {
                         // effective date; the flat rate above covers earlier
                         // days. Committed as one undoable command.
                         ui.separator();
-                        ui.heading("Rate table (time-phased)");
+                        ui.heading("Rate table (time-
+phased)");
                         let mut remove_period: Option<usize> = None;
                         for (index, (date_text, rate_text)) in
                             self.rate_period_buffers.iter_mut().enumerate()
@@ -5134,7 +5138,8 @@ impl CadenceApp {
                         );
                     }
                     Ok(schedule) => {
-                        ui.heading("Resource dictionary");
+                        ui.heading("Resource
+dictionary");
                         if resources.is_empty() {
                             ui.vertical_centered(|ui| {
                                 ui.add_space(16.0);
@@ -5468,7 +5473,8 @@ impl CadenceApp {
                         }
 
                         ui.separator();
-                        ui.heading("Earned value");
+                        ui.heading("Earned
+value");
                         status_date = date_field(
                             ui,
                             self.variant,
@@ -5492,7 +5498,8 @@ impl CadenceApp {
                 };
 
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Earned value");
+                    ui.heading("Earned
+value");
                     match &metrics {
                         None => {
                             ui.colored_label(
@@ -5536,7 +5543,8 @@ impl CadenceApp {
                     }
 
                     ui.separator();
-                    ui.heading("Variance against the selected baseline");
+                    ui.heading("Variance against the selected
+baseline");
                     match &variance {
                         None => {
                             ui.label("Capture or select a baseline to compare against.");
@@ -5638,7 +5646,8 @@ impl CadenceApp {
                 let calendars = self.project.calendars.calendars().to_vec();
                 let selected = self.selected_calendar;
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Named calendars");
+                    ui.heading("Named
+calendars");
                     if calendars.is_empty() {
                         ui.vertical_centered(|ui| {
                             ui.add_space(16.0);
@@ -5939,7 +5948,8 @@ impl CadenceApp {
 
                     // Publish the current window as a named snapshot so it can
                     // be compared against later windows.
-                    ui.heading("Publish snapshot");
+                    ui.heading("Publish
+snapshot");
                     ui.horizontal_wrapped(|ui| {
                         let snap_label = ui.label("Name");
                         ui.text_edit_singleline(&mut self.lookahead_snapshot_name_buffer)
@@ -5974,7 +5984,8 @@ impl CadenceApp {
                     });
 
                     ui.separator();
-                    ui.heading("Published snapshots");
+                    ui.heading("Published
+snapshots");
                     if self.project.lookahead_snapshots.is_empty() {
                         ui.add_space(8.0);
                         ui.label(
@@ -6018,7 +6029,8 @@ impl CadenceApp {
                                 .find(|s| s.id == snapshot_id)
                             {
                                 ui.separator();
-                                ui.heading("Compare with snapshot");
+                                ui.heading("Compare with
+snapshot");
                                 ui.label(format!(
                                     "Snapshot '{}' captured {} ({} weeks from {})",
                                     snapshot.name,
@@ -6119,7 +6131,8 @@ impl CadenceApp {
                         }
                     }
                     ui.separator();
-                    ui.heading("Location clashes");
+                    ui.heading("Location
+clashes");
                     let clashes = location_clashes(&self.project, &schedule);
                     if clashes.is_empty() {
                         ui.label(
@@ -6163,7 +6176,8 @@ impl CadenceApp {
             }
             ViewMode::Diary => {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Daily diary");
+                    ui.heading("Daily
+diary");
                     ui.label(
                         "Dated site records linked to the plan: what happened, what \
                          slipped, what needs escalating. Attach a note to an activity \
@@ -6377,7 +6391,8 @@ impl CadenceApp {
             }
             ViewMode::Production => {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    ui.heading("Production tracking");
+                    ui.heading("Production
+tracking");
                     ui.label("Record daily actual progress against the schedule.");
                     ui.separator();
                     ui.horizontal(|ui| {
@@ -7135,10 +7150,12 @@ impl CadenceApp {
         if let Some(action) = self.pending_file_action.clone() {
             let prompt = match &action {
                 PendingFileAction::Close => {
-                    format!("Save changes to {} before closing?", self.project.name)
+                    format!("Save changes to {} before
+closing?", self.project.name)
                 }
                 PendingFileAction::Open(path) => format!(
-                    "Save changes to {} before opening {}?",
+                    "Save changes to {} before
+opening {}?",
                     self.project.name,
                     path.display()
                 ),
@@ -7446,14 +7463,15 @@ impl CadenceApp {
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            ui.heading(format!("Cadence {}", update_check::current_version()));
+                            ui.heading(format!("Cadence\n{}", update_check::current_version()));
                             ui.add_space(8.0);
                             ui.label(
                                 "A clean-room construction scheduling application. No account, no cloud, no telemetry — just a SQLite file you own."
                             );
                             ui.add_space(16.0);
                             ui.separator();
-                            ui.heading("What's new in this release");
+                            ui.heading("What's new in this
+release");
                             ui.add_space(8.0);
                             ui.label(
                                 "• Table multi-selection: ctrl/cmd-click toggles a row, shift-click \
@@ -7477,7 +7495,8 @@ impl CadenceApp {
                             );
                             ui.add_space(16.0);
                             ui.separator();
-                            ui.heading("Token usage metrics (cumulative)");
+                            ui.heading("Token usage metrics
+(cumulative)");
                             ui.add_space(8.0);
                             if let Some(t) = &tokens {
                                 ui.label(format!(
@@ -7494,7 +7513,8 @@ impl CadenceApp {
                             }
                             ui.add_space(16.0);
                             ui.separator();
-                            ui.heading("Per-release app usage");
+                            ui.heading("Per-release app
+usage");
                             ui.add_space(8.0);
                             ui.label("• v0.13.0: Gantt chart 12/15 features, Table view 8/8, Resources 6/8");
                             ui.add_space(4.0);
@@ -7507,7 +7527,8 @@ impl CadenceApp {
                             ui.label("• v0.10.0: Table view 2/8");
                             ui.add_space(8.0);
                             ui.separator();
-                            ui.heading("Full release history");
+                            ui.heading("Full release
+history");
                             ui.add_space(8.0);
                             ui.label(
                                 "CHANGELOG.md in the repository.\n\
