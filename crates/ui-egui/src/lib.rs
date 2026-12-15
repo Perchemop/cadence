@@ -2655,6 +2655,19 @@ impl CadenceApp {
         activities.sort_by(|left, right| {
             let ordering = match sort_key {
                 SortKey::Name => left.name.cmp(&right.name),
+                SortKey::Wbs => {
+                    let left_wbs = left
+                        .wbs
+                        .and_then(|id| self.project.wbs.node(id))
+                        .map(|n| n.name.clone())
+                        .unwrap_or_default();
+                    let right_wbs = right
+                        .wbs
+                        .and_then(|id| self.project.wbs.node(id))
+                        .map(|n| n.name.clone())
+                        .unwrap_or_default();
+                    left_wbs.cmp(&right_wbs)
+                }
                 SortKey::Duration => left.original_duration.cmp(&right.original_duration),
                 SortKey::Start => {
                     let left_start = schedule

@@ -68,7 +68,7 @@ use cadence_core::model::{
     Activity, ActivityBaselineSnapshot, ActivityId, Baseline, BaselineId, Constraint, LinkType,
     Project, Relationship, RelationshipId, Resource, ResourceId, ResourceKind, FULL_UNITS,
 };
-use cadence_core::wbs::WbsId;
+use cadence_core::wbs::{WbsId, WbsTree};
 use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
@@ -1304,16 +1304,43 @@ mod tests {
         let document = export(&loaded).expect("export");
 
         // Verify export contains all three WBS elements for each task
-        assert!(document.contains("<OutlineLevel>1</OutlineLevel>"), "missing OutlineLevel 1");
-        assert!(document.contains("<OutlineLevel>2</OutlineLevel>"), "missing OutlineLevel 2");
-        assert!(document.contains("<OutlineNumber>1.1</OutlineNumber>"), "missing OutlineNumber 1.1");
-        assert!(document.contains("<OutlineNumber>1.2</OutlineNumber>"), "missing OutlineNumber 1.2");
-        assert!(document.contains("<OutlineNumber>1.2.1</OutlineNumber>"), "missing OutlineNumber 1.2.1");
-        assert!(document.contains("<OutlineNumber>1.2.2</OutlineNumber>"), "missing OutlineNumber 1.2.2");
+        assert!(
+            document.contains("<OutlineLevel>1</OutlineLevel>"),
+            "missing OutlineLevel 1"
+        );
+        assert!(
+            document.contains("<OutlineLevel>2</OutlineLevel>"),
+            "missing OutlineLevel 2"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.1</OutlineNumber>"),
+            "missing OutlineNumber 1.1"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2</OutlineNumber>"),
+            "missing OutlineNumber 1.2"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2.1</OutlineNumber>"),
+            "missing OutlineNumber 1.2.1"
+        );
+        assert!(
+            document.contains("<OutlineNumber>1.2.2</OutlineNumber>"),
+            "missing OutlineNumber 1.2.2"
+        );
         assert!(document.contains("<WBS>42</WBS>"), "missing WBS 42");
-        assert!(document.contains("<WBS>A.01.03</WBS>"), "missing WBS A.01.03");
-        assert!(document.contains("<WBS>A.01.03.1</WBS>"), "missing WBS A.01.03.1");
-        assert!(document.contains("<WBS>A.01.03.2</WBS>"), "missing WBS A.01.03.2");
+        assert!(
+            document.contains("<WBS>A.01.03</WBS>"),
+            "missing WBS A.01.03"
+        );
+        assert!(
+            document.contains("<WBS>A.01.03.1</WBS>"),
+            "missing WBS A.01.03.1"
+        );
+        assert!(
+            document.contains("<WBS>A.01.03.2</WBS>"),
+            "missing WBS A.01.03.2"
+        );
 
         // Re-import
         let reloaded = import(&document).expect("second import");
@@ -1336,7 +1363,11 @@ mod tests {
             .and_then(|a| a.wbs)
             .and_then(|id| reloaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
-        assert_eq!(survey_wbs_2, Some("42".to_string()), "Survey WBS not preserved");
+        assert_eq!(
+            survey_wbs_2,
+            Some("42".to_string()),
+            "Survey WBS not preserved"
+        );
 
         let excavate_wbs_2 = reloaded
             .activities
@@ -1345,7 +1376,11 @@ mod tests {
             .and_then(|a| a.wbs)
             .and_then(|id| reloaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
-        assert_eq!(excavate_wbs_2, Some("A.01.03".to_string()), "Excavate WBS not preserved");
+        assert_eq!(
+            excavate_wbs_2,
+            Some("A.01.03".to_string()),
+            "Excavate WBS not preserved"
+        );
 
         let piling_wbs_2 = reloaded
             .activities
@@ -1354,7 +1389,11 @@ mod tests {
             .and_then(|a| a.wbs)
             .and_then(|id| reloaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
-        assert_eq!(piling_wbs_2, Some("A.01.03.1".to_string()), "Piling WBS not preserved");
+        assert_eq!(
+            piling_wbs_2,
+            Some("A.01.03.1".to_string()),
+            "Piling WBS not preserved"
+        );
 
         let pouring_wbs_2 = reloaded
             .activities
@@ -1363,7 +1402,11 @@ mod tests {
             .and_then(|a| a.wbs)
             .and_then(|id| reloaded.wbs.node(id))
             .and_then(|n| n.external_code.clone());
-        assert_eq!(pouring_wbs_2, Some("A.01.03.2".to_string()), "Pouring WBS not preserved");
+        assert_eq!(
+            pouring_wbs_2,
+            Some("A.01.03.2".to_string()),
+            "Pouring WBS not preserved"
+        );
 
         // Verify OutlineLevel preserved
         // Survey is level 1 (child of root)
