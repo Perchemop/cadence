@@ -11,8 +11,9 @@ where CI cannot see it).
 
 ## Next slice
 
-**Merge guard:** add the guide-required PR-author identity check and make it a
-required branch-protection check (guide II.26.7; `docs/gaps.md` P1).
+**v0.24.0 release preparation:** tag and ship v0.24.0 with the accumulated changes
+since v0.23.0 (WBS-4 merge guard complete, docs updated). Then plan the next
+feature slice per owner direction.
 
 ## Release milestones
 
@@ -34,6 +35,48 @@ Changes vs v0.20.0:
 - **JSON interchange v5**: `rate_periods` and `cost_overrides`, lossless
   round-trip.
 
+### Released: v0.23.0 (2026-12-15)
+
+**v0.23.0 shipped** with MSPDI WBS string codes and hierarchy (WBS-4, closes P2
+gap) and merge guard (PR-author identity check). Tag `v0.23.0` created at
+`3334da0` (merge of PR #248). Release workflow run `49492555322`; verification run on main `49492555322`. Release published at <https://github.com/Perchemop/cadence/releases/tag/v0.23.0>.
+
+Changes vs v0.22.0:
+- **MSPDI WBS string codes and hierarchy (WBS-4, closes P2 gap)**: persistence
+  schema v12 adds `external_code` column to `wbs_nodes` with migration
+  v11→v12; JSON interchange v2 adds `external_code` field to WBS nodes; Table
+  view adds WBS column showing `code · name`; Inspector WBS combo shows
+  `code · name`; MSPDI reader/writer preserve `Task/WBS`,
+  `Task/OutlineNumber`, `Task/OutlineLevel` with correct MSPDI convention
+  (root implicit "1", children "1.1", "1.2", etc.). CAP-046 updated to
+  `implemented`; gaps.md P2 row removed.
+- **WBS column in Activity Table view**: sortable WBS column with `code · name`
+  display, integrated into the existing column chooser and virtualised row
+  rendering.
+- **Merge guard / PR-author identity check (closes P1 gap)**: CI job
+  `pr-author-is-dev` added to shared workflow and required in branch
+  protection; PRs from non-Dev accounts fail. Live required-status-check
+  contexts include `PR author identity`.
+- **OutlineNumber generation**: MSPDI export now follows Microsoft Project
+  convention where the project summary task is implicit OutlineNumber "1" and
+  top-level tasks are "1.1", "1.2", etc., matching the import hierarchy
+  reconstruction.
+- **Tests**: Added `wbs_codes_and_hierarchy_round_trip_through_mspdi` test
+  verifying WBS codes, OutlineNumber, and OutlineLevel survive import →
+  export → import with byte-identical WBS strings.
+- **All platform CI green**: ubuntu-latest, ubuntu-24.04-arm, macos-latest,
+  windows-latest.
+
+### Released: v0.22.0 (2026-12-13)
+
+**v0.22.0 shipped** with internal consolidation and CI improvements. Tag
+`v0.22.0` created at `4921241`. Release workflow run `49412135778`; verification
+run on main.
+
+Changes vs v0.21.0:
+- CI workflow refinements and lockfile maintenance.
+- Internal code organization and documentation updates.
+
 ### v0.1.0 — first functional test build (this tag)
 
 The whole Phase 0–4 plan plus Phase 5 apart from the items below. Verified by
@@ -52,7 +95,7 @@ clippy with warnings denied, release binary packaged for all three.
 | Progress updating | 100% | command + persistence tests |
 | Gantt + table GUI | 100% of built views | Phase-2/3 QC checklists (interactive parts hands-on) |
 | Reports (Markdown + PDF) and printing | 100% | report + PDF writer tests; dialog hands-on |
-| Interchange MSPDI (named calendars), MPX, CSV, JSON | 100% of documented subsets; MSPDI WBS is open P2 | standard-calendar round-trip + hand-written schema fixtures + property tests |
+| Interchange MSPDI (named calendars), MPX, CSV, JSON | 100% of documented subsets; MSPDI WBS implemented (WBS-4 v0.23.0) | standard-calendar round-trip + hand-written schema fixtures + property tests + WBS round-trip |
 | CI: multi-OS verify + release artefacts | 100% | runs on every push; release.yml on tags |
 | Accessibility | 100% (code-level audit) | WCAG AA contrast tests across light, dark and high-contrast themes (dedicated `HC_COLORS` variant, headless-validated); AccessKit on through eframe; keyboard-only pass over every view; pointer-free link creation and Gantt zoom; limits recorded in `ACCESSIBILITY.md` |
 | Crash reporting | stub | local panic hook + crash log (guide §6.1 allows a stub) |

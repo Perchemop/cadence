@@ -1,10 +1,10 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-12-04 (HC theme slice, post-v0.21.0 triage)
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-15 (post-v0.23.0 triage)
 
 P1 — Must-address before next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| PR-author identity check | Guide II.26.7 requires a CI check that fails when the PR author is not `"<App Name> Dev"`. The live branch-protection contexts, inspected through the GitHub API on 2026-12-06, contain 18 required checks but no `pr-author-is-dev` check. Add the check to the shared CI workflow and branch protection before treating the merge guard as complete. | guide II.26.7; live `main` required-status-check contexts |
+| (none currently) | All P1 items have been addressed. | — |
 
 P2 — Important but not blocking the next release.
 
@@ -46,6 +46,10 @@ P3 — Design-audit minors; nice-to-have for polish.
   combo shows `code · name`; MSPDI reader/writer preserve `Task/WBS`,
   `Task/OutlineNumber`, `Task/OutlineLevel`. CAP-046 updated to
   `implemented`; P2 gap row removed.
+- **Merge guard / PR-author identity check (was P1)** — DONE in v0.23.0.
+  CI job `pr-author-is-dev` added to shared workflow and required in
+  branch protection. Live required-status-check contexts now include
+  `PR author identity` (inspected via GitHub API 2026-12-15).
 
 ## Release v0.17.0 completion notes
 
@@ -102,3 +106,13 @@ P3 — Design-audit minors; nice-to-have for polish.
 ### Verified ✅
 
 - **Interchange named-calendar fidelity**: corrected in PR #227 after independent review rejected PR #226's private XML and lossy numeric WBS mapping. MSPDI now writes and reads standard `WeekDays` and single non-recurring date-level `Exceptions`, plus per-activity `CalendarUID`; recurring exceptions are ignored. A hand-written public-schema fixture covers Sunday-first mapping, ranged holidays and a 20-year recurrence. WBS string codes and outline hierarchy remain open in the P2 table above; JSON remains lossless for WBS and named calendars.
+
+## Release v0.23.0 completion notes (2026-12-15)
+
+### Verified ✅
+
+- **MSPDI WBS string codes and hierarchy (WBS-4, closes P2 gap)**: persistence schema v12 adds `external_code` column to `wbs_nodes` with migration v11→v12; JSON interchange v2 adds `external_code` field to WBS nodes; Table view adds WBS column showing `code · name`; Inspector WBS combo shows `code · name`; MSPDI reader/writer preserve `Task/WBS`, `Task/OutlineNumber`, `Task/OutlineLevel` with correct MSPDI convention (root implicit "1", children "1.1", "1.2", etc.). CAP-046 updated to `implemented`; gaps.md P2 row removed.
+- **WBS column in Activity Table view**: sortable WBS column with `code · name` display, integrated into the existing column chooser and virtualised row rendering.
+- **Merge guard / PR-author identity check (closes P1 gap)**: CI job `pr-author-is-dev` added to shared workflow and required in branch protection; PRs from non-Dev accounts fail. Live required-status-check contexts include `PR author identity`.
+- **All platform CI green**: ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest.
+
