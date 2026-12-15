@@ -10,7 +10,7 @@ P2 — Important but not blocking the next release.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| MSPDI WBS string codes and hierarchy | MSPDI `WBS` is a string outline code, and `OutlineNumber`/`OutlineLevel` carry hierarchy. The numeric mapping added in PR #226 discarded valid codes such as `A.01.03` and flattened structure. PR #227 removes that mapping and keeps imports schedulable. Full preservation needs a model/interchange design that stores external string codes and parent hierarchy, with SQLite and JSON migration coverage. | CAP-046; public MSPDI Task schema; independent review of PR #226 |
+| (none currently) | All P2 items have been addressed. | — |
 
 P3 — Design-audit minors; nice-to-have for polish.
 

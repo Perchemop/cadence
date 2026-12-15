@@ -130,6 +130,7 @@ pub fn apply_theme_with(ctx: &Context, theme: &dyn design::Theme) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum SortKey {
     Name,
+    Wbs,
     Duration,
     Start,
     Finish,
@@ -143,6 +144,7 @@ impl SortKey {
     fn ordered_columns() -> Vec<SortKey> {
         vec![
             SortKey::Name,
+            SortKey::Wbs,
             SortKey::Duration,
             SortKey::Start,
             SortKey::Finish,
@@ -160,6 +162,7 @@ impl SortKey {
     fn label(self) -> &'static str {
         match self {
             SortKey::Name => "Activity",
+            SortKey::Wbs => "WBS",
             SortKey::Duration => "Dur",
             SortKey::Start => "Start",
             SortKey::Finish => "Finish",
@@ -172,6 +175,7 @@ impl SortKey {
     fn width(self) -> f32 {
         match self {
             SortKey::Name => 0.0,
+            SortKey::Wbs => 120.0,
             SortKey::Duration => 60.0,
             SortKey::Start => 96.0,
             SortKey::Finish => 96.0,
@@ -3758,7 +3762,13 @@ impl CadenceApp {
                                     let selected_text = self
                                         .wbs_buffer
                                         .and_then(|id| self.project.wbs.node(id))
-                                        .map(|node| node.name.clone())
+                                        .map(|node| {
+                                            if let Some(code) = &node.external_code {
+                                                format!("{} · {}", code, node.name)
+                                            } else {
+                                                node.name.clone()
+                                            }
+                                        })
                                         .unwrap_or_else(|| "None".to_string());
                                     let wbs_nodes: Vec<(WbsId, String)> = self
                                         .project
@@ -3769,7 +3779,12 @@ impl CadenceApp {
                                             let depth =
                                                 self.project.wbs.depth(node.id).unwrap_or(0);
                                             let indent = "  ".repeat(depth);
-                                            (node.id, format!("{indent}{}", node.name))
+                                            let display = if let Some(code) = &node.external_code {
+                                                format!("{indent}{} · {}", code, node.name)
+                                            } else {
+                                                format!("{indent}{}", node.name)
+                                            };
+                                            (node.id, display)
                                         })
                                         .collect();
                                     ComboBox::from_id_salt("activity_wbs")
@@ -4560,6 +4575,23 @@ impl CadenceApp {
                                                     {
                                                         clicked_activity = Some(activity.id);
                                                     }
+                                                }
+                                                Some(SortKey::Wbs) => {
+                                                    let wbs_text = activity
+                                                        .wbs
+                                                        .and_then(|node| self.project.wbs.node(node))
+                                                        .map(|node| {
+                                                            if let Some(code) = &node.external_code {
+                                                                format!("{} · {}", code, node.name)
+                                                            } else {
+                                                                node.name.clone()
+                                                            }
+                                                        })
+                                                        .unwrap_or_else(|| "—".to_string());
+                                                    ui.add_sized(
+                                                        [widths[col], row_height],
+                                                        egui::Label::new(egui::RichText::new(wbs_text).monospace()),
+                                                    );
                                                 }
                                                 Some(SortKey::Duration) => {
                                                     let is_editing = self.table_editing_cell
