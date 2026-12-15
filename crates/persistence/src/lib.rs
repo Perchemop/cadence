@@ -2719,7 +2719,7 @@ mod tests {
             let version: i64 = connection
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .expect("read version");
-            assert_eq!(version, 11);
+            assert_eq!(version, 12);
         }
 
         save_project(&project, &path).expect("save after migration");

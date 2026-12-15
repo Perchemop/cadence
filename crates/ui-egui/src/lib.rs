@@ -4592,7 +4592,9 @@ impl CadenceApp {
                                                 Some(SortKey::Wbs) => {
                                                     let wbs_text = activity
                                                         .wbs
-                                                        .and_then(|node| self.project.wbs.node(node))
+                                                        .and_then(|node| {
+                                                            self.project.wbs.node(node)
+                                                        })
                                                         .map(|node| {
                                                             if let Some(code) = &node.external_code {
                                                                 format!("{} · {}", code, node.name)
@@ -4604,7 +4606,8 @@ impl CadenceApp {
                                                     ui.add_sized(
                                                         [widths[col], row_height],
                                                         egui::Label::new(
-                                                            egui::RichText::new(wbs_text).monospace(),
+                                                            egui::RichText::new(wbs_text)
+                                                                .monospace(),
                                                         ),
                                                     );
                                                 }
