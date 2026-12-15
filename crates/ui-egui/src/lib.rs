@@ -7150,10 +7150,9 @@ impl CadenceApp {
 
         if let Some(action) = self.pending_file_action.clone() {
             let prompt = match &action {
-                PendingFileAction::Close => format!(
-                    "Save changes to {} before closing?",
-                    self.project.name
-                ),
+                PendingFileAction::Close => {
+                    format!("Save changes to {} before closing?", self.project.name)
+                }
                 PendingFileAction::Open(path) => format!(
                     "Save changes to {} before
 opening {}?",
