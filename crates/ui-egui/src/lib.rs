@@ -2858,7 +2858,7 @@ impl CadenceApp {
         // requests a repaint, and re-sending an unchanged title would keep
         // the app repainting (and a headless harness stepping) forever.
         let title = format!(
-            "{}\n— Cadence {}",
+            "{}{}\n— Cadence {}",
             self.project.name,
             if self.dirty { " •" } else { "" },
             update_check::current_version()
