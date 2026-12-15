@@ -1030,6 +1030,7 @@ fn invalid_duration(value: &str) -> InterchangeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cadence_core::wbs::WbsTree;
     use time::Month;
 
     fn date(year: i32, month: Month, day: u8) -> Date {
@@ -1215,7 +1216,6 @@ mod tests {
     // preserving every WBS string byte-identically, hierarchy depth, and order.
     #[test]
     fn wbs_codes_and_hierarchy_round_trip_through_mspdi() {
-        use cadence_core::wbs::WbsTree;
         let mspdi = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Project xmlns="http://schemas.microsoft.com/project">
   <Name>WBS Round Trip</Name>
