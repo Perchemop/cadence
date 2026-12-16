@@ -10,6 +10,12 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      release_tokens:
+        description: "Tokens consumed by this release (measured via scripts/measure-token-usage.py)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -106,6 +112,9 @@ jobs:
     name: Publish the release
     runs-on: ubuntu-latest
     needs: build
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -184,6 +193,7 @@ jobs:
           cp SHA256SUMS.txt.minisig upload/
 
       - name: Build the release notes body
+        id: notes
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
@@ -193,10 +203,16 @@ jobs:
           : > "$BODY"
           printf '## Cadence %s\n\n' "$TAG" >> "$BODY"
           # --- Token metrics (ledger) ---
+          RELEASE_TOK="${{ inputs.release_tokens || vars.RELEASE_TOKENS || '' }}"
+          if [[ -z "$RELEASE_TOK" ]]; then
+            echo "::error::No measured token count for ${GITHUB_REF_NAME}. Run 'python3 scripts/measure-token-usage.py ${GITHUB_REF_NAME#v}' locally and re-dispatch with release_tokens=<per_release>, or set the RELEASE_TOKENS repository variable. Refusing to publish a zero that looks measured (guide §6.4)."
+            exit 1
+          fi
           if [ -f docs/tokens.json ]; then
             TOTAL="$(jq -r '.total_tokens_since_start // "n/a"' docs/tokens.json)"
-            RELEASE_TOK="$(jq -r '.release_tokens // "n/a"' docs/tokens.json)"
             printf 'Token usage this release: %s. Cumulative since project start: %s.\n\n' "$RELEASE_TOK" "$TOTAL" >> "$BODY"
+          else
+            printf 'Token usage this release: %s. Cumulative since project start: n/a.\n\n' "$RELEASE_TOK" >> "$BODY"
           fi
           # --- Summary ---
           printf '## Summary\n\n' >> "$BODY"
@@ -204,7 +220,7 @@ jobs:
           # --- Content from CHANGELOG.md (single source of truth per §6.4) ---
           printf '## Added / Changed / Fixed\n\n' >> "$BODY"
           awk -v ver="$VER" '
-            $0 ~ ("^## \\[" ver "\\]") { inblock=1; next }
+            $0 ~ ("^## \[" ver "\]") { inblock=1; next }
             inblock && /^## \[/ { inblock=0 }
             inblock { print }
           ' CHANGELOG.md | sed -e 's/^### /## /' >> "$BODY"
@@ -221,11 +237,49 @@ jobs:
             printf '\nThe checksum file is signed with minisign (SHA256SUMS.txt.minisig). The current signing public key and verification steps are documented in docs/update-signing.md in the repository.\n' >> "$BODY"
           fi
           printf '\nInstall the platform-specific installer (double-click to install), then run Cadence from your app drawer / start menu / Applications folder.\n' >> "$BODY"
+          echo "body<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          cat "$BODY" >> "$GITHUB_OUTPUT"
+          echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Record token metrics for the tag (guide §12.1)
+        id: tokens
+        if: ${{ github.ref_type == 'tag' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TOKENS: ${{ inputs.release_tokens || vars.RELEASE_TOKENS || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          if [[ -z "${RELEASE_TOKENS}" ]]; then
+            echo "::warning::No measured token count for ${tag}; ledger entry skipped. Supply release_tokens or RELEASE_TOKENS next time (guide §6.4)."
+            exit 0
+          fi
+          git config user.name "Cadence Dev"
+          git config user.email "dev@example.com"
+          git fetch origin main
+          git checkout -B "chore/token-ledger-${tag}" origin/main
+          python3 scripts/update-token-ledger.py "${tag}" "${RELEASE_TOKENS}"
+          git add docs/tokens.json
+          if git diff --cached --quiet; then
+            echo "ledger already records ${tag}; nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore(release): record token metrics for ${tag}"
+          git push --force origin "HEAD:chore/token-ledger-${tag}"
+          gh pr create \
+            --base main \
+            --head "chore/token-ledger-${tag}" \
+            --title "chore(release): token metrics for ${tag}" \
+            --body "Automated guide §12.1 token-ledger update for ${tag} (${RELEASE_TOKENS} tokens)." \
+            || echo "PR already exists for chore/token-ledger-${tag}"
 
       - name: Publish the GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES_BODY: ${{ steps.notes.outputs.body }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           # Check if release already exists (e.g. from manual upload)
