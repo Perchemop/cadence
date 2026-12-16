@@ -50,30 +50,67 @@ Explicitly *not* planned, so that "no" stays impersonal (see
 - Reading or writing proprietary/project-file formats that require reverse
   engineering — see the clean-room rule in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Future expansion (approved 2026-10-27, queued)
+## Product boundary
 
-The owner approved these directions on 2026-10-27, in this order: the programme
-audit tool first, then the Aphex-inspired lookahead/field-planning work, then
-the optional AI integration. Approval lets the research notes' acceptance
-criteria drive implementation; it does not commit a release date. Each has a
-note in `docs/research/`:
+Cadence owns programme logic, timing, resources, progress, cost consequence and
+schedule evidence (D44, [`docs/future-expansion.md`](docs/future-expansion.md)):
 
-- A **programme audit tool**: audit a construction programme inside Cadence for
-  schedule quality and health — logic, float, constraints, dates, resources,
-  baseline performance and critical-path integrity — against public
-  DCMA/GAO-style checks.
-- **Optional AI integration**: an off-by-default assistant that reads
-  user-supplied PDFs, emails and other documents and *proposes* programme
-  advice, skeleton schedules, activity enrichment and status updates as
-  reviewable, undoable changes. The engine stays the source of truth and no
-  data leaves the machine without explicit consent.
-- **Lookahead / field planning**: rolling short-interval windows, weekly work
-  plans, a daily diary and production tracking, inspired by publicly documented
-  Aphex behaviour.
+- Activities, WBS and dependency logic
+- Calendars, constraints and CPM calculations
+- Baselines, forecasts and progress
+- Resources, cost loading and earned value
+- Schedule risk, float erosion and delay scenarios
+- Programme reports and interchange
+- Required-by dates and schedule consequences of issues, variations and
+  procurement
 
-These add capability without weakening the offline, no-account, no-telemetry
-promise; the AI direction in particular must remain optional and never on the
-critical path.
+Cadence does not own PDF markup or drawing measurement, BIM authoring or 3D
+model creation, accounting or supplier payments, CRM and sales routing,
+contractual interpretation, crane lift engineering, or mandatory cloud
+collaboration.
+
+**Product test:** a feature belongs in Cadence if it improves programme logic,
+timing, resources, progress, cost consequence or schedule evidence. If it mainly
+captures drawing evidence, sells work, renders a model, moves money or runs
+another business process, it belongs elsewhere.
+
+## Definition of finished
+
+Cadence is finished when a planner can build, baseline, update, analyse, exchange
+and report a defensible construction programme **without another application**.
+Not when the planned features exist. The thirteen completion gates behind that
+sentence — scheduling correctness, baseline integrity, progress workflow,
+resources and earned value, interchange trust, project integrity, performance,
+accessibility, packaging, documentation, quality, real use and standalone value
+— are listed in [`docs/future-expansion.md`](docs/future-expansion.md).
+
+## Future expansion (deferred, recorded 2026-12-16)
+
+The owner decided on 2026-12-16 (D44) to finish Cadence as a standalone offline
+scheduling application first. Rubric integration, enterprise connectors and AI
+automation are **not** built into the core until the completion gates are met.
+The options are recorded so current architecture decisions do not block them,
+not as current development scope.
+
+After the gates, in the owner's recommended order:
+
+1. External references and evidence links (C1)
+2. Location, zone and element mapping (C2)
+3. Programme visualisation and 4D export (C3)
+4. RFI, variation and defect schedule impact (C4)
+5. Site diary and progress actuals (C5)
+6. Procurement, purchase orders and delivery risk (C6)
+7. Steel, crane and logistics sequencing (C7)
+8. Tender programme support (C8)
+9. Quote support and freight load planning as separate modules (C9, C10)
+10. Optional enterprise connectors (C11) and the Rubric integration bundle
+
+Selection is by user demand and maintenance capacity, not by that list.
+
+The optional AI assistant remains off by default and never on the critical path.
+It may draft diary text or propose actuals, but it cannot change logic,
+durations, dates, baselines, progress or costs without explicit planner
+approval, and Cadence stays fully useful with AI disabled.
 
 ## Roadmap
 

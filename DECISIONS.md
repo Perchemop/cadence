@@ -1210,3 +1210,55 @@ The one-time signing setup hit two facts worth recording:
   pattern), and the committed lock pins `0.25.3` from Lockfile run
   `48927100857`.
 
+
+## D44 — Standalone-first: completion gates before expansion (2026-12-16)
+
+- **Decision.** The owner issued the Future Expansion Report on 2026-12-16
+  (canonical copy: [`docs/future-expansion.md`](docs/future-expansion.md)).
+  Cadence is finished as a **standalone offline construction scheduling
+  application first**. Rubric integration, enterprise connectors and AI
+  automation are not built into the core until Cadence is complete, stable and
+  useful without them. Expansion options are recorded so current architecture
+  decisions do not block them, not as current development scope.
+- **Definition of finished.** Not "the planned features exist", but: a planner
+  can build, baseline, update, analyse, exchange and report a defensible
+  construction programme without another application. Thirteen completion gates
+  back this: scheduling correctness, baseline integrity, progress workflow,
+  resources and earned value, interchange trust, project integrity,
+  performance, accessibility, packaging, documentation, quality, real use, and
+  standalone value.
+- **Planning consequence.** Work is sequenced against the gates, not against
+  feature breadth. A slice that closes a gate outranks a slice that adds a
+  capability nobody has used yet. The gate list is now the "Next slice" frame
+  in `ROADMAP.md`, and `docs/next-steps.md` sequences by gate.
+- **AI is demoted to optional.** The AI assistant stays off by default and is
+  never on the critical path. Document ingestion (CAP-060) and AI status
+  updates (CAP-061) are deferred, not scheduled. The existing assistant's
+  remaining gaps (config persistence, per-change selection, before/after
+  rendering) are quality fixes to an optional feature, so they are lower
+  priority than the gate work.
+- **Product boundary is binding.** Cadence owns programme logic, timing,
+  resources, progress, cost consequence and schedule evidence. It does not own
+  PDF markup, BIM authoring, accounting, CRM, contractual interpretation, crane
+  lift engineering or mandatory cloud collaboration. Quote support (C9) and
+  freight load planning (C10) are separate modules or applications if built at
+  all.
+- **Expansion order after the gates.** C1 external references and evidence
+  links, C2 location/zone/element mapping, C3 programme visualisation and 4D
+  export, C4 RFI/variation/defect impact, C5 site diary actuals, C6 procurement
+  and delivery risk, C7 steel/crane/logistics sequencing, C8 tender programme
+  support, C9 quote support, C10 freight load planning, C11 enterprise
+  connectors, with the Rubric integration bundle after C1-C2 are proven.
+  Selection is by user demand and maintenance capacity, not by this list.
+- **Superseded.** The 2026-10-27 "future expansion approved, queued" framing in
+  `VISION.md`, `docs/scope.md` and `ROADMAP.md` (audit tool, then lookahead,
+  then AI) is superseded by this decision. The audit tool and lookahead work
+  are already shipped and remain in the record; only their *ordering against
+  new work* changes. The old `docs/next-steps.md` plan (AI document
+  understanding as P0, EPS portfolio management, cloud collaboration) is
+  withdrawn.
+- **Architecture guardrails for future work.** The gates imply concrete
+  technical obligations now: baselines stay immutable snapshots, interchange
+  round trips must state their loss, large-programme performance is a budget
+  not an aspiration, and no core path may gain a network call, an account or a
+  telemetry hook.
