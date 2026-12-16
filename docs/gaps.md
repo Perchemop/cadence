@@ -1,4 +1,13 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-12-15 (post-v0.23.0 triage)
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-16 (post-D44 reframe)
+
+**Frame (D44, 2026-12-16).** The owner decided to finish Cadence as a
+standalone offline construction scheduling application first. Work is
+sequenced against the **completion gates** in
+[`docs/future-expansion.md`](future-expansion.md), not against feature
+breadth. A gap that closes a gate outranks a gap that adds a capability nobody
+has used yet. The gate-by-gate worklist is in
+[`docs/next-steps.md`](next-steps.md); the gate table with status is in
+[`ROADMAP.md`](../ROADMAP.md).
 
 P1 — Must-address before next release.
 
@@ -18,6 +27,40 @@ P3 — Design-audit minors; nice-to-have for polish.
 |---|---|---|
 | Radius variety | Uniform large border-radius on every element creates a soft, indistinct "AI aesthetic" (design anti-pattern XI.1.19). Intentional radius variety (mixing sharp + soft radii, or going fully sharp for an editorial feel) is a P3 polish item with no dedicated CAP id — it falls under the visual-design audit backlog. | design anti-patterns XI.1.19 ("Soft corner radius"); no CAP id (visual polish category) |
 | Balanced headlines | Multi-line headlines that leave a single short word on the last line (orphans) look unfinished. In the native Rust egui app this applies to window titles, view labels, and any multi-line text rendered in the UI; egui has no `text-wrap: balance` equivalent, so this means manual line-break review of long headings. No CAP id; P3 typography polish. | high-quality pattern XI.2.17 ("Balanced headlines"); no CAP id (typography polish category) |
+
+## Completion-gate gaps (added 2026-12-16, D44)
+
+These are not severities. They are the open items behind the gates, ranked by
+how much of a planner's daily workflow each one blocks. The v0.25.0 slice
+covers the first three.
+
+| Gate | Open gap | Evidence |
+|---|---|---|
+| Progress workflow | Remaining duration is not in the model | `grep remaining_duration crates/core/src/model.rs` returns nothing |
+| Progress workflow | Inline editing covers only Name and Duration; percent-complete, Start and Finish have no editor, and an invalid value is silently dropped | `crates/ui-egui/src/lib.rs:4547` (Name), `:4634` (Duration) |
+| Progress workflow | Density, theme, high contrast and assistant config never persist across a restart | `crates/ui-egui/src/lib.rs:900` hard-codes `Density::Standard`; `store_settings()` in `crates/assistant/src/settings.rs:42` has no UI caller |
+| Baseline integrity | No test asserts a progress update cannot mutate a stored baseline | no baseline-immutability test in `crates/core/tests/` |
+| Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
+| Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
+| Interchange trust | MPX and CSV import leave WBS and named calendars empty; the loss is documented but not reported at the point of use | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046 |
+| Project integrity | No backup, recovery or corrupt-file-handling test | schema migrations tested; corruption path untested |
+| Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
+| Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
+| Packaging | Windows and macOS artefacts not proven on real machines | `ROADMAP.md` v0.1.x section |
+| Documentation | No scheduling-method document and no single file-format reference naming preserved and lossy fields | `docs/usage.md` covers usage; method and format limits are scattered |
+| Real use | No complete construction programme built, baselined, updated and reported end to end | human activity with the owner |
+
+## Deferred until the completion gates are met (D44)
+
+Recorded, not scheduled: AI document ingestion and grounded cited Q&A
+(CAP-060), AI status updates (CAP-061), broader proposal kinds
+(SetActivityActualDates, SetResourceAssignment, SetCalendar, CreateBaseline,
+GenerateReport), Rubric integration, enterprise connectors, location/zone/
+element mapping (C2) and everything downstream of it.
+
+The assistant's remaining quality fixes (config persistence, per-change
+selection, before/after rendering) stay in the v0.25.0 slice because they are
+small, but they rank below the gate items above.
 
 ## Completed since the 2026-11-25 triage (evidence per CHANGELOG / CI)
 

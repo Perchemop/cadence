@@ -87,3 +87,53 @@ Ask only when genuinely blocked (an unconfirmed destructive action, two
 readings of the requirement that imply different implementations, or a fact
 that exists nowhere in the repo or the docs). Offer concrete options with a
 recommendation first, then act on the answer and carry on.
+
+## Post-slice review and cleanup sweep (mandatory, owner rule 2026-12-16)
+
+**Before a slice is called complete**, the coordinator runs a repo review and
+cleanup sweep. A slice that merges but leaves the repo stale is not complete.
+This is a standing rule, not a one-off cleanup: it runs after **every** slice
+merges, and it applies to this repository and to any future project of the
+owner.
+
+The sweep has nine parts. Each part is checked and reported, even when the
+answer is "nothing to clean":
+
+1. **README accuracy.** Every claim in `README.md` matches the shipped state:
+   feature lists, view counts, CLI subcommands, file formats, schema version,
+   version number, install instructions, platform artefacts and screenshot
+   links. A feature that was deferred, removed or renamed must not still be
+   advertised. A shipped feature that is missing from the README is added.
+2. **Stale docs cleanup.** `CHANGELOG.md` has a correct `[Unreleased]` section
+   for work in flight; `ROADMAP.md` checkboxes reflect reality; the
+   gap-analysis wording in `docs/gaps.md` matches the current triage;
+   `docs/specs/*.spec.md` match what was actually built (status, version, open
+   questions); `docs/capability-inventory.md` counts and statuses match the
+   tree. Deleted features leave no orphaned docs.
+3. **Stale pull requests.** Close superseded PRs and Dependabot PRs with an
+   explanatory comment naming what superseded them. No PR may sit open with a
+   stale branch, a failing check that will not be fixed, or a body that
+   describes work that no longer exists.
+4. **Stale CI.** No orphaned workflows. Failed runs that need a rerun or a
+   dispatch get one. Required-check contexts in `.ci-required.txt` match the
+   workflows that actually exist. A green run on the branch head is confirmed
+   before the slice is called complete.
+5. **Stale issues.** Close issues that the slice resolved, with a comment
+   pointing at the evidence (commit, PR, run). Triage the rest: label, or
+   record why they stay open.
+6. **Main branch sync.** The local `main` matches `origin/main` after the
+   merge. No finished work is stranded on a branch.
+7. **Worktree and tree cleanup.** Remove worktrees for merged branches. Prune
+   local branches whose PRs are merged. Delete stray worktrees and leftover
+   build output that is not tracked and not ignored.
+8. **Forks check.** List the repository's forks and confirm none holds
+   unpushed work that the owner wants, and that no stale fork is being used as
+   a source. Record the state.
+9. **Full sweep.** `git gc` and prune stale remotes. Verify there are no stray
+   uncommitted files, no leftover conflict markers, and no untracked files that
+   should be tracked or ignored.
+
+The sweep is reported as a short list, one line per part, with the evidence
+(what was changed or why nothing needed changing). It is not a substitute for
+CI: the sweep never weakens a check, never disables a workflow and never
+edits `.ci-required.txt` to make a failure disappear.

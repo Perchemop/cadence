@@ -11,9 +11,71 @@ where CI cannot see it).
 
 ## Next slice
 
-**v0.24.0 release preparation:** tag and ship v0.24.0 with the accumulated changes
-since v0.23.0 (WBS-4 merge guard complete, docs updated). Then plan the next
-feature slice per owner direction.
+**Frame:** the owner decided on 2026-12-16 (D44) to finish Cadence as a
+standalone offline construction scheduling application first. Rubric
+integration, enterprise connectors and AI automation wait until the completion
+gates below are met. Work is sequenced against the gates, not against feature
+breadth: a slice that closes a gate outranks a slice that adds a capability
+nobody has used yet.
+
+**Cadence is finished when** a planner can build, baseline, update, analyse,
+exchange and report a defensible construction programme **without another
+application**. The gates are in
+[`docs/future-expansion.md`](docs/future-expansion.md).
+
+### Completion gates
+
+| Gate | What must be true | Status |
+|---|---|---|
+| Scheduling correctness | CPM forward/backward pass, float, critical path, constraints, calendars, lags, leads and dependency types tested against known schedules and edge cases | open — evidence partial |
+| Baseline integrity | Baselines are immutable snapshots; progress and forecast changes never rewrite baseline history | open — evidence partial |
+| Progress workflow | Actual starts, actual finishes, remaining duration, percent complete, data date and out-of-sequence progress behave predictably | open — remaining duration not in the model |
+| Resources and earned value | Resource allocation, calendars, cost loading and EVM reconciled against worked examples | open — resource curves missing |
+| Interchange trust | MSPDI, MPX, CSV and lossless JSON round trips preserve the claimed fields and report any loss clearly | open — MPX/CSV calendar loss |
+| Project integrity | SQLite schema migrations, backup, recovery and corrupt-file handling tested | open — backup/recovery not tested |
+| Performance | Large programmes remain responsive on modest hardware | open — no performance budget |
+| Accessibility | Keyboard operation, themes, contrast, focus order and screen-reader behaviour meet stated commitments | open — manual screen-reader passes pending |
+| Packaging | Supported platform builds install and run cleanly, with checksums and release documentation | mostly met — real-machine Windows/macOS proofs pending |
+| Documentation | User guide, scheduling method, file formats, interchange limits, privacy behaviour and contributor instructions current | open — method and limits incomplete |
+| Quality | Formatting, linting, unit tests, integration tests and release checks pass; known defects triaged | met per release, continuous |
+| Real use | At least one complete programme built, baselined, updated and reported end to end, with findings fed back | open — needs a real programme |
+| Standalone value | Cadence remains fully useful with no Rubric, no AI provider, no account and no network | met by design — keep it that way |
+
+### Current slice
+
+**v0.25.0 — persistence and inline-edit completion.** Three verified defects
+against the gates:
+
+1. **Settings do not survive a restart** (Progress workflow, Documentation,
+   Accessibility). `GlobalSettings` persists density, theme, high contrast and
+   assistant config, but the UI never reads or writes them, so the density is
+   hard-coded to Standard and the theme is always the default. The spec is
+   [`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](docs/specs/v0.25.0-persistence-inline-edit.spec.md).
+2. **Inline table editing is incomplete** (Progress workflow). Only Name and
+   Duration are editable; percent-complete, Start and Finish are not, and an
+   invalid value is silently dropped with no message. The daily update loop is
+   the planner's core workflow, so this is a gate item, not polish.
+3. **The assistant review panel cannot be partially applied** (quality of the
+   optional feature). Per-change selection and before/after rendering were
+   required by RP-4 and are missing. Lower priority than the two items above
+   because the assistant is optional and off the critical path.
+
+Also in this slice: the workspace version bump to `0.25.0` (the manifest still
+reads `0.23.0` though v0.24.0 shipped), `CHANGELOG.md`, and
+`docs/gaps.md` reconciliation.
+
+### Deferred until the gates are met
+
+- AI document ingestion and grounded cited Q&A (CAP-060)
+- AI status updates in the diary (CAP-061)
+- Broader proposal kinds (SetActivityActualDates, SetResourceAssignment,
+  SetCalendar, CreateBaseline, GenerateReport)
+- Rubric integration bundle
+- Enterprise connectors (Aconex, Business Central, Office 365)
+- Location/zone/element mapping (C2) and everything downstream of it
+
+Full option list, priorities and guardrails:
+[`docs/future-expansion.md`](docs/future-expansion.md).
 
 ## Release milestones
 
@@ -308,12 +370,15 @@ Progress-driven rescheduling remains queued in v0.3.x below.
 - [ ] Suite shared crates (`crash-report`, `update-check`) extracted once a
       second application joins the suite (guide §7.3).
 
-### Future expansion (approved 2026-10-27, queued)
+### Future expansion (deferred, recorded 2026-12-16)
 
-The owner approved all three research notes on 2026-10-27, with this order:
-audit tool first (now the next slice), then the Aphex-inspired lookahead /
-field-planning work, then the optional AI integration. Approval lets the
-acceptance criteria drive implementation; it does not promise a release date.
+The owner decided on 2026-12-16 (D44) to finish Cadence as a standalone offline
+scheduling application first. The three directions approved on 2026-10-27 (the
+programme audit tool, the lookahead/field-planning work and the optional AI
+integration) are all shipped and stay in the product. The ordering below is the
+post-gate expansion queue, recorded so current architecture decisions do not
+block it, not as current scope. Full text:
+[`docs/future-expansion.md`](docs/future-expansion.md).
 
 - [x] **Programme audit tool** — an in-app tool that audits a construction
       programme for health and quality, with a GUI Audit view and
@@ -344,6 +409,10 @@ acceptance criteria drive implementation; it does not promise a release date.
       view shell (RP-3), request flow + review rendering + apply-discard (RP-4),
       and AccessKit harness pass (RP-5); all verified through CI green runs
       445*** (RP-1/2) and new a11y harness assertions (RP-3/4/5).
+      **Deferred by D44 (2026-12-16):** document ingestion (CAP-060), AI status
+      updates (CAP-061) and broader proposal kinds wait for the completion
+      gates. The remaining quality fixes (config persistence, per-change
+      selection, before/after rendering) are lower priority than the gate work.
 - [x] **Lookahead / field planning (Aphex-inspired)** — rolling short-interval
       windows derived from the master schedule, weekly work plans with
       owner/promise tracking, a daily diary and huddle briefing, production
@@ -356,6 +425,14 @@ acceptance criteria drive implementation; it does not promise a release date.
       v8) and production tracking (the **Production** view, `Ctrl+9`).
       Research:
       [`docs/research/aphex-integration.md`](docs/research/aphex-integration.md).
+- [ ] **Post-gate expansion queue** (owner order, D44): C1 external references
+      and evidence links → C2 location/zone/element mapping → C3 programme
+      visualisation and 4D export → C4 RFI/variation/defect impact → C5 site
+      diary actuals → C6 procurement and delivery risk → C7 steel/crane/logistics
+      sequencing → C8 tender programme support → C9 quote support → C10 freight
+      load planning (separate module) → C11 enterprise connectors → Rubric
+      integration bundle. Selection is by user demand and maintenance capacity,
+      not by that list.
 
 ### Design audit backlog (PR #90, 2026-11-03 — re-verified 2026-11-12)
 

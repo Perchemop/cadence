@@ -22,6 +22,16 @@ Job: Create and maintain a construction/capital-project schedule — WBS, depend
 
 A free, offline scheduling application that does what professional tools do (CPM scheduling, resources, baselines, EVM) without a subscription, without an account, and without sending project data anywhere. Success means: a planner can open the app, build a schedule, run CPM, assign resources, set baselines, track progress, compute EVM, and export a report — all offline, in a documented SQLite file they control.
 
+Cadence is finished when a planner can build, baseline, update, analyse, exchange and report a defensible construction programme **without another application**. The thirteen completion gates behind that sentence are in [`docs/future-expansion.md`](docs/future-expansion.md) (D44).
+
+## Product Boundary
+
+**Cadence owns** programme logic, timing, resources, progress, cost consequence and schedule evidence: activities, WBS and dependency logic; calendars, constraints and CPM calculations; baselines, forecasts and progress; resources, cost loading and earned value; schedule risk, float erosion and delay scenarios; programme reports and interchange; required-by dates and the schedule consequences of issues, variations and procurement.
+
+**Cadence does not own** PDF markup or drawing measurement, BIM authoring or 3D model creation, accounting or supplier payments, CRM and sales routing, contractual interpretation or legal claim advice, crane lift engineering, or mandatory cloud collaboration.
+
+**Product test:** a feature belongs in Cadence if it improves programme logic, timing, resources, progress, cost consequence or schedule evidence. If it mainly captures drawing evidence, sells work, renders a model, moves money or runs another business process, it belongs elsewhere.
+
 ## Positioning
 
 Three pillars, each a mechanism a neighbouring product could not truthfully copy:
@@ -54,7 +64,7 @@ Rituals: Weekly schedule review, baseline comparison, earned-value review at sta
 - Lookahead/field planning: rolling windows, owner/promise/delay-reason tracking, published snapshots with variance, diary/huddle notes, location clash detection, production tracking
 - Interchange: MSPDI round-trips named calendars and per-activity selections using standard `WeekDays` and non-recurring `Exceptions` (recurring exceptions are ignored); MSPDI WBS remains unsupported; MPX/CSV import WBS and named calendars empty; lossless Cadence JSON preserves WBS and named calendars
 - CLI `--json` output for schedule, audit, comparison (headless, scriptable, AT-friendly)
-- Optional AI integration (off by default): provider seam (OpenAI-compatible, Anthropic, Ollama, Gemini), typed validated proposals, secret-redacting config (API key session-only), command-stack mapping for undoable apply; **Assistant view (tenth tab) landed** — enabling form, request flow, review-before-apply with apply/discard
+- Optional AI integration (off by default, never on the critical path): provider seam (OpenAI-compatible, Anthropic, Ollama, Gemini), typed validated proposals, secret-redacting config (API key session-only), command-stack mapping for undoable apply; **Assistant view (tenth tab) landed** — enabling form, request flow, review-before-apply with apply/discard. Document ingestion (CAP-060) and AI status updates (CAP-061) are deferred until the completion gates are met (D44).
 - Desktop UI (egui): ten keyboard-switchable views (Table, Gantt, Resources, Baselines, Audit, Lookahead, Diary, Production, Calendars, Assistant), virtualised table, dependency drag-to-create, inspector, zoom/pan, column chooser
 - Accessibility: AccessKit via eframe, WCAG AA contrast tests, standard widget labels/roles, Gantt canvas WidgetInfo summary — manual screen-reader passes pending
 - Crash reporting: local panic log, GUI preview, opt-in pre-filled GitHub issue (no embedded token)
@@ -107,6 +117,7 @@ Absences future work must not fabricate:
 3. **Open interchange, not lock-in.** Every format is documented; the lossless JSON is the canonical round-trip.
 4. **Command-centric integrity.** Every mutation is intentional, undoable, and testable.
 5. **Honest about gaps.** Limitations (MPX/CSV calendar loss, AI UI missing, resource curves missing) are documented, not hidden.
+6. **Standalone first.** Rubric integration, enterprise connectors and AI automation wait until the completion gates are met. Every slice must leave Cadence useful with no network, no account and no AI provider (D44).
 
 ## Accessibility & Inclusion
 

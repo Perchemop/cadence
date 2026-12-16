@@ -1,93 +1,151 @@
-# Next Steps: Audit Findings and Implementation Roadmap
+# Next Steps: Completion-Gate Sequencing
 
-## 1. Audit Summary Highlights
+**Status:** current as of 2026-12-16 (D44). This replaces the earlier
+audit-driven plan, which sequenced by feature breadth and put AI document
+understanding and EPS portfolio management first.
 
-### ✅ Completed Audits
-- **Functionality Audit**: Strong parity with MS Project, Primavera P6, and Aphex for core scheduling functionality
-- **Tooling & CI/CD**: All CI/CD workflows passing with required checks and evidence
-- **Shortcuts & Keyboard**: All 10 audit items passed with excellent accessibility implementation
-- **Data Model**: Complete relationships with proper command-to-model mapping
+## Frame
 
-### 🔍 Key Findings
-1. **Lookahead Feature**: Fully implemented with rolling window, owner/promise tracking, and clash detection
-2. **AI Assistant**: Backend complete, UI pending (providers, proposal UI, document integration)
-3. **Accessibility**: WCAG 2.2 AA compliant with full keyboard navigation and screen reader support
-4. **Tooling**: Robust CI/CD pipeline with automated testing and release artifacts
-5. **Data Model**: Complete and consistent with clean-room implementation
+The owner decided on 2026-12-16 (D44) to finish Cadence as a **standalone
+offline construction scheduling application first**. Rubric integration,
+enterprise connectors and AI automation wait until the completion gates are
+met.
 
-### 🚧 Key Gaps Identified
-1. **AI Integration**: Backend complete, UI/UX pending for provider selection and proposal interface
-2. **Document Understanding**: PDF/email/document reading functionality not implemented
-3. **Enterprise Features**: Multi-project, EPS, portfolio management not implemented
-4. **Documentation**: Some research notes require human approval before implementation
+Cadence is finished when a planner can build, baseline, update, analyse,
+exchange and report a defensible construction programme **without another
+application**. The gates are in
+[`docs/future-expansion.md`](docs/future-expansion.md).
 
-## 2. Next Steps by Priority
+**Sequencing rule:** a slice that closes a gate outranks a slice that adds a
+capability nobody has used yet. Every slice must leave Cadence useful with no
+network, no account and no AI provider.
 
-### P0: High Priority (Immediate Next Steps)
-1. **Complete AI Assistant UI**
-   - Implement provider selection UI in settings
-   - Create proposal submission interface
-   - Implement document ingestion pipeline
-   - Add AI status updates in diary entries
+## Gate-by-gate worklist
 
-2. **Document Understanding**
-   - Implement PDF parsing and text extraction
-   - Add email document ingestion
-   - Create document understanding UI components
+### 1. Progress workflow — **in progress (v0.25.0)**
 
-### P1: Medium Priority (Next Milestone)
-1. **Enterprise Features**
-   - Implement multi-project support
-   - Add EPS-style portfolio management
-   - Consider resource leveling enhancements
+- Actual starts, actual finishes, percent complete: present in the model.
+- **Remaining duration: missing from the model** (`grep remaining_duration
+  crates/core/src/model.rs` returns nothing). This is a distinct field from
+  duration and it is what makes "3 of 5 days done" expressible.
+- Inline editing covers only Name and Duration; percent-complete, Start and
+  Finish have no editor, and an invalid value is silently dropped.
+- Settings (density, theme, high contrast, assistant config) never persist
+  across a restart, so the planner re-configures the app every time.
 
-3. **Enhance Audit Tool**
-   - Add Deltek Acumen Fuse diagnostics
-   - Implement ribbon/phase intersection analyzers
-   - Add GAO schedule health score metrics
+### 2. Scheduling correctness — **evidence partial**
 
-### P2: Future Considerations
-1. **Cloud Collaboration**: Consider cloud-based collaboration for multi-user scenarios
-2. **Advanced Analytics**: Implement predictive scheduling and risk analytics
-3. **Mobile Field App**: Consider mobile version for field site superintendents
+- CPM forward/backward pass, float, critical set, cycle detection, constraints,
+  lags and leads have unit and property tests.
+- **Gap:** the tests do not run against *known published schedules* with
+  hand-checked dates. The gate asks for reconciliation against a reference
+  programme, not only internal consistency. A worked example with expected
+  dates (including a lead, a constraint and a calendar exception) would close
+  it.
 
-## 3. Implementation Roadmap
+### 3. Baseline integrity — **evidence partial**
 
-### Phase 1: AI Assistant Completion (2-3 weeks)
-- Implement provider selection UI and configuration persistence
-- Build proposal submission interface with validation
-- Add document ingestion pipeline (PDF/email support)
-- Implement AI status updates in diary entries
+- Baselines are stored as snapshots and the GUI overlays them.
+- **Gap:** no test asserts that a progress update or a forecast change cannot
+  mutate a stored baseline. The property needs an explicit test, because
+  "never rewrite baseline history" is the property a claims scenario and a
+  variation scenario both depend on.
 
-### Phase 2: Document Understanding (3-4 weeks)
-- Implement PDF parsing and extraction pipeline
-- Add email document ingestion capability
-- Create UI components for document review and annotation
-- Implement AI-powered document summarization
+### 4. Resources and earned value — **evidence partial**
 
-### Phase 3: Enterprise Features (6-8 weeks)
-- Implement multi-project support with WBS hierarchy
-- Add EPS-style portfolio management interface
-- Enhance resource leveling algorithms
-- Consider cloud synchronization options
+- EVM metrics (PV, EV, AC, SV, CV, SPI, CPI, EAC, BAC, TCPI, VAC) exist with
+  unit tests.
+- **Gap:** no *worked example* reconciling a cost-loaded programme against
+  hand-computed numbers. Resource curves (time-phased usage by resource) are
+  also missing; only a flat usage table ships.
 
-### Phase 4: Audit Enhancements (4-6 weeks)
-- Add Deltek Acumen Fuse diagnostics integration
-- Implement ribbon/phase intersection analyzers
-- Add GAO schedule health score metrics
-- Enhance forensic comparison capabilities
+### 5. Interchange trust — **partial, documented loss**
 
-## 4. Recommended Next Steps
+- MSPDI round-trips named calendars, per-activity calendar selection and WBS
+  string codes. Lossless JSON preserves WBS and named calendars.
+- **Gap:** MPX and CSV import leave WBS and named calendars empty. The loss is
+  documented but not "reported clearly" at the point of use. A round-trip
+  report that names the fields lost would close the gate.
 
-1. **Review audit summary with client** to confirm priorities
-2. **Get human approval** on research notes requiring approval (docs/research/*.md)
-3. **Begin Phase 1 implementation** of AI Assistant UI
-4. **Schedule weekly review sessions** to track progress against audit findings
+### 6. Project integrity — **partial**
 
-## 5. Key Decisions Needed
+- Schema migrations are in place (currently v12) with migration tests.
+- **Gap:** no backup, recovery or corrupt-file-handling test. A corrupt SQLite
+  file must produce a clear message, not a panic.
 
-1. **AI Integration Priority**: Should AI assistant be prioritized over document understanding?
-2. **Document Understanding Scope**: Should we implement full PDF parsing or limited document types first?
-3. **Enterprise Feature Scope**: Should we focus on multi-project support or EPS-style portfolio management first?
+### 7. Performance — **no budget**
 
-The audit confirms Cadence has strong core functionality with clear paths for enhancement. The application is mature and well-structured, with clear opportunities for future enhancement in AI integration and enterprise features.
+- The hot paths are already careful (cached sorted activity list keyed on
+  `edit_version`, borrowed schedule in table and Gantt, virtualised rows).
+- **Gap:** there is no stated budget and no test. "Large programmes remain
+  responsive on modest hardware" needs a number (activities, relationships)
+  and a measurement.
+
+### 8. Accessibility — **code-level pass done, hands-on pending**
+
+- AccessKit integration, WCAG AA contrast tests for all three themes, keyboard
+  shortcuts, focus rings.
+- **Gap:** manual screen-reader passes (NVDA, Narrator, VoiceOver) are not
+  done, and the per-bar Gantt nodes are not exposed to assistive technology.
+
+### 9. Packaging — **mostly met**
+
+- Four platform artefacts with SHA-256, minisign signatures and a CycloneDX
+  SBOM per release.
+- **Gap:** Windows and macOS artefacts have not been proven on real machines
+  (the Linux ARM64 artefact has).
+
+### 10. Documentation — **incomplete**
+
+- README, CONTRIBUTING, SECURITY, ACCESSIBILITY and `docs/usage.md` exist.
+- **Gap:** no *scheduling method* document (how Cadence schedules, its
+  conventions, its rounding rules) and no single file-format reference
+  naming the preserved and lossy fields per format. Both are prerequisites for
+  a user trusting an exchanged programme.
+
+### 11. Quality — **continuous**
+
+- Formatting, clippy with warnings denied, unit and integration tests, release
+  checks, secret scanning and personal-data scanning. Kept green per release.
+
+### 12. Real use — **not started**
+
+- Needs one complete construction programme built, baselined, updated and
+  reported end to end, with the issues found fed back into the product. This
+  is a human activity with the owner, not an engineering task.
+
+### 13. Standalone value — **met by design**
+
+- No telemetry, no account, no network in the core paths. Every slice must
+  preserve this.
+
+## Current slice
+
+**v0.25.0 — persistence and inline-edit completion.** Closes gate 1
+(progress workflow) and part of gate 8 (settings that stick). Spec:
+[`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](docs/specs/v0.25.0-persistence-inline-edit.spec.md).
+
+## Deferred
+
+Until the gates are met: AI document ingestion and grounded cited Q&A
+(CAP-060), AI status updates (CAP-061), broader proposal kinds, Rubric
+integration, enterprise connectors, location/zone/element mapping and
+everything downstream of it. Full list:
+[`docs/future-expansion.md`](docs/future-expansion.md).
+
+## Order after the current slice
+
+Suggested by gate value, not by owner expansion priority:
+
+1. Remaining duration in the model (gate 1) — it is a model change, so it
+   touches persistence, interchange and the UI.
+2. Baseline immutability test (gate 3) — a test that closes a claim-scenario
+   precondition before C4 exists.
+3. Interchange loss report at the point of use (gate 5).
+4. Backup, recovery and corrupt-file handling (gate 6).
+5. Scheduling method document and file-format reference (gate 10).
+6. Known-schedule worked examples for the CPM engine (gate 2).
+7. Performance budget with a measurement (gate 7).
+8. Resource and EVM worked examples, then resource curves (gate 4).
+9. Real programme end to end (gate 12), with the manual screen-reader passes
+   and the real-machine packaging proofs folded in.
