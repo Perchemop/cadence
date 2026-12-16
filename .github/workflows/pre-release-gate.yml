@@ -42,10 +42,9 @@ jobs:
             --path ${{ github.workspace }} \
             --fail-on high \
             --strict
-        env:
-          # The scanner is read-only, zero-dependency, no network, never runs
-          # project code. Supports --fail-on <severity> and --strict flags for
-          # CI gating (verified upstream commit 40dbe9e, v1.2.10).
+        # The scanner is read-only, zero-dependency, no network, never runs
+        # project code. Supports --fail-on <severity> and --strict flags for
+        # CI gating (verified upstream commit 40dbe9e, v1.2.10).
 
       - name: Verify gitleaks also passes (redundancy)
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
