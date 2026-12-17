@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use cadence_assistant::{
     map_proposal_to_commands, parse_proposal_response, AssistantProvider, HttpProvider,
-    ProposedChange,
+    ProposedChange, Proposal,
 };
 use cadence_commands::{
     AddResourceToActivity, AssignActivityWbs, CaptureBaseline, Command, CommandStack,
@@ -623,6 +623,10 @@ pub struct CadenceApp {
     assistant_model_edit: String,
     /// Edit buffer for assistant base URL (plain String, not Option<String>).
     assistant_base_url_edit: String,
+    /// Edit buffer for assistant provider name (plain String).
+    assistant_provider_edit: String,
+    /// Edit buffer for assistant enabled state.
+    assistant_enabled_edit: bool,
     /// Edit buffer for assistant API key (plain String, not Option<SecretKey>).
     assistant_api_key_edit: String,
     /// Edit buffer for assistant temperature (plain String).
@@ -696,6 +700,8 @@ pub struct CadenceApp {
     show_proposal_review: bool,
     /// The proposal being reviewed (separate from assistant_proposal to allow review without auto-applying).
     review_proposal: Option<cadence_assistant::Proposal>,
+    /// Per-change selection state for partial apply (default all selected).
+    review_selections: Vec<bool>,
     link_predecessor: Option<ActivityId>,
     link_successor: Option<ActivityId>,
     link_type_index: usize,
@@ -1018,8 +1024,10 @@ impl CadenceApp {
             assistant_request_in_progress: false,
             show_proposal_review: false,
             review_proposal: None,
-            assistant_model_edit: global_settings.assistant.model.clone(),
+            assistant_model_edit: global_settings.assistant.model.clone().unwrap_or_default(),
             assistant_base_url_edit: global_settings.assistant.base_url.clone().unwrap_or_default(),
+            assistant_provider_edit: global_settings.assistant.provider_name.clone().unwrap_or_default(),
+            assistant_enabled_edit: global_settings.assistant.enabled,
             assistant_api_key_edit: String::new(), // never persist API key
             assistant_temperature_edit: global_settings.assistant.temperature.to_string(),
             assistant_max_tokens_edit: global_settings.assistant.max_tokens.to_string(),
@@ -1153,6 +1161,11 @@ impl CadenceApp {
         // Take the proposal out to avoid borrowing issues with the closure
         let proposal = self.review_proposal.take();
         if let Some(proposal) = proposal {
+            // Initialize selections if not already done
+            if self.review_selections.len() != proposal.changes.len() {
+                self.review_selections = vec![true; proposal.changes.len()];
+            }
+
             let mut apply = false;
             let mut reject = false;
 
@@ -1163,21 +1176,43 @@ impl CadenceApp {
                 ui.separator();
 
                 for (idx, change) in proposal.changes.iter().enumerate() {
+                    // Ensure selections vector is large enough
+                    if idx >= self.review_selections.len() {
+                        self.review_selections.resize(proposal.changes.len(), true);
+                    }
+
                     ui.group(|ui| {
                         ui.horizontal(|ui| {
+                            // Checkbox for selecting this change
+                            let mut selected = self.review_selections[idx];
+                            ui.checkbox(&mut selected, "");
+                            self.review_selections[idx] = selected;
                             ui.strong(format!("{}.", idx + 1));
                             ui.label(Self::describe_change(change));
                         });
                         ui.add_space(4.0);
                         ui.label(change.rationale().to_string());
+                        ui.add_space(4.0);
+                        // Show before/after values
+                        self.render_change_diff(ui, change);
                     });
                     ui.add_space(8.0);
                 }
 
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Accept and Apply").clicked() {
+                    if ui.button("Apply Selected").clicked() {
                         apply = true;
+                    }
+                    if ui.button("Select All").clicked() {
+                        for s in &mut self.review_selections {
+                            *s = true;
+                        }
+                    }
+                    if ui.button("Deselect All").clicked() {
+                        for s in &mut self.review_selections {
+                            *s = false;
+                        }
                     }
                     if ui.button("Reject").clicked() {
                         reject = true;
@@ -1191,10 +1226,48 @@ impl CadenceApp {
                 self.apply_reviewed_proposal();
             } else if reject {
                 self.show_proposal_review = false;
+                self.review_selections.clear();
                 // proposal is dropped here
             } else {
                 // Put the proposal back if neither action taken
                 self.review_proposal = Some(proposal);
+            }
+        }
+    }
+
+    /// Render the before/after diff for a proposed change.
+    fn render_change_diff(&mut self, ui: &mut Ui, change: &ProposedChange) {
+        use egui::RichText;
+        let palette = design::palette(self.variant);
+
+        match change {
+            ProposedChange::CreateActivity { name, duration_days, .. } => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Create:").weak());
+                    ui.label(RichText::new(format!("{} ({} days)", name, duration_days)).color(palette.ok));
+                });
+            }
+            ProposedChange::CreateRelationship { predecessor, successor, .. } => {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Link:").weak());
+                    ui.label(RichText::new(format!("{} -> {}", predecessor, successor)).color(palette.warn));
+                });
+            }
+            ProposedChange::SetActivityDuration { activity, duration_days, .. } => {
+                // Get current duration for before/after
+                let current = self.project.activity(*activity).map(|a| a.duration_days).unwrap_or(0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Duration:").weak());
+                    ui.label(RichText::new(format!("{}: {} -> {} days", activity, current, duration_days)).color(palette.accent));
+                });
+            }
+            ProposedChange::SetActivityProgress { activity, percent, .. } => {
+                // Get current progress for before/after
+                let current = self.project.activity(*activity).map(|a| a.percent_complete).unwrap_or(0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Progress:").weak());
+                    ui.label(RichText::new(format!("{}: {}% -> {}%", activity, current, percent)).color(palette.accent));
+                });
             }
         }
     }
@@ -1214,7 +1287,7 @@ impl CadenceApp {
                 successor,
                 ..
             } => {
-                format!("Link {} → {}", predecessor, successor)
+                format!("Link {} -> {}", predecessor, successor)
             }
             ProposedChange::SetActivityDuration {
                 activity,
@@ -1234,10 +1307,30 @@ impl CadenceApp {
         }
     }
 
-    /// Apply the reviewed proposal by converting to commands.
+    /// Apply the reviewed proposal by converting to commands (only selected changes).
     fn apply_reviewed_proposal(&mut self) {
         if let Some(proposal) = self.review_proposal.take() {
-            match map_proposal_to_commands(&self.project, &proposal) {
+            // Filter changes by selection
+            let selected_changes: Vec<ProposedChange> = proposal
+                .changes
+                .into_iter()
+                .zip(self.review_selections.iter())
+                .filter_map(|(change, &selected)| if selected { Some(change) } else { None })
+                .collect();
+
+            if selected_changes.is_empty() {
+                self.set_status("No changes selected for application.");
+                self.show_proposal_review = false;
+                self.review_selections.clear();
+                return;
+            }
+
+            let filtered_proposal = cadence_assistant::Proposal {
+                prose: proposal.prose,
+                changes: selected_changes,
+            };
+
+            match map_proposal_to_commands(&self.project, &filtered_proposal) {
                 Ok(commands) => {
                     let mut success = true;
                     for cmd in commands {
@@ -1248,9 +1341,9 @@ impl CadenceApp {
                     }
                     if success {
                         self.recompute();
-                        self.set_status("Proposal applied successfully.");
+                        self.set_status("Selected changes applied successfully.");
                     } else {
-                        self.set_status("Failed to apply proposal.");
+                        self.set_status("Failed to apply selected changes.");
                     }
                 }
                 Err(e) => {
@@ -1258,6 +1351,7 @@ impl CadenceApp {
                 }
             }
             self.show_proposal_review = false;
+            self.review_selections.clear();
         }
     }
 
@@ -6945,8 +7039,10 @@ impl CadenceApp {
             ViewMode::Assistant => {
                 egui::CentralPanel::default().show(ui, |ui| {
                     // Sync edit buffers to config fields before checking configured state
+                    self.assistant_config.enabled = self.assistant_enabled_edit;
+                    self.assistant_config.provider_name = if self.assistant_provider_edit.is_empty() { None } else { Some(self.assistant_provider_edit.clone()) };
                     self.assistant_config.model = Some(self.assistant_model_edit.clone());
-                    self.assistant_config.base_url = Some(self.assistant_base_url_edit.clone());
+                    self.assistant_config.base_url = if self.assistant_base_url_edit.is_empty() { None } else { Some(self.assistant_base_url_edit.clone()) };
                     self.assistant_config.temperature = self.assistant_temperature_edit.parse().unwrap_or(0.2);
                     self.assistant_config.max_tokens = self.assistant_max_tokens_edit.parse().unwrap_or(2000);
                     self.assistant_config.api_key = {
@@ -6959,6 +7055,8 @@ impl CadenceApp {
                     };
                     // Persist assistant config to global settings
                     self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                        enabled: self.assistant_config.enabled,
+                        provider_name: self.assistant_config.provider_name.clone(),
                         model: self.assistant_config.model.clone().unwrap_or_default(),
                         base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
                         api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
@@ -6974,32 +7072,32 @@ impl CadenceApp {
                         ui.label("until you configure a provider and press Request proposal");
                         ui.separator();
                         ui.group(|ui| {
-                            ui.checkbox(&mut self.assistant_config.enabled, "Enable assistant");
+                            ui.checkbox(&mut self.assistant_enabled_edit, "Enable assistant");
                             ui.add_space(4.0);
                             let provider_label = ui.label("Provider:");
                             egui::ComboBox::from_id_salt("assistant_provider")
                                 .selected_text(
-                                    self.assistant_config.provider_name.as_deref().unwrap_or(""),
+                                    self.assistant_provider_edit.clone(),
                                 )
                                 .show_ui(ui, |ui| {
                                     ui.selectable_value(
-                                        &mut self.assistant_config.provider_name,
-                                        Some("openai".to_owned()),
+                                        &mut self.assistant_provider_edit,
+                                        "openai".to_owned(),
                                         "OpenAI",
                                     );
                                     ui.selectable_value(
-                                        &mut self.assistant_config.provider_name,
-                                        Some("anthropic".to_owned()),
+                                        &mut self.assistant_provider_edit,
+                                        "anthropic".to_owned(),
                                         "Anthropic",
                                     );
                                     ui.selectable_value(
-                                        &mut self.assistant_config.provider_name,
-                                        Some("ollama".to_owned()),
+                                        &mut self.assistant_provider_edit,
+                                        "ollama".to_owned(),
                                         "Ollama",
                                     );
                                     ui.selectable_value(
-                                        &mut self.assistant_config.provider_name,
-                                        Some("gemini".to_owned()),
+                                        &mut self.assistant_provider_edit,
+                                        "gemini".to_owned(),
                                         "Gemini",
                                     );
                                 })
@@ -7100,7 +7198,7 @@ impl CadenceApp {
                     ui.separator();
                     ui.group(|ui| {
                         ui.label("Configuration:");
-                        ui.checkbox(&mut self.assistant_config.enabled, "Enable assistant");
+                        ui.checkbox(&mut self.assistant_enabled_edit, "Enable assistant");
                         ui.add_space(4.0);
                         ui.label("Temperature (0.0-1.0):");
                         let temp_label = ui.label("Temperature");
@@ -7118,8 +7216,15 @@ impl CadenceApp {
                             self.assistant_config.model = None;
                             self.assistant_config.base_url = None;
                             self.assistant_config.api_key = None;
+                            // Also reset edit buffers
+                            self.assistant_enabled_edit = false;
+                            self.assistant_provider_edit.clear();
+                            self.assistant_model_edit.clear();
+                            self.assistant_base_url_edit.clear();
                             // Persist assistant config to global settings
                             self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                                enabled: self.assistant_config.enabled,
+                                provider_name: self.assistant_config.provider_name.clone(),
                                 model: self.assistant_config.model.clone().unwrap_or_default(),
                                 base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
                                 api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
@@ -7136,8 +7241,15 @@ impl CadenceApp {
                         self.assistant_config.model = None;
                         self.assistant_config.base_url = None;
                         self.assistant_config.api_key = None;
+                        // Also reset edit buffers
+                        self.assistant_enabled_edit = false;
+                        self.assistant_provider_edit.clear();
+                        self.assistant_model_edit.clear();
+                        self.assistant_base_url_edit.clear();
                         // Persist assistant config to global settings
                         self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                            enabled: self.assistant_config.enabled,
+                            provider_name: self.assistant_config.provider_name.clone(),
                             model: self.assistant_config.model.clone().unwrap_or_default(),
                             base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
                             api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
