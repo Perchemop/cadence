@@ -1262,3 +1262,13 @@ The one-time signing setup hit two facts worth recording:
   round trips must state their loss, large-programme performance is a budget
   not an aspiration, and no core path may gain a network call, an account or a
   telemetry hook.
+
+## D45 — Pre-release gate: vibecheck and ponytail must pass before tagging (2026-12-16)
+
+- **Context.** A release must pass both vibecheck (secrets/PII scan) and ponytail (slop/conciseness audit) before a tag can be published.
+- **Decision.** The `pre-release-gate.yml` workflow is triggered via `workflow_dispatch` with inputs `tag` and `release_tokens`. The `release.yml` workflow checks for a successful pre-release gate run whose commit is an ancestor of the tag; if not found, tag publishing is blocked.
+- **Gate jobs:**
+  1. **vibecheck** — runs `scripts/vibecheck/scan.mjs` against the whole tree at `--fail-on high --strict`. Passes with 0 findings.
+  2. **ponytail** — runs `scripts/ponytail-audit.sh` enforcing budgets: `#[allow(dead_code)]` max 3, `todo!()/unimplemented!()` max 5, zero-tolerance for TODO/FIXME markers and dbg! macros.
+- **Token metrics injection.** The `release_tokens` input is recorded in `docs/tokens.json` via `scripts/token-ledger.py` and included in release notes as `tokens_this_release` and `overall_tokens_since_commencement`.
+- **Dispatch.** To release tag `vX.Y.Z`: `gh workflow run pre-release-gate.yml -f tag=vX.Y.Z -f release_tokens=<count>`; wait for both jobs to pass; then merge and tag.
