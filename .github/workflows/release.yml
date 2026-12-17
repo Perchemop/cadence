@@ -117,6 +117,37 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the gate check below tests ancestry between the
+          # gated commit and the tag, which needs more than a depth-1 clone.
+          fetch-depth: 0
+
+      - name: Require a successful pre-release gate for the tag (D45)
+        if: ${{ github.ref_type == 'tag' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TAG_SHA="$(git rev-parse "${TAG}^{commit}")"
+          GATED=""
+          # Any successful Pre-Release Gate run whose commit is an ancestor
+          # of the tag counts: the exact tree that passed the gate is part
+          # of what the tag ships. In-progress or failed runs do not count.
+          for SHA in $(gh run list --workflow pre-release-gate.yml --status success -L 50 --json headSha --jq '.[].headSha'); do
+            [ -z "$SHA" ] && continue
+            if git merge-base --is-ancestor "$SHA" "$TAG_SHA"; then
+              GATED="$SHA"
+              break
+            fi
+          done
+          if [ -z "$GATED" ]; then
+            echo "::error::No successful Pre-Release Gate run found for ${TAG}." >&2
+            echo "Run 'gh workflow run pre-release-gate.yml -f tag=${TAG}' and wait for both jobs to pass before publishing (D45)." >&2
+            exit 1
+          fi
+          echo "Pre-release gate passed at ${GATED}, an ancestor of ${TAG_SHA}."
 
       - name: Download all artefacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

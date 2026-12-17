@@ -1,17 +1,22 @@
 name: Pre-Release Gate
 
-# Mandatory pre-release checks (guide §12.1, owner directive 2026-12-16):
-#   1. vibecheck (secrets/PII scan via GitHub) — must pass
-#   2. ponytail (slop/conciseness audit) — must pass
-# Both gates run via gh workflow_dispatch so the CI runner executes the
-# official vibecheck scanner and the ponytail agent. The tag is blocked
-# from publishing until both jobs report success.
+# Mandatory pre-release checks (guide §12.1, owner directive 2026-12-16,
+# D45 in DECISIONS.md):
+#   1. vibecheck — secrets and personal-data scan of the whole tree
+#   2. ponytail  — deterministic slop/conciseness audit
+#
+# Dispatch before tagging:
+#   gh workflow run pre-release-gate.yml -f tag=vX.Y.Z
+#
+# The release workflow refuses to publish a tag unless a successful run of
+# this gate exists whose commit is an ancestor of the tag, so a tag cannot
+# ship without both jobs green on its own history (see release.yml, D45).
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Semver tag to gate (e.g. v0.25.0)"
+        description: "Semver tag this gate run is for (e.g. v0.25.0)"
         required: true
       release_tokens:
         description: "Tokens consumed by this release (measured via scripts/measure-token-usage.py)"
@@ -20,57 +25,43 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   vibecheck:
-    name: Vibecheck (secrets + PII)
+    name: Vibecheck (secrets and personal data)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the tree under review
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Install Node (for vibecheck scanner)
+      - name: Set up Node (the scanner is a zero-dependency .mjs)
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v4
         with:
           node-version: "20"
 
-      - name: Run vibecheck scanner (secrets + PII)
-        run: |
-          node ~/.jcode/skills/vibecheck/scripts/scan.mjs \
-            --path ${{ github.workspace }} \
-            --fail-on high \
-            --strict
-        env:
-          # The scanner is read-only, zero-dependency, no network, never runs
-          # project code. Supports --fail-on <severity> and --strict flags for
-          # CI gating (verified upstream commit 40dbe9e, v1.2.10).
-
-      - name: Verify gitleaks also passes (redundancy)
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run the vendored vibecheck scanner
+        run: node .github/scripts/vibecheck/scan.mjs . --fail-on high --strict
+        # Vendored from ribato22/vibecheck commit 40dbe9e (v1.2.10, MIT),
+        # sha256-verified byte-for-byte at import (ATTRIBUTION.md). The
+        # scanner is read-only, makes no network calls and never runs
+        # project code. --fail-on high fails on any high or critical
+        # finding; --strict also counts "verify" leads as findings.
 
   ponytail:
-    name: Ponytail (slop/conciseness)
+    name: Ponytail (slop and conciseness)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the tree under review
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run ponytail audit
-        run: |
-          # The ponytail skill is installed at ~/.jcode/skills/ponytail/
-          # (adapted from ~/.config/opencode/skill/ponytail + agents/ponytail-agent.md)
-          # Principles: delete first, stdlib wins, no premature abstraction.
-          # This is a placeholder - actual ponytail execution would be via
-          # jcode CLI or a dedicated action once available.
-          echo "Ponytail audit: checking for slop, verbosity, premature abstractions..."
-          # For now, run basic checks that align with ponytail principles
-          if grep -r "TODO\|FIXME\|XXX" --include="*.rs" --include="*.md" | grep -v ".git" | grep -v "target/" | head -20; then
-            echo "::warning::Found TODO/FIXME/XXX markers - consider if these indicate slop"
-          fi
-          echo "Ponytail audit completed"
+      - name: Run the ponytail audit
+        run: bash .github/scripts/ponytail-audit.sh
+        # Deterministic subset of the ponytail review: TODO/FIXME markers,
+        # dbg! macros and commented-out code are zero-tolerance; todo!()
+        # guards and #[allow(dead_code)] carry budgets that only ever move
+        # down. Any hit or budget overrun fails the job.
 
   gate:
     name: Gate result
@@ -78,14 +69,15 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     steps:
-      - name: Check all gates passed
+      - name: Evaluate the gate
+        shell: bash
         run: |
           if [[ "${{ needs.vibecheck.result }}" != "success" ]]; then
-            echo "::error::Vibecheck gate FAILED"
+            echo "::error::Vibecheck gate FAILED" >&2
             exit 1
           fi
           if [[ "${{ needs.ponytail.result }}" != "success" ]]; then
-            echo "::error::Ponytail gate FAILED"
+            echo "::error::Ponytail gate FAILED" >&2
             exit 1
           fi
-          echo "All pre-release gates PASSED"
+          echo "Pre-release gate PASSED: both jobs green."
