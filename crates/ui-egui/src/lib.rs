@@ -640,6 +640,8 @@ pub struct CadenceApp {
     table_editing_cell: Option<(usize, SortKey)>,
     /// Buffer for inline cell editing.
     table_edit_buffer: String,
+    /// Validation error message for the currently edited cell.
+    table_edit_validation: Option<String>,
     /// Row index of the cell being double-clicked (to start editing next frame).
     table_double_click_row: Option<usize>,
     /// Column key of the cell being double-clicked.
@@ -976,6 +978,7 @@ impl CadenceApp {
             duration_buffer: String::new(),
             table_editing_cell: None,
             table_edit_buffer: String::new(),
+            table_edit_validation: None,
             table_double_click_row: None,
             table_double_click_col: None,
             constraint_kind: 0,
@@ -1268,6 +1271,35 @@ impl CadenceApp {
                     ui.label(RichText::new("Progress:").weak());
                     ui.label(RichText::new(format!("{}: {}% -> {}%", activity, current, percent)).color(palette.accent));
                 });
+            }
+        }
+    }
+
+    /// Move the table editing cell to the next/previous editable cell in the same column.
+    fn move_table_edit_cell(&mut self, current_index: usize, direction: i32) {
+        // Find the next/previous row with the same column that can be edited
+        let target_column = self.table_editing_cell.as_ref().map(|(_, col)| *col);
+        if let Some(column) = target_column {
+            let mut next_index = current_index as i32 + direction;
+            let rows = &self.sorted_cache;
+            while next_index >= 0 && (next_index as usize) < rows.len() {
+                let idx = next_index as usize;
+                if idx != current_index {
+                    self.table_editing_cell = Some((idx, column));
+                    // Set the buffer to the current value
+                    let activity = &rows[idx];
+                    self.table_edit_buffer = match column {
+                        SortKey::Name => activity.name.clone(),
+                        SortKey::Duration => activity.original_duration.to_string(),
+                        SortKey::Start => activity.actual_start.map(|d| d.to_string()).unwrap_or_default(),
+                        SortKey::Finish => activity.actual_finish.map(|d| d.to_string()).unwrap_or_default(),
+                        SortKey::Progress => activity.percent_complete.map(|p| (p / 100).to_string()).unwrap_or_else(|| "0".to_string()),
+                        _ => String::new(),
+                    };
+                    self.table_edit_validation = None;
+                    break;
+                }
+                next_index += direction;
             }
         }
     }
@@ -4743,11 +4775,21 @@ impl CadenceApp {
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
-                                                        if response.lost_focus()
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
+                                                        let enter_pressed = response.lost_focus()
                                                             || ui.input(|i| {
                                                                 i.key_pressed(egui::Key::Enter)
-                                                            })
-                                                        {
+                                                            });
+                                                        let tab_pressed = ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        let shift_tab_pressed = ui.input(|i| {
+                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
                                                             let new_name = self
                                                                 .table_edit_buffer
                                                                 .trim()
@@ -4758,12 +4800,20 @@ impl CadenceApp {
                                                                 pending_rename =
                                                                     Some((activity.id, new_name));
                                                             }
+                                                            self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
+                                                            if tab_pressed || shift_tab_pressed {
+                                                                // Move to next/previous editable cell in same column
+                                                                let direction = if shift_tab_pressed { -1 } else { 1 };
+                                                                self.move_table_edit_cell(index, direction);
+                                                            }
                                                         } else if ui.input(|i| {
                                                             i.key_pressed(egui::Key::Escape)
                                                         }) {
                                                             self.table_edit_buffer =
                                                                 activity.name.clone();
                                                             self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
                                                         }
                                                     } else if ui
                                                         .add_sized(
@@ -4781,6 +4831,7 @@ impl CadenceApp {
                                                             Some((index, SortKey::Name));
                                                         self.table_edit_buffer =
                                                             activity.name.clone();
+                                                        self.table_edit_validation = None;
                                                     } else if ui
                                                         .add_sized(
                                                             [widths[col], row_height],
@@ -4830,11 +4881,21 @@ impl CadenceApp {
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
-                                                        if response.lost_focus()
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
+                                                        let enter_pressed = response.lost_focus()
                                                             || ui.input(|i| {
                                                                 i.key_pressed(egui::Key::Enter)
-                                                            })
-                                                        {
+                                                            });
+                                                        let tab_pressed = ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        let shift_tab_pressed = ui.input(|i| {
+                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
                                                             if let Ok(days) = self
                                                                 .table_edit_buffer
                                                                 .trim()
@@ -4847,9 +4908,22 @@ impl CadenceApp {
                                                                 {
                                                                     pending_duration =
                                                                         Some((activity.id, days));
+                                                                } else if days == 0 {
+                                                                    self.table_edit_validation =
+                                                                        Some("Duration must be greater than 0".to_string());
+                                                                }
+                                                            } else {
+                                                                self.table_edit_validation =
+                                                                    Some("Invalid duration format".to_string());
+                                                            }
+                                                            if self.table_edit_validation.is_none() {
+                                                                self.table_editing_cell = None;
+                                                                if tab_pressed || shift_tab_pressed {
+                                                                    // Move to next/previous editable cell in same column
+                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
+                                                                    self.move_table_edit_cell(index, direction);
                                                                 }
                                                             }
-                                                            self.table_editing_cell = None;
                                                         } else if ui.input(|i| {
                                                             i.key_pressed(egui::Key::Escape)
                                                         }) {
@@ -4857,6 +4931,7 @@ impl CadenceApp {
                                                                 .original_duration
                                                                 .to_string();
                                                             self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
                                                         }
                                                     } else {
                                                         if ui
@@ -4877,6 +4952,7 @@ impl CadenceApp {
                                                                 Some((index, SortKey::Duration));
                                                             self.table_edit_buffer =
                                                                 activity.original_duration.to_string();
+                                                            self.table_edit_validation = None;
                                                         }
                                                     }
                                                 }
@@ -4891,6 +4967,10 @@ impl CadenceApp {
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
                                                         if ui
                                                             .add(
                                                                 DatePickerButton::new(
@@ -4907,11 +4987,17 @@ impl CadenceApp {
                                                         {
                                                             // DatePickerButton updates the buffer via its internal mechanism
                                                         }
-                                                        if response.lost_focus()
+                                                        let enter_pressed = response.lost_focus()
                                                             || ui.input(|i| {
                                                                 i.key_pressed(egui::Key::Enter)
-                                                            })
-                                                        {
+                                                            });
+                                                        let tab_pressed = ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        let shift_tab_pressed = ui.input(|i| {
+                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
                                                             if let Some(date) = parse_date(
                                                                 self.table_edit_buffer.trim()
                                                             ) {
@@ -4919,8 +5005,18 @@ impl CadenceApp {
                                                                     pending_actual_start =
                                                                         Some((activity.id, date));
                                                                 }
+                                                            } else if !self.table_edit_buffer.trim().is_empty() {
+                                                                self.table_edit_validation =
+                                                                    Some("Invalid date format (use YYYY-MM-DD)".to_string());
                                                             }
-                                                            self.table_editing_cell = None;
+                                                            if self.table_edit_validation.is_none() {
+                                                                self.table_editing_cell = None;
+                                                                if tab_pressed || shift_tab_pressed {
+                                                                    // Move to next/previous editable cell in same column
+                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
+                                                                    self.move_table_edit_cell(index, direction);
+                                                                }
+                                                            }
                                                         } else if ui.input(|i| {
                                                             i.key_pressed(egui::Key::Escape)
                                                         }) {
@@ -4929,6 +5025,7 @@ impl CadenceApp {
                                                                 .map(|d| d.to_string())
                                                                 .unwrap_or_default();
                                                             self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
                                                         }
                                                     } else {
                                                         if ui
@@ -4952,6 +5049,7 @@ impl CadenceApp {
                                                                     .actual_start
                                                                     .map(|d| d.to_string())
                                                                     .unwrap_or_default();
+                                                            self.table_edit_validation = None;
                                                         }
                                                     }
                                                 }
@@ -4966,6 +5064,10 @@ impl CadenceApp {
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
                                                         if ui
                                                             .add(
                                                                 DatePickerButton::new(
@@ -4982,11 +5084,17 @@ impl CadenceApp {
                                                         {
                                                             // DatePickerButton updates the buffer
                                                         }
-                                                        if response.lost_focus()
+                                                        let enter_pressed = response.lost_focus()
                                                             || ui.input(|i| {
                                                                 i.key_pressed(egui::Key::Enter)
-                                                            })
-                                                        {
+                                                            });
+                                                        let tab_pressed = ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        let shift_tab_pressed = ui.input(|i| {
+                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
                                                             if let Some(date) = parse_date(
                                                                 self.table_edit_buffer.trim()
                                                             ) {
@@ -4994,8 +5102,18 @@ impl CadenceApp {
                                                                     pending_actual_finish =
                                                                         Some((activity.id, date));
                                                                 }
+                                                            } else if !self.table_edit_buffer.trim().is_empty() {
+                                                                self.table_edit_validation =
+                                                                    Some("Invalid date format (use YYYY-MM-DD)".to_string());
                                                             }
-                                                            self.table_editing_cell = None;
+                                                            if self.table_edit_validation.is_none() {
+                                                                self.table_editing_cell = None;
+                                                                if tab_pressed || shift_tab_pressed {
+                                                                    // Move to next/previous editable cell in same column
+                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
+                                                                    self.move_table_edit_cell(index, direction);
+                                                                }
+                                                            }
                                                         } else if ui.input(|i| {
                                                             i.key_pressed(egui::Key::Escape)
                                                         }) {
@@ -5004,6 +5122,7 @@ impl CadenceApp {
                                                                 .map(|d| d.to_string())
                                                                 .unwrap_or_default();
                                                             self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
                                                         }
                                                     } else {
                                                         if ui
@@ -5027,6 +5146,7 @@ impl CadenceApp {
                                                                     .actual_finish
                                                                     .map(|d| d.to_string())
                                                                     .unwrap_or_default();
+                                                            self.table_edit_validation = None;
                                                         }
                                                     }
                                                 }
@@ -5041,11 +5161,21 @@ impl CadenceApp {
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
-                                                        if response.lost_focus()
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
+                                                        let enter_pressed = response.lost_focus()
                                                             || ui.input(|i| {
                                                                 i.key_pressed(egui::Key::Enter)
-                                                            })
-                                                        {
+                                                            });
+                                                        let tab_pressed = ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        let shift_tab_pressed = ui.input(|i| {
+                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
+                                                        });
+                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
                                                             if let Ok(percent) = self
                                                                 .table_edit_buffer
                                                                 .trim()
@@ -5060,9 +5190,22 @@ impl CadenceApp {
                                                                 {
                                                                     pending_progress =
                                                                         Some((activity.id, percent));
+                                                                } else if !(0..=100).contains(&percent) {
+                                                                    self.table_edit_validation =
+                                                                        Some("Progress must be between 0 and 100".to_string());
+                                                                }
+                                                            } else {
+                                                                self.table_edit_validation =
+                                                                    Some("Invalid progress format".to_string());
+                                                            }
+                                                            if self.table_edit_validation.is_none() {
+                                                                self.table_editing_cell = None;
+                                                                if tab_pressed || shift_tab_pressed {
+                                                                    // Move to next/previous editable cell in same column
+                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
+                                                                    self.move_table_edit_cell(index, direction);
                                                                 }
                                                             }
-                                                            self.table_editing_cell = None;
                                                         } else if ui.input(|i| {
                                                             i.key_pressed(egui::Key::Escape)
                                                         }) {
@@ -5071,6 +5214,7 @@ impl CadenceApp {
                                                                 .map(|p| (p / 100).to_string())
                                                                 .unwrap_or_else(|| "0".to_string());
                                                             self.table_editing_cell = None;
+                                                            self.table_edit_validation = None;
                                                         }
                                                     } else {
                                                         let percent_text = activity
@@ -5093,6 +5237,7 @@ impl CadenceApp {
                                                                 .percent_complete
                                                                 .map(|p| (p / 100).to_string())
                                                                 .unwrap_or_else(|| "0".to_string());
+                                                            self.table_edit_validation = None;
                                                         }
                                                     }
                                                 }
