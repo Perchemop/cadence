@@ -60,6 +60,16 @@ impl<'de> Deserialize<'de> for SecretKey {
     }
 }
 
+/// Default temperature for generation (0.2 = mostly deterministic).
+fn default_temperature() -> f32 {
+    0.2
+}
+
+/// Default maximum tokens per response.
+fn default_max_tokens() -> u32 {
+    2000
+}
+
 /// The optional assistant configuration.
 ///
 /// The default is **off**: `enabled` is `false`, so [`AssistantConfig::is_configured`]
@@ -88,6 +98,26 @@ pub struct AssistantConfig {
     /// endpoint — required for OpenAI-compatible servers.
     #[serde(default)]
     pub base_url: Option<String>,
+    /// Temperature for generation (0.0 = deterministic, 1.0 = creative).
+    #[serde(default = "default_temperature")]
+    pub temperature: f32,
+    /// Maximum tokens per response.
+    #[serde(default = "default_max_tokens")]
+    pub max_tokens: u32,
+}
+
+impl Default for AssistantConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider_name: None,
+            api_key: None,
+            model: None,
+            base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
+        }
+    }
 }
 
 /// A trimmed, non-empty view of an optional setting.

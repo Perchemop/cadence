@@ -326,6 +326,27 @@ over-attribution caveat recorded.
 
 ## [Unreleased]
 
+### Added
+- **Pre-release gate: vibecheck and ponytail (D45)** — mandatory `workflow_dispatch` gate run before any tag publish. `pre-release-gate.yml` runs vendored vibecheck scanner (`--fail-on high --strict`) and ponytail audit (TODO/FIXME/XXX/HACK/dbg! zero-tolerance, `todo!()/unimplemented!()` budget 5, `#[allow(dead_code)]` budget 3). `release.yml` blocks tag publish unless a successful gate run is an ancestor of the tag.
+- **Vendored vibecheck scanner** — `ribato22/vibecheck` commit 40dbe9e (v1.2.10, MIT) copied to `.github/scripts/vibecheck/` with `Attribution.md`.
+- **Ponytail audit script** — deterministic subset: `TODO/FIXME/XXX/HACK` markers, `dbg!` macros, commented-out code zero-tolerance; `todo!()/unimplemented!()` and `#[allow(dead_code)]` budgets.
+
+### Changed
+- **D45 recorded in DECISIONS.md** — pre-release gate decision with token metrics injection via `scripts/token-ledger.py` and release notes.
+
+### Fixed
+- **Pre-release gate YAML parse error** — removed empty `env:` block that made workflow invalid.
+
+## [0.25.0] — planned
+
+### Added (planned for v0.25.0 — Persistence & Inline-Edit Completion)
+- **Settings persistence** — theme, density, high-contrast and assistant config survive restart (reads/writes `GlobalSettings` from config directory; `CadenceApp::with_path` no longer hard-codes defaults).
+- **Inline table editing completion** — percent-complete, Start and Finish editable in Activity Table; invalid values rejected with visible error message instead of silent drop.
+- **Assistant review panel — partial apply** — per-change selection checkboxes and before/after rendering for proposed changes (RP-4 requirement).
+
+### Tests (planned)
+- AccessKit assertions for new inline editors and review panel controls.
+
 ## [0.13.0] — 2026-11-15
 
 ### Added

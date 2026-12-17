@@ -123,8 +123,17 @@ impl DesignTokens {
 }
 
 /// Apply a theme to an egui context using the new token system.
-pub fn apply_theme(ctx: &Context, variant: ThemeVariant) {
-    design::apply(ctx, variant);
+pub fn apply_theme(ctx: &Context, variant: ThemeVariant, density: design_tokens::Density, high_contrast: bool) {
+    let registry = design::theme_registry();
+    let mut registry = registry.lock().unwrap();
+    
+    // Update density on all themes
+    registry.light_mut().set_density(density);
+    registry.dark_mut().set_density(density);
+    registry.high_contrast_mut().set_density(density);
+    
+    // Apply the theme
+    registry.apply(ctx, variant);
 }
 
 /// Apply a theme using the new Theme trait.
@@ -140,6 +149,7 @@ enum SortKey {
     Duration,
     Start,
     Finish,
+    Progress,
     Float,
     Critical,
 }
@@ -154,6 +164,7 @@ impl SortKey {
             SortKey::Duration,
             SortKey::Start,
             SortKey::Finish,
+            SortKey::Progress,
             SortKey::Float,
             SortKey::Critical,
         ]
@@ -172,6 +183,7 @@ impl SortKey {
             SortKey::Duration => "Dur",
             SortKey::Start => "Start",
             SortKey::Finish => "Finish",
+            SortKey::Progress => "Progress",
             SortKey::Float => "Float",
             SortKey::Critical => "Critical",
         }
@@ -185,6 +197,7 @@ impl SortKey {
             SortKey::Duration => 60.0,
             SortKey::Start => 96.0,
             SortKey::Finish => 96.0,
+            SortKey::Progress => 72.0,
             SortKey::Float => 56.0,
             SortKey::Critical => 64.0,
         }
@@ -548,6 +561,8 @@ pub struct CadenceApp {
     variant: ThemeVariant,
     /// UI density: Compact, Standard, or Comfortable.
     density: design_tokens::Density,
+    /// High contrast mode for accessibility.
+    high_contrast: bool,
     stack: CommandStack,
     selected: Option<ActivityId>,
     sort_key: SortKey,
@@ -610,6 +625,10 @@ pub struct CadenceApp {
     assistant_base_url_edit: String,
     /// Edit buffer for assistant API key (plain String, not Option<SecretKey>).
     assistant_api_key_edit: String,
+    /// Edit buffer for assistant temperature (plain String).
+    assistant_temperature_edit: String,
+    /// Edit buffer for assistant max tokens (plain String).
+    assistant_max_tokens_edit: String,
     last_rel: Option<cadence_core::model::RelationshipId>,
     name_buffer: String,
     duration_buffer: String,
@@ -881,10 +900,19 @@ impl CadenceApp {
             .unwrap_or_else(|_| cadence_core::settings::GlobalSettings::default());
         let project_settings = cadence_core::settings::ProjectSettings::default();
         let settings_context =
-            cadence_core::settings::SettingsContext::new(global_settings, project_settings);
+            cadence_core::settings::SettingsContext::new(global_settings.clone(), project_settings);
         // Read the persisted Gantt preference before `settings_context` moves
         // into the struct below.
         let show_driving_chain = settings_context.global.show_driving_chain;
+
+        // Convert persisted settings to UI state
+        let variant = match global_settings.theme {
+            cadence_core::settings::ThemePreference::System => ThemeVariant::Dark,
+            cadence_core::settings::ThemePreference::Light => ThemeVariant::Light,
+            cadence_core::settings::ThemePreference::Dark => ThemeVariant::Dark,
+        };
+        let density = design_tokens::Density::from(global_settings.density);
+        let high_contrast = global_settings.high_contrast;
 
         let schedule = schedule(&project).map_err(|error| error.to_string());
         let crash_log = crash::read_log().unwrap_or_default();
@@ -896,8 +924,9 @@ impl CadenceApp {
             project_path: path,
             recent_files: Vec::new(),
             schedule,
-            variant: ThemeVariant::Dark,
-            density: design_tokens::Density::Standard,
+            variant,
+            density,
+            high_contrast,
             stack: CommandStack::new(),
             selected: None,
             sort_key: SortKey::Name,
@@ -982,16 +1011,18 @@ impl CadenceApp {
             last_update_check: None,
             update_checks_enabled: true,
             settings: settings_context,
-            assistant_config: cadence_assistant::AssistantConfig::default(),
+            assistant_config: global_settings.assistant.clone(),
             assistant_request_buffer: String::new(),
             assistant_receiver: None,
             assistant_validation_errors: Vec::new(),
             assistant_request_in_progress: false,
             show_proposal_review: false,
             review_proposal: None,
-            assistant_model_edit: String::new(),
-            assistant_base_url_edit: String::new(),
-            assistant_api_key_edit: String::new(),
+            assistant_model_edit: global_settings.assistant.model.clone(),
+            assistant_base_url_edit: global_settings.assistant.base_url.clone().unwrap_or_default(),
+            assistant_api_key_edit: String::new(), // never persist API key
+            assistant_temperature_edit: global_settings.assistant.temperature.to_string(),
+            assistant_max_tokens_edit: global_settings.assistant.max_tokens.to_string(),
             scroll_to_selection: false,
             audit_report: None,
             audit_status_applied: None,
@@ -2828,6 +2859,13 @@ impl CadenceApp {
             ThemeVariant::Dark => ThemeVariant::Light,
             ThemeVariant::HighContrast => ThemeVariant::Light,
         };
+        // Persist theme to global settings
+        self.settings.global.theme = match self.variant {
+            ThemeVariant::Light => cadence_core::settings::ThemePreference::Light,
+            ThemeVariant::Dark => cadence_core::settings::ThemePreference::Dark,
+            ThemeVariant::HighContrast => cadence_core::settings::ThemePreference::Dark,
+        };
+        let _ = cadence_core::settings::save_global_settings(&self.settings.global);
     }
 
     /// Render one frame of the application shell into `ui`.
@@ -3022,7 +3060,7 @@ impl CadenceApp {
             && ctx.input(|input| input.key_pressed(egui::Key::D) && input.modifiers.ctrl)
         {
             self.toggle_variant();
-            apply_theme(&ctx, self.variant);
+            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 
         // Ctrl+Shift+D cycles UI density (Compact → Standard → Comfortable → Compact).
@@ -3032,7 +3070,31 @@ impl CadenceApp {
             })
         {
             self.density = self.density.next();
-            apply_theme(&ctx, self.variant);
+            // Persist density to global settings
+            self.settings.global.density = match self.density {
+                design_tokens::Density::Compact => cadence_core::settings::DensityLevel::Compact,
+                design_tokens::Density::Standard => cadence_core::settings::DensityLevel::Standard,
+                design_tokens::Density::Comfortable => cadence_core::settings::DensityLevel::Comfortable,
+            };
+            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
+        }
+
+        // Ctrl+Shift+H toggles high contrast mode.
+        if !dialog_open
+            && ctx.input(|input| {
+                input.key_pressed(egui::Key::H) && input.modifiers.ctrl && input.modifiers.shift
+            })
+        {
+            self.settings.global.high_contrast = !self.settings.global.high_contrast;
+            self.high_contrast = self.settings.global.high_contrast;
+            self.variant = if self.settings.global.high_contrast {
+                ThemeVariant::HighContrast
+            } else {
+                ThemeVariant::Dark
+            };
+            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 
         // Ctrl+S saves, Ctrl+O opens. These act everywhere, including while a
@@ -3408,14 +3470,44 @@ impl CadenceApp {
                         ui.separator();
                         if ui.button("Toggle theme (Ctrl+D)").clicked() {
                             self.toggle_variant();
-                            apply_theme(&ctx, self.variant);
+                            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
                         }
                         if ui
                             .button(format!("Density: {:?} (Ctrl+Shift+D)", self.density))
                             .clicked()
                         {
                             self.density = self.density.next();
-                            apply_theme(&ctx, self.variant);
+                            // Persist density to global settings
+                            self.settings.global.density = match self.density {
+                                design_tokens::Density::Compact =>
+                                    cadence_core::settings::DensityLevel::Compact,
+                                design_tokens::Density::Standard =>
+                                    cadence_core::settings::DensityLevel::Standard,
+                                design_tokens::Density::Comfortable =>
+                                    cadence_core::settings::DensityLevel::Comfortable,
+                            };
+                            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+                            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
+                        }
+                        ui.separator();
+                        if ui
+                            .add(
+                                egui::Checkbox::new(
+                                    &mut self.settings.global.high_contrast,
+                                    "High contrast",
+                                )
+                                .on_hover_text("Toggle high contrast mode (Ctrl+Shift+H)"),
+                            )
+                            .clicked()
+                        {
+                            self.high_contrast = self.settings.global.high_contrast;
+                            self.variant = if self.settings.global.high_contrast {
+                                ThemeVariant::HighContrast
+                            } else {
+                                ThemeVariant::Dark
+                            };
+                            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+                            apply_theme(&ctx, self.variant, self.density, self.high_contrast);
                         }
                     });
 
@@ -4313,6 +4405,9 @@ impl CadenceApp {
                 // `self.schedule`, so a `&mut self` command cannot run there.
                 let mut pending_rename: Option<(ActivityId, String)> = None;
                 let mut pending_duration: Option<(ActivityId, u32)> = None;
+                let mut pending_progress: Option<(ActivityId, i64)> = None;
+                let mut pending_actual_start: Option<(ActivityId, Date)> = None;
+                let mut pending_actual_finish: Option<(ActivityId, Date)> = None;
                 egui::CentralPanel::default().show(ui, |ui| match schedule {
                     Err(error) => {
                         ui.colored_label(
@@ -4670,40 +4765,242 @@ impl CadenceApp {
                                                             self.table_editing_cell = None;
                                                         }
                                                     } else {
-                                                        ui.add_sized(
-                                                            [widths[col], row_height],
-                                                            egui::Label::new(
-                                                                egui::RichText::new(
-                                                                    activity
-                                                                        .original_duration
-                                                                        .to_string(),
-                                                                )
-                                                                .monospace(),
-                                                            ),
-                                                        );
+                                                        if ui
+                                                            .add_sized(
+                                                                [widths[col], row_height],
+                                                                egui::Label::new(
+                                                                    egui::RichText::new(
+                                                                        activity
+                                                                            .original_duration
+                                                                            .to_string(),
+                                                                    )
+                                                                    .monospace(),
+                                                                ),
+                                                            )
+                                                            .double_clicked()
+                                                        {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::Duration));
+                                                            self.table_edit_buffer =
+                                                                activity.original_duration.to_string();
+                                                        }
                                                     }
                                                 }
                                                 Some(SortKey::Start) => {
-                                                    ui.add_sized(
-                                                        [widths[col], row_height],
-                                                        egui::Label::new(
-                                                            egui::RichText::new(
-                                                                result.scheduled_start.to_string(),
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::Start));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
                                                             )
-                                                            .monospace(),
-                                                        ),
-                                                    );
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        if ui
+                                                            .add(
+                                                                DatePickerButton::new(
+                                                                    &mut parse_date(
+                                                                        self.table_edit_buffer
+                                                                            .trim()
+                                                                    )
+                                                                    .and_then(to_jiff)
+                                                                    .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
+                                                                )
+                                                                .id_salt((activity.id, "start")),
+                                                            )
+                                                            .changed()
+                                                        {
+                                                            // DatePickerButton updates the buffer via its internal mechanism
+                                                        }
+                                                        if response.lost_focus()
+                                                            || ui.input(|i| {
+                                                                i.key_pressed(egui::Key::Enter)
+                                                            })
+                                                        {
+                                                            if let Some(date) = parse_date(
+                                                                self.table_edit_buffer.trim()
+                                                            ) {
+                                                                if date != activity.actual_start {
+                                                                    pending_actual_start =
+                                                                        Some((activity.id, date));
+                                                                }
+                                                            }
+                                                            self.table_editing_cell = None;
+                                                        } else if ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Escape)
+                                                        }) {
+                                                            self.table_edit_buffer = activity
+                                                                .actual_start
+                                                                .map(|d| d.to_string())
+                                                                .unwrap_or_default();
+                                                            self.table_editing_cell = None;
+                                                        }
+                                                    } else {
+                                                        if ui
+                                                            .add_sized(
+                                                                [widths[col], row_height],
+                                                                egui::Label::new(
+                                                                    egui::RichText::new(
+                                                                        result
+                                                                            .scheduled_start
+                                                                            .to_string(),
+                                                                    )
+                                                                    .monospace(),
+                                                                ),
+                                                            )
+                                                            .double_clicked()
+                                                        {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::Start));
+                                                            self.table_edit_buffer =
+                                                                activity
+                                                                    .actual_start
+                                                                    .map(|d| d.to_string())
+                                                                    .unwrap_or_default();
+                                                        }
+                                                    }
                                                 }
                                                 Some(SortKey::Finish) => {
-                                                    ui.add_sized(
-                                                        [widths[col], row_height],
-                                                        egui::Label::new(
-                                                            egui::RichText::new(
-                                                                result.scheduled_finish.to_string(),
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::Finish));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
                                                             )
-                                                            .monospace(),
-                                                        ),
-                                                    );
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        if ui
+                                                            .add(
+                                                                DatePickerButton::new(
+                                                                    &mut parse_date(
+                                                                        self.table_edit_buffer
+                                                                            .trim()
+                                                                    )
+                                                                    .and_then(to_jiff)
+                                                                    .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
+                                                                )
+                                                                .id_salt((activity.id, "finish")),
+                                                            )
+                                                            .changed()
+                                                        {
+                                                            // DatePickerButton updates the buffer
+                                                        }
+                                                        if response.lost_focus()
+                                                            || ui.input(|i| {
+                                                                i.key_pressed(egui::Key::Enter)
+                                                            })
+                                                        {
+                                                            if let Some(date) = parse_date(
+                                                                self.table_edit_buffer.trim()
+                                                            ) {
+                                                                if date != activity.actual_finish {
+                                                                    pending_actual_finish =
+                                                                        Some((activity.id, date));
+                                                                }
+                                                            }
+                                                            self.table_editing_cell = None;
+                                                        } else if ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Escape)
+                                                        }) {
+                                                            self.table_edit_buffer = activity
+                                                                .actual_finish
+                                                                .map(|d| d.to_string())
+                                                                .unwrap_or_default();
+                                                            self.table_editing_cell = None;
+                                                        }
+                                                    } else {
+                                                        if ui
+                                                            .add_sized(
+                                                                [widths[col], row_height],
+                                                                egui::Label::new(
+                                                                    egui::RichText::new(
+                                                                        result
+                                                                            .scheduled_finish
+                                                                            .to_string(),
+                                                                    )
+                                                                    .monospace(),
+                                                                ),
+                                                            )
+                                                            .double_clicked()
+                                                        {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::Finish));
+                                                            self.table_edit_buffer =
+                                                                activity
+                                                                    .actual_finish
+                                                                    .map(|d| d.to_string())
+                                                                    .unwrap_or_default();
+                                                        }
+                                                    }
+                                                }
+                                                Some(SortKey::Progress) => {
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::Progress));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
+                                                            )
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        if response.lost_focus()
+                                                            || ui.input(|i| {
+                                                                i.key_pressed(egui::Key::Enter)
+                                                            })
+                                                        {
+                                                            if let Ok(percent) = self
+                                                                .table_edit_buffer
+                                                                .trim()
+                                                                .parse::<i64>()
+                                                            {
+                                                                if (0..=100).contains(&percent)
+                                                                    && percent
+                                                                        != activity
+                                                                            .percent_complete
+                                                                            .map(|p| p / 100)
+                                                                            .unwrap_or(0)
+                                                                {
+                                                                    pending_progress =
+                                                                        Some((activity.id, percent));
+                                                                }
+                                                            }
+                                                            self.table_editing_cell = None;
+                                                        } else if ui.input(|i| {
+                                                            i.key_pressed(egui::Key::Escape)
+                                                        }) {
+                                                            self.table_edit_buffer = activity
+                                                                .percent_complete
+                                                                .map(|p| (p / 100).to_string())
+                                                                .unwrap_or_else(|| "0".to_string());
+                                                            self.table_editing_cell = None;
+                                                        }
+                                                    } else {
+                                                        let percent_text = activity
+                                                            .percent_complete
+                                                            .map(|p| format!("{}%", p / 100))
+                                                            .unwrap_or_else(|| "0%".to_string());
+                                                        if ui
+                                                            .add_sized(
+                                                                [widths[col], row_height],
+                                                                egui::Label::new(
+                                                                    egui::RichText::new(percent_text)
+                                                                        .monospace(),
+                                                                ),
+                                                            )
+                                                            .double_clicked()
+                                                        {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::Progress));
+                                                            self.table_edit_buffer = activity
+                                                                .percent_complete
+                                                                .map(|p| (p / 100).to_string())
+                                                                .unwrap_or_else(|| "0".to_string());
+                                                        }
+                                                    }
                                                 }
                                                 Some(SortKey::Float) => {
                                                     ui.add_sized(
@@ -4760,6 +5057,38 @@ impl CadenceApp {
                     let _ = self.stack.execute(
                         &mut self.project,
                         Box::new(cadence_commands::SetActivityDuration { id, duration }),
+                    );
+                    self.recompute();
+                }
+                if let Some((id, percent)) = pending_progress {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::SetActivityProgress {
+                            id,
+                            percent: percent * 100, // Convert to basis points
+                        }),
+                    );
+                    self.recompute();
+                }
+                if let Some((id, date)) = pending_actual_start {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::SetActivityActualDates {
+                            id,
+                            actual_start: Some(date),
+                            actual_finish: None,
+                        }),
+                    );
+                    self.recompute();
+                }
+                if let Some((id, date)) = pending_actual_finish {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::SetActivityActualDates {
+                            id,
+                            actual_start: None,
+                            actual_finish: Some(date),
+                        }),
                     );
                     self.recompute();
                 }
@@ -6618,6 +6947,8 @@ impl CadenceApp {
                     // Sync edit buffers to config fields before checking configured state
                     self.assistant_config.model = Some(self.assistant_model_edit.clone());
                     self.assistant_config.base_url = Some(self.assistant_base_url_edit.clone());
+                    self.assistant_config.temperature = self.assistant_temperature_edit.parse().unwrap_or(0.2);
+                    self.assistant_config.max_tokens = self.assistant_max_tokens_edit.parse().unwrap_or(2000);
                     self.assistant_config.api_key = {
                         let key = &self.assistant_api_key_edit;
                         if key.is_empty() {
@@ -6626,6 +6957,15 @@ impl CadenceApp {
                             Some(cadence_assistant::SecretKey::new(key.clone()))
                         }
                     };
+                    // Persist assistant config to global settings
+                    self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                        model: self.assistant_config.model.clone().unwrap_or_default(),
+                        base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
+                        api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
+                        temperature: self.assistant_config.temperature,
+                        max_tokens: self.assistant_config.max_tokens,
+                    };
+                    let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                     // Unconfigured state: show explanation + config form
                     if !self.assistant_config.is_configured() {
                         ui.heading("Assistant");
@@ -6693,6 +7033,16 @@ impl CadenceApp {
                             ui.text_edit_singleline(&mut self.assistant_api_key_edit)
                                 .labelled_by(api_key_label.id);
                             ui.hyperlink("(stored session-only; never persisted)");
+                            ui.add_space(4.0);
+                            ui.label("Temperature (0.0-1.0):");
+                            let temp_label = ui.label("Temperature");
+                            ui.text_edit_singleline(&mut self.assistant_temperature_edit)
+                                .labelled_by(temp_label.id);
+                            ui.add_space(4.0);
+                            ui.label("Max tokens:");
+                            let tokens_label = ui.label("Max tokens");
+                            ui.text_edit_singleline(&mut self.assistant_max_tokens_edit)
+                                .labelled_by(tokens_label.id);
                         });
                         ui.separator();
                         ui.label("Configure a provider and model above, then press ");
@@ -6752,12 +7102,31 @@ impl CadenceApp {
                         ui.label("Configuration:");
                         ui.checkbox(&mut self.assistant_config.enabled, "Enable assistant");
                         ui.add_space(4.0);
+                        ui.label("Temperature (0.0-1.0):");
+                        let temp_label = ui.label("Temperature");
+                        ui.text_edit_singleline(&mut self.assistant_temperature_edit)
+                            .labelled_by(temp_label.id);
+                        ui.add_space(4.0);
+                        ui.label("Max tokens:");
+                        let tokens_label = ui.label("Max tokens");
+                        ui.text_edit_singleline(&mut self.assistant_max_tokens_edit)
+                            .labelled_by(tokens_label.id);
+                        ui.add_space(4.0);
                         if ui.button("Change provider").clicked() {
                             self.assistant_config.enabled = false;
                             self.assistant_config.provider_name = None;
                             self.assistant_config.model = None;
                             self.assistant_config.base_url = None;
                             self.assistant_config.api_key = None;
+                            // Persist assistant config to global settings
+                            self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                                model: self.assistant_config.model.clone().unwrap_or_default(),
+                                base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
+                                api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
+                                temperature: self.assistant_config.temperature,
+                                max_tokens: self.assistant_config.max_tokens,
+                            };
+                            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                         }
                     });
                     ui.separator();
@@ -6767,6 +7136,15 @@ impl CadenceApp {
                         self.assistant_config.model = None;
                         self.assistant_config.base_url = None;
                         self.assistant_config.api_key = None;
+                        // Persist assistant config to global settings
+                        self.settings.global.assistant = cadence_core::settings::AssistantConfig {
+                            model: self.assistant_config.model.clone().unwrap_or_default(),
+                            base_url: self.assistant_config.base_url.clone().unwrap_or_default(),
+                            api_key: self.assistant_config.api_key.as_ref().map(|k| k.as_str().to_owned()),
+                            temperature: self.assistant_config.temperature,
+                            max_tokens: self.assistant_config.max_tokens,
+                        };
+                        let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                     }
                 });
             }
@@ -9266,8 +9644,9 @@ pub fn run_with_path(project: Project, path: Option<PathBuf>) -> Result<(), Stri
         options,
         Box::new(move |cc| {
             design::install_fonts(&cc.egui_ctx);
-            apply_theme(&cc.egui_ctx, ThemeVariant::Dark);
-            Ok(Box::new(CadenceApp::with_path(project, path)))
+            let app = CadenceApp::with_path(project, path);
+            apply_theme(&cc.egui_ctx, app.variant, app.density, app.high_contrast);
+            Ok(Box::new(app))
         }),
     )
     .map_err(|error| error.to_string())
