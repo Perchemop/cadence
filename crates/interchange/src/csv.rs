@@ -48,7 +48,7 @@ use crate::{
 };
 
 /// The columns Cadence writes, in order.
-const HEADER: [&str; 14] = [
+const HEADER: [&str; 15] = [
     "ID",
     "Name",
     "Duration",
@@ -63,6 +63,7 @@ const HEADER: [&str; 14] = [
     "Actual cost",
     "Scheduled start",
     "Scheduled finish",
+    "Remaining duration",
 ];
 
 /// One activity parsed from a CSV row.
@@ -77,6 +78,7 @@ struct Row {
     budget: Option<i64>,
     cost: Option<i64>,
     scheduled_start: Option<Date>,
+    remaining_duration: Option<u32>,
     resources: Vec<String>,
     predecessors: Vec<(u64, LinkType, i64)>,
 }
@@ -111,6 +113,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     let budget_column = column("Budget at completion");
     let cost_column = column("Actual cost");
     let scheduled_start_column = column("Scheduled start");
+    let remaining_duration_column = column("Remaining duration");
 
     let mut activities = Vec::new();
     for (line, record) in rows.iter().enumerate().skip(1) {
@@ -167,6 +170,8 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         let actual_start = text(actual_start_column).and_then(parse_date);
         let actual_finish = text(actual_finish_column).and_then(parse_date);
         let scheduled_start = text(scheduled_start_column).and_then(parse_date);
+        let remaining_duration = text(remaining_duration_column)
+            .and_then(|value| value.parse::<u32>().ok());
 
         let resources = text(resources_column)
             .map(|value| split_escaped(value, ';'))
@@ -193,6 +198,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             budget,
             cost,
             scheduled_start,
+            remaining_duration,
             resources,
             predecessors,
         });
@@ -224,6 +230,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         activity.actual_cost = row.cost;
         activity.actual_start = row.actual_start;
         activity.actual_finish = row.actual_finish;
+        activity.remaining_duration = row.remaining_duration;
         project.activities.push(activity);
     }
 
@@ -337,6 +344,10 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
                 .unwrap_or_default(),
             result
                 .map(|result| result.scheduled_finish.to_string())
+                .unwrap_or_default(),
+            activity
+                .remaining_duration
+                .map(|d| d.to_string())
                 .unwrap_or_default(),
         ]);
     }

@@ -27,7 +27,7 @@ use thiserror::Error;
 use time::{Date, Month};
 
 /// Project-file schema version written by this build.
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 const SCHEMA: &str = r#"
 CREATE TABLE project (
@@ -89,6 +89,7 @@ CREATE TABLE activities (
     promised INTEGER NOT NULL DEFAULT 0,
     delay_reason TEXT,
     location TEXT,
+    remaining_duration INTEGER,
     position   INTEGER NOT NULL
 );
 
@@ -707,6 +708,16 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
             transaction.commit()?;
             Ok(())
         }
+        12 => {
+            // Version 13 adds remaining_duration column to activities for progress tracking.
+            let transaction = connection.unchecked_transaction()?;
+            transaction.execute_batch(
+                "ALTER TABLE activities ADD COLUMN remaining_duration INTEGER;
+                 PRAGMA user_version = 13;",
+            )?;
+            transaction.commit()?;
+            Ok(())
+        }
         SCHEMA_VERSION => Ok(()),
         found => Err(PersistenceError::UnsupportedVersion {
             found,
@@ -728,6 +739,14 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         transaction.execute_batch(
             "ALTER TABLE wbs_nodes ADD COLUMN external_code TEXT;
              PRAGMA user_version = 12;",
+        )?;
+        transaction.commit()?;
+    }
+    if migrated == 12 {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute_batch(
+            "ALTER TABLE activities ADD COLUMN remaining_duration INTEGER;
+             PRAGMA user_version = 13;",
         )?;
         transaction.commit()?;
     }
@@ -918,11 +937,12 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
     for (position, activity) in project.activities.iter().enumerate() {
         let constraint_date = activity.constraint.date().map(|date| date.to_string());
         transaction.execute(
+        transaction.execute(
             "INSERT INTO activities
                 (id, name, duration, wbs_id, calendar_id, constraint_kind, constraint_date,
                  budget_at_completion, actual_cost, percent_complete, actual_start,
-                 actual_finish, owner, promised, delay_reason, location, position)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                 actual_finish, owner, promised, delay_reason, location, remaining_duration, position)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
             params![
                 to_sql_id(activity.id.0, "activity")?,
                 activity.name,
@@ -946,7 +966,10 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
                 activity.promised,
                 activity.delay_reason,
                 activity.location,
+                activity.remaining_duration,
                 position as i64,
+            ],
+        )?
             ],
         )?;
     }
@@ -1408,7 +1431,7 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         connection,
         "SELECT id, name, duration, wbs_id, calendar_id, constraint_kind, constraint_date,
                 budget_at_completion, actual_cost, percent_complete, actual_start, actual_finish,
-                owner, promised, delay_reason, location
+                owner, promised, delay_reason, location, remaining_duration
          FROM activities ORDER BY position",
         |row| {
             Ok((
@@ -1428,6 +1451,7 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
                 row.get::<_, i64>(13)?,
                 row.get::<_, Option<String>>(14)?,
                 row.get::<_, Option<String>>(15)?,
+                row.get::<_, Option<i64>>(16)?,
             ))
         },
     )?;
@@ -1450,6 +1474,7 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         promised,
         delay_reason,
         location,
+        remaining_duration,
     ) in rows
     {
         let duration = u32::try_from(duration).map_err(|_| {
@@ -1458,10 +1483,10 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         let constraint_date = constraint_date
             .map(|value| parse_date(&value))
             .transpose()?;
-        let constraint =
+        let constraint = 
             Constraint::from_parts(&constraint_code, constraint_date).ok_or_else(|| {
                 PersistenceError::InvalidData(format!(
-                    "activity {id} has invalid constraint \"{constraint_code}\""
+                    "activity {id} has invalid constraint "{constraint_code}""
                 ))
             })?;
         let mut activity = Activity::new(ActivityId(from_sql_id(id, "activity")?), name, duration);
@@ -1481,6 +1506,7 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         activity.promised = promised != 0;
         activity.delay_reason = delay_reason;
         activity.location = location;
+        activity.remaining_duration = remaining_duration.map(|v| u32::try_from(v).unwrap());
         activities.push(activity);
     }
     Ok(activities)
