@@ -3198,11 +3198,18 @@ impl CadenceApp {
             self.density = self.density.next();
             // Persist density to global settings
             self.settings.global.density = match self.density {
-                design_tokens::Density::Compact => cadence_core::settings::DensityLevel::Compact,
-                design_tokens::Density::Standard => cadence_core::settings::DensityLevel::Standard,
-                design_tokens::Density::Comfortable => cadence_core::settings::DensityLevel::Comfortable,
+                design_tokens::Density::Compact => {
+                    cadence_core::settings::DensityLevel::Compact
+                }
+                design_tokens::Density::Standard => {
+                    cadence_core::settings::DensityLevel::Standard
+                }
+                design_tokens::Density::Comfortable => {
+                    cadence_core::settings::DensityLevel::Comfortable
+                }
             };
-            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+            let _ =
+                cadence_core::settings::save_global_settings(&self.settings.global);
             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 
@@ -3219,7 +3226,8 @@ impl CadenceApp {
             } else {
                 ThemeVariant::Dark
             };
-            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+            let _ =
+                cadence_core::settings::save_global_settings(&self.settings.global);
             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 
@@ -3605,14 +3613,18 @@ impl CadenceApp {
                             self.density = self.density.next();
                             // Persist density to global settings
                             self.settings.global.density = match self.density {
-                                design_tokens::Density::Compact =>
-                                    cadence_core::settings::DensityLevel::Compact,
-                                design_tokens::Density::Standard =>
-                                    cadence_core::settings::DensityLevel::Standard,
-                                design_tokens::Density::Comfortable =>
-                                    cadence_core::settings::DensityLevel::Comfortable,
+                                design_tokens::Density::Compact => {
+                                    cadence_core::settings::DensityLevel::Compact
+                                }
+                                design_tokens::Density::Standard => {
+                                    cadence_core::settings::DensityLevel::Standard
+                                }
+                                design_tokens::Density::Comfortable => {
+                                    cadence_core::settings::DensityLevel::Comfortable
+                                }
                             };
-                            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+                            let _ =
+                                cadence_core::settings::save_global_settings(&self.settings.global);
                             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
                         }
                         ui.separator();
@@ -3632,7 +3644,8 @@ impl CadenceApp {
                             } else {
                                 ThemeVariant::Dark
                             };
-                            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+                            let _ =
+                                cadence_core::settings::save_global_settings(&self.settings.global);
                             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
                         }
                     });
