@@ -147,6 +147,7 @@ enum SortKey {
     Name,
     Wbs,
     Duration,
+    RemainingDuration,
     Start,
     Finish,
     Progress,
@@ -162,6 +163,7 @@ impl SortKey {
             SortKey::Name,
             SortKey::Wbs,
             SortKey::Duration,
+            SortKey::RemainingDuration,
             SortKey::Start,
             SortKey::Finish,
             SortKey::Progress,
@@ -181,6 +183,7 @@ impl SortKey {
             SortKey::Name => "Activity",
             SortKey::Wbs => "WBS",
             SortKey::Duration => "Dur",
+            SortKey::RemainingDuration => "Rem Dur",
             SortKey::Start => "Start",
             SortKey::Finish => "Finish",
             SortKey::Progress => "Progress",
@@ -195,6 +198,7 @@ impl SortKey {
             SortKey::Name => 0.0,
             SortKey::Wbs => 120.0,
             SortKey::Duration => 60.0,
+            SortKey::RemainingDuration => 72.0,
             SortKey::Start => 96.0,
             SortKey::Finish => 96.0,
             SortKey::Progress => 72.0,
@@ -4589,6 +4593,7 @@ impl CadenceApp {
                 // `self.schedule`, so a `&mut self` command cannot run there.
                 let mut pending_rename: Option<(ActivityId, String)> = None;
                 let mut pending_duration: Option<(ActivityId, u32)> = None;
+                let mut pending_remaining_duration: Option<(ActivityId, Option<u32>)> = None;
                 let mut pending_progress: Option<(ActivityId, i64)> = None;
                 let mut pending_actual_start: Option<(ActivityId, Date)> = None;
                 let mut pending_actual_finish: Option<(ActivityId, Date)> = None;
@@ -4969,6 +4974,72 @@ impl CadenceApp {
                                                         }
                                                     }
                                                 }
+                                                Some(SortKey::RemainingDuration) => {
+                                                    let is_editing = self.table_editing_cell
+                                                        == Some((index, SortKey::RemainingDuration));
+                                                    if is_editing {
+                                                        let response = ui.add_sized(
+                                                            [widths[col], row_height],
+                                                            egui::TextEdit::singleline(
+                                                                &mut self.table_edit_buffer,
+                                                            )
+                                                            .desired_width(widths[col]),
+                                                        );
+                                                        // Show validation error if any
+                                                        if let Some(ref error) = self.table_edit_validation {
+                                                            ui.colored_label(ui.visuals().error_fg_color, error);
+                                                        }
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_remaining = activity.remaining_duration;
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            let trimmed = value.trim();
+                                                            if trimmed.is_empty() {
+                                                                // Empty input clears the field
+                                                                if original_remaining.is_some() {
+                                                                    pending_remaining_duration = Some((activity_id, None));
+                                                                }
+                                                                Ok(())
+                                                            } else if let Ok(days) = trimmed.parse::<u32>() {
+                                                                if days != original_remaining.unwrap_or(0) {
+                                                                    pending_remaining_duration = Some((activity_id, Some(days)));
+                                                                }
+                                                                Ok(())
+                                                            } else {
+                                                                Err("Invalid number format".to_string())
+                                                            }
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_remaining
+                                                                .map(|d| d.to_string())
+                                                                .unwrap_or_default();
+                                                        }
+                                                    } else {
+                                                        let remaining_text = activity
+                                                            .remaining_duration
+                                                            .map(|d| d.to_string())
+                                                            .unwrap_or_else(|| "—".to_string());
+                                                        if ui
+                                                            .add_sized(
+                                                                [widths[col], row_height],
+                                                                egui::Label::new(
+                                                                    egui::RichText::new(remaining_text)
+                                                                        .monospace(),
+                                                                ),
+                                                            )
+                                                            .double_clicked()
+                                                        {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::RemainingDuration));
+                                                            self.table_edit_buffer = activity
+                                                                .remaining_duration
+                                                                .map(|d| d.to_string())
+                                                                .unwrap_or_default();
+                                                            self.table_edit_validation = None;
+                                                        }
+                                                    }
+                                                }
                                                 Some(SortKey::Start) => {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Start));
@@ -5248,6 +5319,16 @@ impl CadenceApp {
                         Box::new(cadence_commands::SetActivityProgress {
                             id,
                             percent: percent * 100, // Convert to basis points
+                        }),
+                    );
+                    self.recompute();
+                }
+                if let Some((id, remaining_duration)) = pending_remaining_duration {
+                    let _ = self.stack.execute(
+                        &mut self.project,
+                        Box::new(cadence_commands::SetActivityRemainingDuration {
+                            id,
+                            remaining_duration,
                         }),
                     );
                     self.recompute();
