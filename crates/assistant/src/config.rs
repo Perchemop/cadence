@@ -76,7 +76,7 @@ fn default_max_tokens() -> u32 {
 /// returns `false` regardless of the other fields. The UI must hide the
 /// assistant feature until the user explicitly enables it and configures a
 /// provider, a model and — for hosted providers — an API key.
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AssistantConfig {
     /// Whether the assistant feature is active at all.
     pub enabled: bool,
