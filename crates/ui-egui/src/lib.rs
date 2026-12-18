@@ -21,7 +21,7 @@ use cadence_commands::{
     RemoveResourceFromActivity, RenameActivity, RenameCalendar, RenameResource,
     SetActivityActualCost, SetActivityActualDates, SetActivityBudget, SetActivityCalendar,
     SetActivityConstraint, SetActivityDuration, SetActivityLocation, SetActivityOwner,
-    SetActivityProgress, SetActivityPromise, SetCalendarDefinition, SetRelationshipLag,
+    SetActivityProgress, SetActivityPromise, SetActivityRemainingDuration, SetCalendarDefinition, SetRelationshipLag,
     SetRelationshipType, SetResourceCapacity, SetResourceKind,
 };
 use cadence_commands::{

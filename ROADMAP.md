@@ -13,6 +13,8 @@ where CI cannot see it).
 
 
 
+**v0.26.0 — remaining duration in the model.** 🔄 **IN PROGRESS**
+
 **v0.25.0 — persistence and inline-edit completion.** ✅ **COMPLETED 2026-12-18**
 
 

@@ -121,6 +121,10 @@ network, no account and no AI provider.
 
 ## Current slice
 
+**v0.26.0 — remaining duration in the model.** Closes gate 1
+(progress workflow: remaining duration field). Spec:
+[`docs/specs/v0.26.0-remaining-duration.spec.md`](docs/specs/v0.26.0-remaining-duration.spec.md).
+
 **v0.25.0 — persistence and inline-edit completion.** Closes gate 1
 (progress workflow) and part of gate 8 (settings that stick). Spec:
 [`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](docs/specs/v0.25.0-persistence-inline-edit.spec.md).
@@ -137,15 +141,13 @@ everything downstream of it. Full list:
 
 Suggested by gate value, not by owner expansion priority:
 
-1. Remaining duration in the model (gate 1) — it is a model change, so it
-   touches persistence, interchange and the UI.
-2. Baseline immutability test (gate 3) — a test that closes a claim-scenario
+1. Baseline immutability test (gate 3) — a test that closes a claim-scenario
    precondition before C4 exists.
-3. Interchange loss report at the point of use (gate 5).
-4. Backup, recovery and corrupt-file handling (gate 6).
-5. Scheduling method document and file-format reference (gate 10).
-6. Known-schedule worked examples for the CPM engine (gate 2).
-7. Performance budget with a measurement (gate 7).
-8. Resource and EVM worked examples, then resource curves (gate 4).
-9. Real programme end to end (gate 12), with the manual screen-reader passes
+2. Interchange loss report at the point of use (gate 5).
+3. Backup, recovery and corrupt-file handling (gate 6).
+4. Scheduling method document and file-format reference (gate 10).
+5. Known-schedule worked examples for the CPM engine (gate 2).
+6. Performance budget with a measurement (gate 7).
+7. Resource and EVM worked examples, then resource curves (gate 4).
+8. Real programme end to end (gate 12), with the manual screen-reader passes
    and the real-machine packaging proofs folded in.
