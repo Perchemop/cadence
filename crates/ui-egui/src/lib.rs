@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use cadence_assistant::{
     map_proposal_to_commands, parse_proposal_response, AssistantProvider, HttpProvider,
-    ProposedChange, Proposal,
+    ProposedChange,
 };
 use cadence_commands::{
     AddResourceToActivity, AssignActivityWbs, CaptureBaseline, Command, CommandStack,

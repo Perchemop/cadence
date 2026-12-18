@@ -261,6 +261,10 @@ impl Theme for LightThemeImpl {
         self.inner.density()
     }
 
+    fn set_density(&mut self, density: Density) {
+        self.inner.set_density(density);
+    }
+
     fn radius(&self) -> &RadiusSet {
         self.inner.radius()
     }
@@ -303,6 +307,10 @@ impl Theme for DarkThemeImpl {
 
     fn density(&self) -> Density {
         self.inner.density()
+    }
+
+    fn set_density(&mut self, density: Density) {
+        self.inner.set_density(density);
     }
 
     fn radius(&self) -> &RadiusSet {
@@ -367,6 +375,23 @@ impl ThemeRegistryCompat {
     /// Apply the current theme to a context.
     pub fn apply(&self, ctx: &Context) {
         self.current().apply(ctx);
+    }
+
+    /// Set the density of the current theme.
+    pub fn set_density(&mut self, density: Density) {
+        self.current_mut().set_density(density);
+    }
+
+    /// Get mutable access to the current theme.
+    fn current_mut(&mut self) -> &mut dyn Theme {
+        match self.current {
+            ThemeMode::Light => &mut *self.light,
+            ThemeMode::Dark => &mut *self.dark,
+            ThemeMode::HighContrast => {
+                todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
+            }
+            ThemeMode::System => &mut *self.dark, // Default to dark for system
+        }
     }
 }
 
