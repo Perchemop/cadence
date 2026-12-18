@@ -11,7 +11,7 @@ pub use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, contrast_ratio, dark_tokens,
     hc_tokens, init_theme_registry as init_registry, light_tokens, meets_wcag, relative_luminance,
     theme_registry as tokens_theme_registry, validate_contrast, wcag_min_ratio, ColorTokens,
-    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, LightTheme, MotionSet,
+    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, HighContrastTheme, LightTheme, MotionSet,
     Palette as LegacyPalette, RadiusSet, RadiusToken, SpacingToken, Theme as DesignTheme, Theme,
     ThemeMode, ThemeRegistry, TypographyScale, ACCENT, ACCENT_ON, BASE_UNIT, DARK_COLORS,
     FOCUS_RING, HC_COLORS, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
@@ -342,6 +342,7 @@ impl Theme for DarkThemeImpl {
 pub struct ThemeRegistryCompat {
     light: Box<dyn Theme + Send + Sync>,
     dark: Box<dyn Theme + Send + Sync>,
+    high_contrast: Box<dyn Theme + Send + Sync>,
     current: ThemeMode,
 }
 
@@ -351,6 +352,7 @@ impl ThemeRegistryCompat {
         Self {
             light: Box::new(LightThemeImpl::default()),
             dark: Box::new(DarkThemeImpl::default()),
+            high_contrast: Box::new(HighContrastTheme::default()),
             current: ThemeMode::Dark,
         }
     }
@@ -360,7 +362,7 @@ impl ThemeRegistryCompat {
         match self.current {
             ThemeMode::Light => &*self.light,
             ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => {
+            ThemeMode::HighContrast => &*self.high_contrast,
                 todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
             }
             ThemeMode::System => &*self.dark, // Default to dark for system
@@ -383,13 +385,12 @@ impl ThemeRegistryCompat {
     }
 
     /// Get mutable access to the current theme.
+    /// Get mutable access to the current theme.
     fn current_mut(&mut self) -> &mut dyn Theme {
         match self.current {
             ThemeMode::Light => &mut *self.light,
             ThemeMode::Dark => &mut *self.dark,
-            ThemeMode::HighContrast => {
-                todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
-            }
+            ThemeMode::HighContrast => &mut *self.high_contrast,
             ThemeMode::System => &mut *self.dark, // Default to dark for system
         }
     }
