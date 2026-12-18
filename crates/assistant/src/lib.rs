@@ -106,16 +106,12 @@ mod tests {
 
         let no_provider = AssistantConfig {
             provider_name: None,
-            temperature: default_temperature(),
-            max_tokens: default_max_tokens(),
             ..full.clone()
         };
         assert!(!no_provider.is_configured());
 
         let no_key = AssistantConfig {
             api_key: None,
-            temperature: default_temperature(),
-            max_tokens: default_max_tokens(),
             ..full
         };
         assert!(!no_key.is_configured());
@@ -137,8 +133,6 @@ mod tests {
         // Any hosted provider still requires a key.
         let hosted = AssistantConfig {
             provider_name: Some("openai".to_owned()),
-            temperature: default_temperature(),
-            max_tokens: default_max_tokens(),
             ..ollama
         };
         assert!(!hosted.is_configured());
@@ -190,8 +184,6 @@ mod tests {
         let blank_model = AssistantConfig {
             model: Some("   ".to_owned()),
             ..no_model
-            temperature: default_temperature(),
-            max_tokens: default_max_tokens(),
         };
         assert!(!blank_model.is_configured());
     }
