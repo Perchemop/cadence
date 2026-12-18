@@ -337,15 +337,18 @@ over-attribution caveat recorded.
 ### Fixed
 - **Pre-release gate YAML parse error** — removed empty `env:` block that made workflow invalid.
 
-## [0.25.0] — planned
+## [0.25.0] — 2026-12-18
 
-### Added (planned for v0.25.0 — Persistence & Inline-Edit Completion)
+### Added
 - **Settings persistence** — theme, density, high-contrast and assistant config survive restart (reads/writes `GlobalSettings` from config directory; `CadenceApp::with_path` no longer hard-codes defaults).
-- **Inline table editing completion** — percent-complete, Start and Finish editable in Activity Table; invalid values rejected with visible error message instead of silent drop.
-- **Assistant review panel — partial apply** — per-change selection checkboxes and before/after rendering for proposed changes (RP-4 requirement).
+- **Inline table editing completion** — percent-complete, Start and Finish editable in Activity Table; invalid values rejected with visible error message instead of silent drop. Tab/Shift+Tab navigation between cells; Escape cancels; edits go through command stack (undoable).
+- **Assistant review panel — partial apply** — per-change selection checkboxes and before/after rendering for proposed changes (RP-4 requirement). Apply-selected-only through command stack; whole-proposal refusal on any validation failure; one undo restores programme.
+- **Radius variety (P3)** — 4-token semantic radius scale (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved for backward compatibility.
+- **Balanced headlines (P3)** — manual line-break review applied to multi-line headings in window titles, view labels and command-palette sections across all themes.
 
-### Tests (planned)
+### Tests
 - AccessKit assertions for new inline editors and review panel controls.
+- Headless tests: valid percent commits through command stack; invalid percent leaves activity unchanged and sets message; date parsing validation; settings round-trip through file; partially selected proposal applies only selected changes; one undo restores programme.
 
 ## [0.13.0] — 2026-11-15
 

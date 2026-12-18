@@ -72,6 +72,7 @@ fn find_cell_by_label(
         .find(|node| node.accesskit_node().role() == Role::GridCell)
 }
 
+
 /// Click (activate) a cell to start editing - double click or Enter.
 fn activate_cell_edit(
     harness: &mut egui_kittest::Harness<'_>,
