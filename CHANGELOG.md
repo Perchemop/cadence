@@ -324,6 +324,22 @@ over-attribution caveat recorded.
   adopted in `DECISIONS.md` D27 with the open deviations tracked in
   `ROADMAP.md`. Added the `docs/tokens.json` ledger seed.
 
+## [0.26.0] — 2026-12-18
+
+### Added
+- **Remaining duration in Activity model (Progress workflow gate)** — `remaining_duration: Option<u32>` field added to `Activity` struct in `cadence-core`, stored in working days. Schema v13 adds `remaining_duration` column to `activities` table with migration v12→v13; JSON interchange v8 adds `remaining_duration` field; MSPDI export/import maps `<RemainingDuration>` (tenths of minutes); MPX export/import includes remaining duration; CSV export/import adds remaining duration column. All four interchange formats round-trip preserve `Some(u32)` and `None` values.
+- **SetActivityRemainingDuration command** — undoable command to update remaining duration, calls `clear_schedule()` on apply and undo.
+- **Activity Table inline editor for Remaining Duration** — new "Rem Dur" column (hidden by default, shown via column chooser) with inline `TextEdit::singleline` editor; displays `—` for `None`, number for `Some(u32)`; accepts empty (clears) or positive integers; Escape cancels and restores original value; edits go through command stack (undoable).
+
+### Tests
+- Model and command unit tests: construction, `clear_schedule()` preservation, apply/undo.
+- Persistence migration v12→v13 and round-trip (load v12 fixture → save → reload with `None`, create with `Some(3)` → save → load).
+- JSON interchange v8 round-trip for `Some` and `None`.
+- MSPDI round-trip preserving remaining duration.
+- MPX round-trip preserving remaining duration.
+- CSV round-trip preserving remaining duration.
+- UI kittest: valid integer commits through command stack; invalid input leaves activity unchanged with message; Escape cancels; column appears in column chooser.
+
 ## [Unreleased]
 
 ### Added

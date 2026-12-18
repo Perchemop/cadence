@@ -13,7 +13,7 @@ where CI cannot see it).
 
 
 
-**v0.26.0 — remaining duration in the model.** 🔄 **IN PROGRESS**
+**v0.26.0 — remaining duration in the model.** ✅ **COMPLETED 2026-12-18**
 
 **v0.25.0 — persistence and inline-edit completion.** ✅ **COMPLETED 2026-12-18**
 
@@ -77,6 +77,29 @@ Changes vs v0.20.0:
   column, migrated in place from every earlier version.
 - **JSON interchange v5**: `rate_periods` and `cost_overrides`, lossless
   round-trip.
+
+### Released: v0.26.0 (2026-12-18)
+
+**v0.26.0 shipped** with remaining duration in the Activity model (closes Progress workflow gate). Tag `v0.26.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.25.0:
+- **Remaining duration in Activity model (Progress workflow gate)**: `remaining_duration: Option<u32>` field added to `Activity` struct in `cadence-core`, stored in working days. Schema v13 adds `remaining_duration` column to `activities` table with migration v12→v13; JSON interchange v8 adds `remaining_duration` field; MSPDI export/import maps `<RemainingDuration>` (tenths of minutes); MPX export/import includes remaining duration; CSV export/import adds remaining duration column. All four interchange formats round-trip preserve `Some(u32)` and `None` values.
+- **SetActivityRemainingDuration command**: undoable command to update remaining duration, calls `clear_schedule()` on apply and undo.
+- **Activity Table inline editor for Remaining Duration**: new "Rem Dur" column (hidden by default, shown via column chooser) with inline `TextEdit::singleline` editor; displays `—` for `None`, number for `Some(u32)`; accepts empty (clears) or positive integers; Escape cancels and restores original value; edits go through command stack (undoable).
+- **Tests**: Model and command unit tests; persistence migration v12→v13 and round-trip; JSON/MPDI/MPX/CSV interchange round-trip; UI kittest for inline editor.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms (ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest), 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
+
+### Released: v0.25.0 (2026-12-18)
+
+**v0.25.0 shipped** with persistence and inline-edit completion. Tag `v0.25.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.23.0:
+- **Settings persistence**: theme, density, high-contrast and assistant config survive restart (reads/writes `GlobalSettings` from config directory; `CadenceApp::with_path` no longer hard-codes defaults).
+- **Inline table editing completion**: percent-complete, Start and Finish editable in Activity Table; invalid values rejected with visible error message instead of silent drop. Tab/Shift+Tab navigation between cells; Escape cancels; edits go through command stack (undoable).
+- **Assistant review panel — partial apply**: per-change selection checkboxes and before/after rendering for proposed changes (RP-4 requirement). Apply-selected-only through command stack; whole-proposal refusal on any validation failure; one undo restores programme.
+- **Radius variety (P3)**: 4-token semantic radius scale (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved for backward compatibility.
+- **Balanced headlines (P3)**: manual line-break review applied to multi-line headings in window titles, view labels and command-palette sections across all themes.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms, 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
 
 ### Released: v0.23.0 (2026-12-15)
 

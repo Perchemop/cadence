@@ -35,7 +35,7 @@ covered the first three.
 
 | Gate | Open gap | Evidence |
 |---|---|---|
-| Progress workflow | Remaining duration is not in the model | `grep remaining_duration crates/core/src/model.rs` returns nothing |
+| Progress workflow | Remaining duration in model, persistence, interchange, and inline edit | `grep remaining_duration crates/core/src/model.rs` finds field; all 4 interchange formats + UI round-trip verified |
 | Baseline integrity | No test asserts a progress update cannot mutate a stored baseline | no baseline-immutability test in `crates/core/tests/` |
 | Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
 | Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
