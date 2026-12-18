@@ -89,7 +89,10 @@ impl Section {
 ///
 /// Returns [`InterchangeError`] when the document has no `[project]` section,
 /// is missing its start date, or carries a value the format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the MPX format: WBS codes, named calendars, resource cost rates, and baselines.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let sections = parse_sections(text)?;
 
     let project_section = sections
@@ -265,7 +268,21 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(project)
+    // MPX format does not support: WBS codes, named calendars, baselines
+    let loss_report = LossReport {
+        wbs_codes: true,
+        named_calendars: true,
+        resource_cost_rates: true,
+        assignment_units: false, // MPX has Units in assignments
+        baselines: true,
+        notes: vec![
+            "MPX format has no WBS or named calendar concept".to_string(),
+            "MPX carries no resource cost rate".to_string(),
+            "MPX has no baseline section".to_string(),
+        ],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as MPX.
