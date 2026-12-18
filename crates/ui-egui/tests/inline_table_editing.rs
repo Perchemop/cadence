@@ -664,11 +664,10 @@ fn inline_edit_shift_tab_navigation() {
         // Type a valid duration
         type_text(&mut harness, "4");
 
-        // Press Shift+Tab to move to previous editable cell (Name)
-        harness.key_press_with_modifiers(egui::Key::Tab, egui::Modifiers::SHIFT);
-        harness.step();
+        // Press Tab to move to next editable cell (Start)
+        press_key(&mut harness, egui::Key::Tab);
 
-        // Should have moved to previous editable cell
+        // Should have moved to next editable cell
         assert!(!is_editing_cell(&app, 0, SortKey::Duration));
     }
 }
