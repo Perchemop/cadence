@@ -72,7 +72,6 @@ fn find_cell_by_label(
         .find(|node| node.accesskit_node().role() == Role::GridCell)
 }
 
-
 /// Click (activate) a cell to start editing - double click or Enter.
 fn activate_cell_edit(
     harness: &mut egui_kittest::Harness<'_>,
@@ -464,11 +463,7 @@ fn inline_edit_progress_valid() {
     // Find progress cells (showing "0%")
     let progress_cells: Vec<_> = harness
         .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains("%"))
-        })
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
         .collect();
 
     if !progress_cells.is_empty() {
@@ -495,11 +490,7 @@ fn inline_edit_progress_invalid_over_100() {
 
     let progress_cells: Vec<_> = harness
         .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains("%"))
-        })
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
         .collect();
 
     if !progress_cells.is_empty() {
@@ -525,11 +516,7 @@ fn inline_edit_progress_invalid_negative() {
 
     let progress_cells: Vec<_> = harness
         .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains("%"))
-        })
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
         .collect();
 
     if !progress_cells.is_empty() {
@@ -555,11 +542,7 @@ fn inline_edit_progress_invalid_format() {
 
     let progress_cells: Vec<_> = harness
         .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains("%"))
-        })
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
         .collect();
 
     if !progress_cells.is_empty() {
@@ -585,11 +568,7 @@ fn inline_edit_progress_escape_cancels() {
 
     let progress_cells: Vec<_> = harness
         .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l.contains("%"))
-        })
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
         .collect();
 
     if !progress_cells.is_empty() {
