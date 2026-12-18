@@ -1188,7 +1188,8 @@ impl CadenceApp {
                         ui.horizontal(|ui| {
                             // Checkbox for selecting this change
                             let mut selected = self.review_selections[idx];
-                            ui.checkbox(&mut selected, "");
+                            let checkbox_label = Self::describe_change(change);
+                            ui.checkbox(&mut selected, &checkbox_label);
                             self.review_selections[idx] = selected;
                             ui.strong(format!("{}.", idx + 1));
                             ui.label(Self::describe_change(change));
@@ -1301,6 +1302,50 @@ impl CadenceApp {
                 }
                 next_index += direction;
             }
+        }
+    }
+
+    /// Commit an inline edit, handling validation and navigation.
+    /// Returns true if the edit was committed (cell should exit edit mode).
+    /// The `validate` closure should return `Ok(pending_value)` on success,
+    /// or `Err(validation_message)` on failure.
+    fn commit_inline_edit<F, T>(
+        &mut self,
+        ui: &mut Ui,
+        index: usize,
+        validate: F,
+    ) -> bool
+    where
+        F: FnOnce(&str) -> Result<T, String>,
+    {
+        let response = ui.add(egui::Label::new("")); // dummy response for lost_focus check
+        let enter_pressed = response.lost_focus()
+            || ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let tab_pressed = ui.input(|i| i.key_pressed(egui::Key::Tab));
+        let shift_tab_pressed = ui.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::Tab));
+        
+        if enter_pressed || tab_pressed || shift_tab_pressed {
+            match validate(self.table_edit_buffer.trim()) {
+                Ok(_) => {
+                    self.table_editing_cell = None;
+                    self.table_edit_validation = None;
+                    if tab_pressed || shift_tab_pressed {
+                        let direction = if shift_tab_pressed { -1 } else { 1 };
+                        self.move_table_edit_cell(index, direction);
+                    }
+                    true
+                }
+                Err(msg) => {
+                    self.table_edit_validation = Some(msg);
+                    false
+                }
+            }
+        } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.table_editing_cell = None;
+            self.table_edit_validation = None;
+            true
+        } else {
+            false
         }
     }
 
@@ -4792,41 +4837,23 @@ impl CadenceApp {
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
                                                         }
-                                                        let enter_pressed = response.lost_focus()
-                                                            || ui.input(|i| {
-                                                                i.key_pressed(egui::Key::Enter)
-                                                            });
-                                                        let tab_pressed = ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        let shift_tab_pressed = ui.input(|i| {
-                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
-                                                            let new_name = self
-                                                                .table_edit_buffer
-                                                                .trim()
-                                                                .to_string();
-                                                            if !new_name.is_empty()
-                                                                && new_name != activity.name
-                                                            {
-                                                                pending_rename =
-                                                                    Some((activity.id, new_name));
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_name = activity.name.clone();
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            let new_name = value.to_string();
+                                                            if new_name.is_empty() {
+                                                                Err("Name cannot be empty".to_string())
+                                                            } else if new_name != original_name {
+                                                                pending_rename = Some((activity_id, new_name));
+                                                                Ok(())
+                                                            } else {
+                                                                Ok(())
                                                             }
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
-                                                            if tab_pressed || shift_tab_pressed {
-                                                                // Move to next/previous editable cell in same column
-                                                                let direction = if shift_tab_pressed { -1 } else { 1 };
-                                                                self.move_table_edit_cell(index, direction);
-                                                            }
-                                                        } else if ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Escape)
-                                                        }) {
-                                                            self.table_edit_buffer =
-                                                                activity.name.clone();
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_name;
                                                         }
                                                     } else if ui
                                                         .add_sized(
