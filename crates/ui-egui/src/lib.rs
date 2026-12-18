@@ -4925,53 +4925,26 @@ impl CadenceApp {
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
                                                         }
-                                                        let enter_pressed = response.lost_focus()
-                                                            || ui.input(|i| {
-                                                                i.key_pressed(egui::Key::Enter)
-                                                            });
-                                                        let tab_pressed = ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        let shift_tab_pressed = ui.input(|i| {
-                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
-                                                            if let Ok(days) = self
-                                                                .table_edit_buffer
-                                                                .trim()
-                                                                .parse::<u32>()
-                                                            {
-                                                                if days > 0
-                                                                    && days
-                                                                        != activity
-                                                                            .original_duration
-                                                                {
-                                                                    pending_duration =
-                                                                        Some((activity.id, days));
-                                                                } else if days == 0 {
-                                                                    self.table_edit_validation =
-                                                                        Some("Duration must be greater than 0".to_string());
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_duration = activity.original_duration;
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            if let Ok(days) = value.parse::<u32>() {
+                                                                if days == 0 {
+                                                                    Err("Duration must be greater than 0".to_string())
+                                                                } else if days != original_duration {
+                                                                    pending_duration = Some((activity_id, days));
+                                                                    Ok(())
+                                                                } else {
+                                                                    Ok(())
                                                                 }
                                                             } else {
-                                                                self.table_edit_validation =
-                                                                    Some("Invalid duration format".to_string());
+                                                                Err("Invalid duration format".to_string())
                                                             }
-                                                            if self.table_edit_validation.is_none() {
-                                                                self.table_editing_cell = None;
-                                                                if tab_pressed || shift_tab_pressed {
-                                                                    // Move to next/previous editable cell in same column
-                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
-                                                                    self.move_table_edit_cell(index, direction);
-                                                                }
-                                                            }
-                                                        } else if ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Escape)
-                                                        }) {
-                                                            self.table_edit_buffer = activity
-                                                                .original_duration
-                                                                .to_string();
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_duration.to_string();
                                                         }
                                                     } else {
                                                         if ui
@@ -5011,6 +4984,7 @@ impl CadenceApp {
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
                                                         }
+                                                        // DatePickerButton for calendar selection
                                                         if ui
                                                             .add(
                                                                 DatePickerButton::new(
@@ -5027,45 +5001,24 @@ impl CadenceApp {
                                                         {
                                                             // DatePickerButton updates the buffer via its internal mechanism
                                                         }
-                                                        let enter_pressed = response.lost_focus()
-                                                            || ui.input(|i| {
-                                                                i.key_pressed(egui::Key::Enter)
-                                                            });
-                                                        let tab_pressed = ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        let shift_tab_pressed = ui.input(|i| {
-                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
-                                                            if let Some(date) = parse_date(
-                                                                self.table_edit_buffer.trim()
-                                                            ) {
-                                                                if date != activity.actual_start {
-                                                                    pending_actual_start =
-                                                                        Some((activity.id, date));
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_start = activity.actual_start;
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            if let Some(date) = parse_date(value) {
+                                                                if original_start != Some(date) {
+                                                                    pending_actual_start = Some((activity_id, date));
                                                                 }
-                                                            } else if !self.table_edit_buffer.trim().is_empty() {
-                                                                self.table_edit_validation =
-                                                                    Some("Invalid date format (use YYYY-MM-DD)".to_string());
+                                                                Ok(())
+                                                            } else if !value.is_empty() {
+                                                                Err("Invalid date format (use YYYY-MM-DD)".to_string())
+                                                            } else {
+                                                                Ok(())
                                                             }
-                                                            if self.table_edit_validation.is_none() {
-                                                                self.table_editing_cell = None;
-                                                                if tab_pressed || shift_tab_pressed {
-                                                                    // Move to next/previous editable cell in same column
-                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
-                                                                    self.move_table_edit_cell(index, direction);
-                                                                }
-                                                            }
-                                                        } else if ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Escape)
-                                                        }) {
-                                                            self.table_edit_buffer = activity
-                                                                .actual_start
-                                                                .map(|d| d.to_string())
-                                                                .unwrap_or_default();
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_start.map(|d| d.to_string()).unwrap_or_default();
                                                         }
                                                     } else {
                                                         if ui
@@ -5108,6 +5061,7 @@ impl CadenceApp {
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
                                                         }
+                                                        // DatePickerButton for calendar selection
                                                         if ui
                                                             .add(
                                                                 DatePickerButton::new(
@@ -5124,45 +5078,24 @@ impl CadenceApp {
                                                         {
                                                             // DatePickerButton updates the buffer
                                                         }
-                                                        let enter_pressed = response.lost_focus()
-                                                            || ui.input(|i| {
-                                                                i.key_pressed(egui::Key::Enter)
-                                                            });
-                                                        let tab_pressed = ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        let shift_tab_pressed = ui.input(|i| {
-                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
-                                                            if let Some(date) = parse_date(
-                                                                self.table_edit_buffer.trim()
-                                                            ) {
-                                                                if date != activity.actual_finish {
-                                                                    pending_actual_finish =
-                                                                        Some((activity.id, date));
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_finish = activity.actual_finish;
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            if let Some(date) = parse_date(value) {
+                                                                if original_finish != Some(date) {
+                                                                    pending_actual_finish = Some((activity_id, date));
                                                                 }
-                                                            } else if !self.table_edit_buffer.trim().is_empty() {
-                                                                self.table_edit_validation =
-                                                                    Some("Invalid date format (use YYYY-MM-DD)".to_string());
+                                                                Ok(())
+                                                            } else if !value.is_empty() {
+                                                                Err("Invalid date format (use YYYY-MM-DD)".to_string())
+                                                            } else {
+                                                                Ok(())
                                                             }
-                                                            if self.table_edit_validation.is_none() {
-                                                                self.table_editing_cell = None;
-                                                                if tab_pressed || shift_tab_pressed {
-                                                                    // Move to next/previous editable cell in same column
-                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
-                                                                    self.move_table_edit_cell(index, direction);
-                                                                }
-                                                            }
-                                                        } else if ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Escape)
-                                                        }) {
-                                                            self.table_edit_buffer = activity
-                                                                .actual_finish
-                                                                .map(|d| d.to_string())
-                                                                .unwrap_or_default();
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_finish.map(|d| d.to_string()).unwrap_or_default();
                                                         }
                                                     } else {
                                                         if ui
@@ -5205,56 +5138,26 @@ impl CadenceApp {
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
                                                         }
-                                                        let enter_pressed = response.lost_focus()
-                                                            || ui.input(|i| {
-                                                                i.key_pressed(egui::Key::Enter)
-                                                            });
-                                                        let tab_pressed = ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        let shift_tab_pressed = ui.input(|i| {
-                                                            i.modifiers.shift && i.key_pressed(egui::Key::Tab)
-                                                        });
-                                                        if enter_pressed || tab_pressed || shift_tab_pressed {
-                                                            if let Ok(percent) = self
-                                                                .table_edit_buffer
-                                                                .trim()
-                                                                .parse::<i64>()
-                                                            {
-                                                                if (0..=100).contains(&percent)
-                                                                    && percent
-                                                                        != activity
-                                                                            .percent_complete
-                                                                            .map(|p| p / 100)
-                                                                            .unwrap_or(0)
-                                                                {
-                                                                    pending_progress =
-                                                                        Some((activity.id, percent));
-                                                                } else if !(0..=100).contains(&percent) {
-                                                                    self.table_edit_validation =
-                                                                        Some("Progress must be between 0 and 100".to_string());
+                                                        // Use shared commit handler
+                                                        let activity_id = activity.id;
+                                                        let original_progress = activity.percent_complete.map(|p| p / 100).unwrap_or(0);
+                                                        let committed = self.commit_inline_edit(ui, index, |value| {
+                                                            if let Ok(percent) = value.trim().parse::<i64>() {
+                                                                if (0..=100).contains(&percent) {
+                                                                    if percent != original_progress {
+                                                                        pending_progress = Some((activity_id, percent));
+                                                                    }
+                                                                    Ok(())
+                                                                } else {
+                                                                    Err("Progress must be between 0 and 100".to_string())
                                                                 }
                                                             } else {
-                                                                self.table_edit_validation =
-                                                                    Some("Invalid progress format".to_string());
+                                                                Err("Invalid progress format".to_string())
                                                             }
-                                                            if self.table_edit_validation.is_none() {
-                                                                self.table_editing_cell = None;
-                                                                if tab_pressed || shift_tab_pressed {
-                                                                    // Move to next/previous editable cell in same column
-                                                                    let direction = if shift_tab_pressed { -1 } else { 1 };
-                                                                    self.move_table_edit_cell(index, direction);
-                                                                }
-                                                            }
-                                                        } else if ui.input(|i| {
-                                                            i.key_pressed(egui::Key::Escape)
-                                                        }) {
-                                                            self.table_edit_buffer = activity
-                                                                .percent_complete
-                                                                .map(|p| (p / 100).to_string())
-                                                                .unwrap_or_else(|| "0".to_string());
-                                                            self.table_editing_cell = None;
-                                                            self.table_edit_validation = None;
+                                                        });
+                                                        // On Escape, restore original value
+                                                        if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                                                            self.table_edit_buffer = original_progress.to_string();
                                                         }
                                                     } else {
                                                         let percent_text = activity
