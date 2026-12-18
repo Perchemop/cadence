@@ -325,7 +325,6 @@ mod tests {
             Err(ProposalError::PercentOutOfRange { percent: 110 })
         ));
     }
-}
 
     #[test]
     fn partial_apply_only_applies_selected_changes() {
