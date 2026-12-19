@@ -36,11 +36,11 @@ covered the first three.
 | Gate | Open gap | Evidence |
 |---|---|---|
 | Progress workflow | Remaining duration in model, persistence, interchange, and inline edit | `grep remaining_duration crates/core/src/model.rs` finds field; all 4 interchange formats + UI round-trip verified |
-| Baseline integrity | No test asserts a progress update cannot mutate a stored baseline | no baseline-immutability test in `crates/core/tests/` |
+| Baseline integrity | Immutability test exists & passes (`baseline_snapshots_are_immutable_after_progress_updates`) | `crates/core/src/engine.rs:3491` asserts progress updates cannot mutate stored baselines |
 | Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
 | Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
 | Interchange trust | MPX and CSV import leave WBS and named calendars empty; the loss is documented but not reported at the point of use | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046 |
-| Project integrity | No backup, recovery or corrupt-file-handling test | schema migrations tested; corruption path untested |
+| Project integrity | Backup, recovery & corrupt-file handling (v0.29.0 spec written) | `docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`; validation, backup, recover CLI, fixture tests |
 | Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
 | Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
 | Packaging | Windows and macOS artefacts not proven on real machines | `ROADMAP.md` v0.1.x section |

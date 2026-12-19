@@ -195,7 +195,23 @@ pub enum PersistenceError {
         /// Version supported by this build.
         supported: i64,
     },
-    /// The file exists but its contents are not a valid Cadence project.
+    /// The file exists but is not a valid SQLite database (empty, truncated, wrong format).
+    #[error("corrupt project file: {path}: {detail}")]
+    CorruptFile {
+        /// Path to the corrupt file.
+        path: String,
+        /// Detail about the corruption (e.g., "empty file", "database disk image is malformed").
+        detail: String,
+    },
+    /// The file is a valid SQLite database but lacks required Cadence tables.
+    #[error("not a Cadence project: {path}: missing tables: {missing_tables}")]
+    NotACadenceProject {
+        /// Path to the file.
+        path: String,
+        /// Comma-separated list of missing required tables.
+        missing_tables: String,
+    },
+    /// The file passes validation but contains referential integrity violations or invalid data.
     #[error("invalid project data: {0}")]
     InvalidData(String),
 }
@@ -254,17 +270,112 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
 /// # Errors
 ///
 /// Returns [`PersistenceError::NotFound`] when the file is missing,
-/// [`PersistenceError::UnsupportedVersion`] for newer schema versions, and
-/// [`PersistenceError::InvalidData`] when the contents are malformed.
+/// [`PersistenceError::CorruptFile`] when the file is empty, truncated, or not
+/// a valid SQLite database, [`PersistenceError::NotACadenceProject`] when the
+/// database lacks required Cadence tables, [`PersistenceError::UnsupportedVersion`]
+/// for newer schema versions, and [`PersistenceError::InvalidData`] when the
+/// contents have referential integrity violations or invalid data.
 pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
     let path = path.as_ref();
+    let path_str = path.display().to_string();
     if !path.exists() {
-        return Err(PersistenceError::NotFound(path.display().to_string()));
+        return Err(PersistenceError::NotFound(path_str));
     }
+
+    // Check for empty file
+    let metadata = std::fs::metadata(path).map_err(|e| {
+        PersistenceError::CorruptFile {
+            path: path_str.clone(),
+            detail: format!("cannot read file metadata: {e}"),
+        }
+    })?;
+    if metadata.len() == 0 {
+        return Err(PersistenceError::CorruptFile {
+            path: path_str,
+            detail: "empty file".to_string(),
+        });
+    }
+
+    // Open with read-only first to validate it's a valid SQLite database
+    let connection = Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .map_err(|e| PersistenceError::CorruptFile {
+        path: path_str.clone(),
+        detail: e.to_string(),
+    })?;
+
+    // Check for required Cadence tables
+    validate_cadence_tables(&connection, &path_str)?;
+
+    // Now open with read-write for migration and loading
     let connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
     read_project(&connection)
+}
+
+fn validate_cadence_tables(connection: &Connection, path: &str) -> Result<()> {
+    // Check for required tables in the sqlite_master
+    let required_tables = [
+        "project",
+        "project_settings",
+        "project_holidays",
+        "calendars",
+        "calendar_holidays",
+        "wbs_nodes",
+        "activities",
+        "relationships",
+        "resources",
+        "activity_resources",
+        "resource_rate_periods",
+        "baselines",
+        "baseline_snapshots",
+        "lookahead_snapshots",
+        "lookahead_snapshot_entries",
+        "daily_notes",
+        "production_entries",
+    ];
+
+    let mut missing = Vec::new();
+    for table in required_tables {
+        let exists: bool = connection
+            .query_row(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                params![table],
+                |_| Ok(true),
+            )
+            .unwrap_or(false);
+        if !exists {
+            missing.push(table);
+        }
+    }
+
+    if !missing.is_empty() {
+        return Err(PersistenceError::NotACadenceProject {
+            path: path.to_string(),
+            missing_tables: missing.join(", "),
+        });
+    }
+
+    // Verify foreign key constraints are satisfied (catch FK violations)
+    connection
+        .pragma_update(None, "foreign_keys", true)
+        .map_err(|e| PersistenceError::InvalidData(e.to_string()))?;
+
+    // Run a quick integrity check
+    let integrity_ok: String = connection
+        .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+        .map_err(|e| PersistenceError::InvalidData(e.to_string()))?;
+
+    if integrity_ok != "ok" {
+        return Err(PersistenceError::InvalidData(format!(
+            "database integrity check failed: {integrity_ok}"
+        )));
+    }
+
+    Ok(())
 }
 
 fn ensure_schema(connection: &Connection) -> Result<()> {

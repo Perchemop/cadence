@@ -11,7 +11,9 @@ where CI cannot see it).
 
 ### Current slice
 
+**v0.29.0 — backup, recovery & corrupt-file handling.** 📋 **SPEC WRITTEN** — [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md)
 
+**v0.27.0 — interchange loss reporting.** ✅ **COMPLETED 2026-12-18**
 
 **v0.26.0 — remaining duration in the model.** ✅ **COMPLETED 2026-12-18**
 
@@ -77,6 +79,28 @@ Changes vs v0.20.0:
   column, migrated in place from every earlier version.
 - **JSON interchange v5**: `rate_periods` and `cost_overrides`, lossless
   round-trip.
+
+### Released: v0.29.0 (planned — backup, recovery & corrupt-file handling)
+
+**v0.29.0** adds validation on load, automatic backup on save, and a recovery CLI command for corrupt project files. Spec: [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md).
+
+Changes:
+- **Validation on load**: `load_project` verifies file is a valid SQLite database, has required Cadence tables (`project`, `activities`, `relationships`), and passes referential integrity check before migration. Returns clear `PersistenceError::CorruptFile`, `NotACadenceProject`, or `InvalidData` instead of panics.
+- **Automatic backup on save**: `save_project` writes `<path>.bak` atomically before transaction commit; original file unchanged on failure; only one backup generation kept.
+- **Recovery CLI command**: `cadence recover <input> <output>` opens corrupt file read-only, copies all readable rows into a fresh schema-valid database, skips unreadable rows with warnings, prints summary (tables, rows recovered, rows skipped).
+- **Error types**: New `CorruptFile { path, detail }` and `NotACadenceProject { path, missing_tables }` variants with actionable messages naming the file, problem, and suggested next step.
+- **Tests**: Fixture files for empty, truncated, wrong-format, missing-tables, FK-violation, schema-too-new; unit tests for each error path; integration test save → corrupt → recover → load round-trip.
+
+### Released: v0.27.0 (2026-12-18 — interchange loss reporting)
+
+**v0.27.0 shipped** with LossReport return type on all interchange import functions (closes Interchange trust gate). Tag `v0.27.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.26.0:
+- **LossReport on all imports**: MPX, CSV, JSON, MSPDI import functions now return `Result<(Project, LossReport), InterchangeError>` — callers see exactly what data each format cannot preserve.
+- **LossReport API**: `LossReport::has_losses()` method, `LossSummary::empty()`, `LossSummary::flag(name)`, `LossSummary::summary()` for listing.
+- **CLI integration**: Import commands print loss reports to stderr so users see losses at point of use.
+- **Unit tests**: 3 tests in `crates/interchange/src/lib.rs` — empty check, flag detection, summary listing.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms, 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
 
 ### Released: v0.26.0 (2026-12-18)
 

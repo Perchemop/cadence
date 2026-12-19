@@ -43,13 +43,10 @@ network, no account and no AI provider.
   dates (including a lead, a constraint and a calendar exception) would close
   it.
 
-### 3. Baseline integrity — **evidence partial**
+### 3. Baseline integrity — **closed**
 
 - Baselines are stored as snapshots and the GUI overlays them.
-- **Gap:** no test asserts that a progress update or a forecast change cannot
-  mutate a stored baseline. The property needs an explicit test, because
-  "never rewrite baseline history" is the property a claims scenario and a
-  variation scenario both depend on.
+- **Test exists:** `baseline_snapshots_are_immutable_after_progress_updates` in `crates/core/src/engine.rs:3491` asserts that progress updates cannot mutate stored baselines.
 
 ### 4. Resources and earned value — **evidence partial**
 
@@ -141,13 +138,11 @@ everything downstream of it. Full list:
 
 Suggested by gate value, not by owner expansion priority:
 
-1. Baseline immutability test (gate 3) — a test that closes a claim-scenario
-   precondition before C4 exists.
-2. Interchange loss report at the point of use (gate 5).
-3. Backup, recovery and corrupt-file handling (gate 6).
-4. Scheduling method document and file-format reference (gate 10).
-5. Known-schedule worked examples for the CPM engine (gate 2).
-6. Performance budget with a measurement (gate 7).
-7. Resource and EVM worked examples, then resource curves (gate 4).
-8. Real programme end to end (gate 12), with the manual screen-reader passes
+1. Interchange loss report at the point of use (gate 5) — **done v0.27.0** (LossReport on all import functions).
+2. Backup, recovery and corrupt-file handling (gate 6) — **v0.29.0 spec written**.
+3. Scheduling method document and file-format reference (gate 10).
+4. Known-schedule worked examples for the CPM engine (gate 2).
+5. Performance budget with a measurement (gate 7).
+6. Resource and EVM worked examples, then resource curves (gate 4).
+7. Real programme end to end (gate 12), with the manual screen-reader passes
    and the real-machine packaging proofs folded in.
