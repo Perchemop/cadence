@@ -214,14 +214,43 @@ pub fn apply_theme_by_name(ctx: &Context, name: &str) {
 }
 
 /// Get the current theme mode from the global registry.
-    /// Get the current theme.
-    pub fn current(&self) -> &dyn Theme {
-        match self.current {
-            ThemeMode::Light => &*self.light,
-            ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => &*self.high_contrast,
-            ThemeMode::System => &*self.dark, // Default to dark for system
-        }
+pub fn current_theme_mode() -> ThemeMode {
+    theme_registry().lock().unwrap().mode()
+}
+
+/// Set the current theme mode in the global registry.
+pub fn set_theme_mode(mode: ThemeMode) {
+    tokens_theme_registry().lock().unwrap().set_mode(mode)
+}
+
+/// Initialize the global theme registry (legacy entry point).
+pub fn init_theme_registry() {
+    init_registry();
+}
+
+/// Get the global theme registry (legacy entry point).
+pub fn theme_registry() -> &'static Mutex<ThemeRegistry> {
+    tokens_theme_registry()
+}
+
+/// Theme colors returned by the Theme trait.
+#[derive(Debug, Clone, Copy)]
+pub struct ThemeColors {
+    pub accent: Color32,
+    pub surface_raised: Color32,
+    pub status_critical: Color32,
+    pub status_normal: Color32,
+}
+
+/// Light theme implementation (wraps design_tokens::LightTheme).
+#[derive(Default)]
+pub struct LightThemeImpl {
+    inner: LightTheme,
+}
+
+impl Theme for LightThemeImpl {
+    fn colors(&self) -> &ColorTokens {
+        self.inner.colors()
     }
 
     fn typography(&self) -> &TypographyScale {
@@ -329,12 +358,13 @@ impl ThemeRegistryCompat {
     }
 
     /// Get the current theme.
-    /// Get the current theme.
     pub fn current(&self) -> &dyn Theme {
         match self.current {
             ThemeMode::Light => &*self.light,
             ThemeMode::Dark => &*self.dark,
             ThemeMode::HighContrast => &*self.high_contrast,
+                todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
+            }
             ThemeMode::System => &*self.dark, // Default to dark for system
         }
     }
@@ -356,13 +386,12 @@ impl ThemeRegistryCompat {
 
     /// Get mutable access to the current theme.
     /// Get mutable access to the current theme.
-    /// Get the current theme.
-    pub fn current(&self) -> &dyn Theme {
+    fn current_mut(&mut self) -> &mut dyn Theme {
         match self.current {
-            ThemeMode::Light => &*self.light,
-            ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => &*self.high_contrast,
-            ThemeMode::System => &*self.dark, // Default to dark for system
+            ThemeMode::Light => &mut *self.light,
+            ThemeMode::Dark => &mut *self.dark,
+            ThemeMode::HighContrast => &mut *self.high_contrast,
+            ThemeMode::System => &mut *self.dark, // Default to dark for system
         }
     }
 }
