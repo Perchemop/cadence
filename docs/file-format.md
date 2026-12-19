@@ -11,6 +11,7 @@ A Cadence project is one SQLite database. The schema version is stored in the
 SQLite `user_version` pragma and is stamped on creation by this build
 (`SCHEMA_VERSION` in `crates/persistence/src/lib.rs`).
 
+<!-- schema-version-anchor -->
 **Current schema version: 13.**
 
 A file whose `user_version` is **newer** than the running build's
@@ -22,13 +23,12 @@ Every save creates an atomic `.bak` backup of the previous file.
 
 ### Schema version table
 
-The table below tracks the schema history, one line per version. The first
-line after the heading is the drift-check anchor: CI asserts the version
-number in it matches `SCHEMA_VERSION` in `crates/persistence/src/lib.rs`
-(test `doc_schema_version_matches_code` in
+The table below tracks the schema history, one line per version. The anchor
+comment above the current-version line is the drift-check marker: CI asserts
+the version number in it matches `SCHEMA_VERSION` in
+`crates/persistence/src/lib.rs` (test `doc_schema_version_matches_code` in
 `crates/persistence/tests/doc_drift.rs`).
 
-<!-- schema-version-anchor -->
 | Version | Added | Purpose |
 |---------|-------|---------|
 | v1 | Initial schema | Core tables only: `project` (name, start date, workweek), `project_holidays`, `calendars` and `calendar_holidays` (named calendars), `wbs_nodes` (outline tree, preorder), `activities` (name, duration, WBS and calendar membership, position), `relationships` (link type FS/SS/FF/SF, lag) |
