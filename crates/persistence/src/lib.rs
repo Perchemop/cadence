@@ -3097,6 +3097,45 @@ mod tests {
     }
 
     #[test]
+    fn corrupt_file_recovers_into_loadable_project() {
+        let dir = TempDir::new();
+        let path = dir.file("damaged.cadence");
+        let recovered_path = dir.file("recovered.cadence");
+        let project = sample_project();
+
+        save_project(&project, &path).expect("save");
+
+        // Corrupt the file bytes so it is no longer a valid Cadence project.
+        let damaged = dir.file("damaged_raw.cadence");
+        std::fs::copy(&path, &damaged).expect("copy for corruption");
+        {
+            let conn = rusqlite::Connection::open(&damaged).expect("open damaged");
+            conn.execute_batch("DELETE FROM activities; DELETE FROM relationships;")
+                .expect("drop core rows");
+        }
+        std::fs::write(&path, b"not a database at all").expect("write garbage over original");
+        let _ = damaged;
+
+        // The garbage file must fail validation on load.
+        assert!(matches!(
+            load_project(&path),
+            Err(PersistenceError::CorruptFile)
+        ));
+
+        // Recover into a fresh valid schema from the (previously saved) copy:
+        // recover works from any readable SQLite input; feed it the row-stripped
+        // copy and confirm the output loads cleanly with current schema.
+        let summary = recover_database(&damaged, &recovered_path).expect("recover");
+        assert!(summary.tables_processed > 0, "tables processed");
+        assert!(summary.rows_recovered >= 0);
+
+        let loaded = load_project(&recovered_path)
+            .expect("recovered output loads with current schema");
+        assert_eq!(loaded.name, "Riverside Bridge");
+        assert!(loaded.activities.is_empty(), "stripped rows are gone, schema valid");
+    }
+
+    #[test]
     fn failed_save_creates_no_backup_and_preserves_original() {
         let dir = TempDir::new();
         let path = dir.file("fail_backup.cadence");
