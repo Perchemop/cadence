@@ -94,7 +94,7 @@ fn backup_contains_valid_cadence_project() {
 
     // Verify all expected tables are present
     assert!(loaded_backup.activities.len() >= 3);
-    assert!(loaded_backup.relationships.len() >= 1);
+    assert!(!loaded_backup.relationships.is_empty());
     assert_eq!(loaded_backup.name, "Integration Test Project");
 }
 

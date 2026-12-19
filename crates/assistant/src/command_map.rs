@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn create_activity_maps_to_the_create_command_and_undoes_cleanly() {
-        let project = empty_project();
+        let mut project = empty_project();
         let proposal = Proposal::new(
             "Add the design activity.",
             vec![ProposedChange::CreateActivity {

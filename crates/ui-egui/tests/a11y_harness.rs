@@ -401,8 +401,8 @@ fn assistant_view_enabling_state() {
         provider_name: Some("openai".to_owned()),
         model: Some("gpt-4".to_owned()),
         base_url: None,
-        temperature: cadence_assistant::config::DEFAULT_TEMPERATURE,
-        max_tokens: cadence_assistant::config::DEFAULT_MAX_TOKENS,
+        temperature: cadence_assistant::DEFAULT_TEMPERATURE,
+        max_tokens: cadence_assistant::DEFAULT_MAX_TOKENS,
         api_key: Some(cadence_assistant::SecretKey::new("test-key".to_owned())),
     };
     app.set_assistant_config(full.clone());
@@ -418,8 +418,8 @@ fn assistant_view_enabling_state() {
         provider_name: None,
         model: None,
         base_url: None,
-        temperature: cadence_assistant::config::DEFAULT_TEMPERATURE,
-        max_tokens: cadence_assistant::config::DEFAULT_MAX_TOKENS,
+        temperature: cadence_assistant::DEFAULT_TEMPERATURE,
+        max_tokens: cadence_assistant::DEFAULT_MAX_TOKENS,
         api_key: None,
     };
     app.set_assistant_config(partial.clone());
@@ -534,8 +534,8 @@ fn assistant_view_request_state_is_reachable_and_named() {
         provider_name: Some("openai".to_owned()),
         model: Some("gpt-4".to_owned()),
         base_url: None,
-        temperature: cadence_assistant::config::DEFAULT_TEMPERATURE,
-        max_tokens: cadence_assistant::config::DEFAULT_MAX_TOKENS,
+        temperature: cadence_assistant::DEFAULT_TEMPERATURE,
+        max_tokens: cadence_assistant::DEFAULT_MAX_TOKENS,
         api_key: Some(cadence_assistant::SecretKey::new("test-key".to_owned())),
     };
     app.set_assistant_config(full.clone());
