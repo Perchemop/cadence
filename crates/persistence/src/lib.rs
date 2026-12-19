@@ -3095,7 +3095,6 @@ mod tests {
         let loaded = load_project(&path).expect("load current");
         assert_eq!(loaded.name, "Modified");
     }
-}
 
     #[test]
     fn failed_save_creates_no_backup_and_preserves_original() {
