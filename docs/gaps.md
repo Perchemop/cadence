@@ -39,7 +39,7 @@ covered the first three.
 | Baseline integrity | Immutability test exists & passes (`baseline_snapshots_are_immutable_after_progress_updates`) | `crates/core/src/engine.rs:3491` asserts progress updates cannot mutate stored baselines |
 | Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
 | Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
-| Interchange trust | MPX and CSV import leave WBS and named calendars empty; the loss is documented but not reported at the point of use | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046 |
+| Interchange trust | MPX and CSV import leave WBS and named calendars empty; loss is now reported at point of use via `LossReport` on all four import formats (MPX, MSPDI, JSON, CSV) | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046; `crates/interchange/src/lib.rs` LossReport; CLI prints summary on import |
 | Project integrity | Backup, recovery & corrupt-file handling (v0.29.0 spec written) | `docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`; validation, backup, recover CLI, fixture tests |
 | Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
 | Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
@@ -181,3 +181,13 @@ small, but they rank below the gate items above.
 - **Radius variety (was P3)**: 4-token semantic radius scale (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved for backward compatibility.
 - **Balanced headlines (was P3)**: manual line-break review applied to multi-line headings in window titles, view labels and command-palette sections across all themes.
 - **All CI gates green**: fmt, clippy, tests, 4 platforms (ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest), 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
+
+## Release v0.28.0 completion notes (2026-12-19)
+
+### Verified ✅
+
+- **Interchange Loss Report at Point of Use (Gate 5: Interchange Trust)**: all four import formats (MPX, MSPDI, JSON, CSV) now return a `LossReport` alongside the parsed `Project`, surfacing exactly what data the source format could not represent. The CLI prints a one-line summary to stderr on every import (`cadence import-<fmt> <in> <out>`).
+- Import signatures updated: `import(&str) -> Result<Project>` → `Result<(Project, LossReport)>`.
+- `LossReport` struct gains `has_losses()` and `summarize()` methods for ergonomic CLI reporting.
+- Unit tests for `LossReport` construction and `summarize()` output across all four formats.
+- All CI gates green: fmt, clippy, tests, 4 platforms.

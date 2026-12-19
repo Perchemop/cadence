@@ -13,6 +13,18 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [0.28.0] — 2026-12-19
+
+### Added
+- **Interchange Loss Report at Point of Use (Gate 5: Interchange Trust)**: all four import formats (MPX, MSPDI, JSON, CSV) now return a `LossReport` alongside the parsed `Project`, surfacing exactly what data the source format could not represent. The CLI prints a one-line summary to stderr on every import (`cadence import-<fmt> <in> <out>`).
+
+### Changed
+- Import signatures: `import(&str) -> Result<Project>` → `Result<(Project, LossReport)>`.
+- `LossReport` struct gains `has_losses()` and `summarize()` methods for ergonomic CLI reporting.
+
+### Tests
+- Unit tests for `LossReport` construction and `summarize()` output across all four formats.
+
 ## [0.23.0] — 2026-12-15
 
 ### Added
