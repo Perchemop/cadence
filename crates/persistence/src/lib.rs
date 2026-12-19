@@ -229,6 +229,7 @@ type ActivityResourceRows = Vec<(ActivityId, ResourceId, u32, Option<i64>)>;
 ///
 /// The file is created when it does not exist. The write is transactional: on
 /// any error the previous contents of an existing file are preserved.
+/// A backup file with `.bak` extension is created before overwriting.
 ///
 /// # Errors
 ///
@@ -237,6 +238,18 @@ type ActivityResourceRows = Vec<(ActivityId, ResourceId, u32, Option<i64>)>;
 /// for SQLite failures.
 pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     validate(project)?;
+    let path = path.as_ref();
+
+    // Create backup before overwriting existing file
+    if path.exists() {
+        let backup_path = path.with_extension("bak");
+        std::fs::copy(path, &backup_path).map_err(|e| {
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
+                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
+            ))
+        })?;
+    }
+
     let mut connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
@@ -2911,5 +2924,33 @@ mod tests {
             Err(PersistenceError::CorruptFile { .. }) => {}
             other => panic!("expected CorruptFile, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn saving_creates_backup_file() {
+        let dir = TempDir::new();
+        let path = dir.file("backup.cadence");
+        let project = sample_project();
+
+        // First save - no backup should exist yet
+        save_project(&project, &path).expect("first save");
+        assert!(!path.with_extension("bak").exists(), "no backup on first save");
+
+        // Modify and save again - backup should be created
+        let mut modified = project.clone();
+        modified.name = "Modified".to_string();
+        save_project(&modified, &path).expect("second save");
+
+        let backup_path = path.with_extension("bak");
+        assert!(backup_path.exists(), "backup file created");
+
+        // Verify backup contains original project
+        let loaded_backup = load_project(&backup_path).expect("load backup");
+        assert_eq!(loaded_backup.name, "Riverside Bridge");
+        assert_eq!(loaded_backup.activities.len(), project.activities.len());
+
+        // Current file should have modified name
+        let loaded = load_project(&path).expect("load current");
+        assert_eq!(loaded.name, "Modified");
     }
 }
