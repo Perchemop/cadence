@@ -89,7 +89,11 @@ struct Row {
 ///
 /// Returns [`InterchangeError`] when the file has no header row, lacks the
 /// `ID` or `Name` column, or a row carries a value the format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the CSV format: WBS codes, named calendars, resource cost rates, per-assignment
+/// units, and baselines.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let rows = parse_csv(text);
     let Some(header) = rows.first() else {
         return Err(InterchangeError::MissingField("CSV header row".to_string()));
@@ -285,7 +289,22 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(project)
+    // CSV format does not support: WBS codes, named calendars, per-assignment units, resource cost rates, baselines
+    let loss_report = LossReport {
+        wbs_codes: true,
+        named_calendars: true,
+        resource_cost_rates: true,
+        assignment_units: true, // CSV has no per-assignment units column
+        baselines: true,
+        notes: vec![
+            "CSV format has no WBS or named calendar concept".to_string(),
+            "CSV carries no resource cost rate".to_string(),
+            "CSV has no per-assignment units column".to_string(),
+            "CSV has no baseline section".to_string(),
+        ],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as a CSV activity table.
