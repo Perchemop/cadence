@@ -316,7 +316,8 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
     output.push('\n');
 
     output.push_str("[tasks]\n");
-    output.push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\tRemainingDuration\n");
+    output
+        .push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\tRemainingDuration\n");
     for activity in &project.activities {
         let (code, date) = export_constraint(activity.constraint);
         let remaining = activity

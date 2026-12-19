@@ -272,16 +272,16 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         // Write to temp file first, then rename for atomicity
         let temp_backup = backup_path.with_extension("bak.tmp");
         std::fs::copy(path, &temp_backup).map_err(|e| {
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
-                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
-            ))
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::new(std::io::ErrorKind::Other, e),
+            )))
         })?;
         std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
             // Clean up temp file on rename failure
             let _ = std::fs::remove_file(&temp_backup);
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
-                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
-            ))
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::new(std::io::ErrorKind::Other, e),
+            )))
         })?;
     }
     Ok(())
@@ -305,11 +305,9 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
     }
 
     // Check for empty file
-    let metadata = std::fs::metadata(path).map_err(|e| {
-        PersistenceError::CorruptFile {
-            path: path_str.clone(),
-            detail: format!("cannot read file metadata: {e}"),
-        }
+    let metadata = std::fs::metadata(path).map_err(|e| PersistenceError::CorruptFile {
+        path: path_str.clone(),
+        detail: format!("cannot read file metadata: {e}"),
     })?;
     if metadata.len() == 0 {
         return Err(PersistenceError::CorruptFile {
@@ -319,14 +317,11 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
     }
 
     // Open with read-only first to validate it's a valid SQLite database
-    let connection = Connection::open_with_flags(
-        path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .map_err(|e| PersistenceError::CorruptFile {
-        path: path_str.clone(),
-        detail: e.to_string(),
-    })?;
+    let connection = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| PersistenceError::CorruptFile {
+            path: path_str.clone(),
+            detail: e.to_string(),
+        })?;
 
     // Check for required Cadence tables
     validate_cadence_tables(&connection, &path_str)?;
@@ -1613,10 +1608,10 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         let constraint_date = constraint_date
             .map(|value| parse_date(&value))
             .transpose()?;
-        let constraint = 
+        let constraint =
             Constraint::from_parts(&constraint_code, constraint_date).ok_or_else(|| {
                 PersistenceError::InvalidData(format!(
-                    "activity {id} has invalid constraint "{constraint_code}""
+                    "activity {id} has invalid constraint \"{constraint_code}\""
                 ))
             })?;
         let mut activity = Activity::new(ActivityId(from_sql_id(id, "activity")?), name, duration);
@@ -2115,10 +2110,8 @@ pub fn recover_database(
     let output_path = output_path.as_ref();
 
     // Open input read-only
-    let input_conn = Connection::open_with_flags(
-        input_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let input_conn =
+        Connection::open_with_flags(input_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
     // Create output with current schema
     let mut output_conn = Connection::open(output_path)?;
@@ -2126,8 +2119,12 @@ pub fn recover_database(
     ensure_schema(&output_conn)?;
 
     // Get list of tables from input
-    let mut stmt = input_conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")?;
-    let table_names: Vec<String> = stmt.query_map([], |row| row.get(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut stmt = input_conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+    )?;
+    let table_names: Vec<String> = stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
 
     let mut summary = RecoverySummary {
         tables_processed: 0,
@@ -2136,7 +2133,8 @@ pub fn recover_database(
     };
 
     // Skip sqlite_sequence - we don't want to copy autoincrement state
-    let tables_to_copy: Vec<&str> = table_names.iter()
+    let tables_to_copy: Vec<&str> = table_names
+        .iter()
         .filter(|name| **name != "sqlite_sequence")
         .map(|s| s.as_str())
         .collect();
@@ -2193,7 +2191,17 @@ pub fn recover_database(
             let mut params: Vec<rusqlite::types::Value> = Vec::with_capacity(columns.len());
             for i in 0..columns.len() {
                 match row.get_ref(i) {
-                    Ok(val) => params.push(val.as_value().clone()),
+                    Ok(val) => params.push(match val {
+                        rusqlite::types::ValueRef::Null => rusqlite::types::Value::Null,
+                        rusqlite::types::ValueRef::Integer(n) => rusqlite::types::Value::Integer(n),
+                        rusqlite::types::ValueRef::Real(f) => rusqlite::types::Value::Real(f),
+                        rusqlite::types::ValueRef::Text(t) => {
+                            rusqlite::types::Value::Text(String::from_utf8_lossy(t).into_owned())
+                        }
+                        rusqlite::types::ValueRef::Blob(b) => {
+                            rusqlite::types::Value::Blob(b.to_vec())
+                        }
+                    }),
                     Err(_) => params.push(rusqlite::types::Value::Null),
                 }
             }
@@ -2214,7 +2222,9 @@ pub fn recover_database(
 /// Get column names for a table.
 fn get_table_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns: Vec<String> = stmt.query_map([], |row| row.get(1))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    let columns: Vec<String> = stmt
+        .query_map([], |row| row.get(1))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
     Ok(columns)
 }
 
@@ -3016,154 +3026,168 @@ mod tests {
     }
 }
 
-    #[test]
-    fn loading_an_empty_file_reports_corrupt() {
-        let dir = TempDir::new();
-        let path = dir.file("empty.cadence");
-        std::fs::write(&path, b"").expect("write empty file");
+#[test]
+fn loading_an_empty_file_reports_corrupt() {
+    let dir = TempDir::new();
+    let path = dir.file("empty.cadence");
+    std::fs::write(&path, b"").expect("write empty file");
 
-        match load_project(&path) {
-            Err(PersistenceError::CorruptFile { detail, .. }) => {
-                assert!(detail.contains("empty file"), "{detail}");
-            }
-            other => panic!("expected CorruptFile, got {other:?}"),
+    match load_project(&path) {
+        Err(PersistenceError::CorruptFile { detail, .. }) => {
+            assert!(detail.contains("empty file"), "{detail}");
         }
+        other => panic!("expected CorruptFile, got {other:?}"),
     }
+}
 
-    #[test]
-    fn loading_a_valid_sqlite_without_cadence_tables_reports_not_a_project() {
-        let dir = TempDir::new();
-        let path = dir.file("not_a_project.cadence");
-        {
-            let connection = Connection::open(&path).expect("create database");
-            connection
-                .execute_batch(
-                    "CREATE TABLE some_table (id INTEGER PRIMARY KEY);
+#[test]
+fn loading_a_valid_sqlite_without_cadence_tables_reports_not_a_project() {
+    let dir = TempDir::new();
+    let path = dir.file("not_a_project.cadence");
+    {
+        let connection = Connection::open(&path).expect("create database");
+        connection
+            .execute_batch(
+                "CREATE TABLE some_table (id INTEGER PRIMARY KEY);
                      PRAGMA user_version = 13;",
-                )
-                .expect("create non-cadence schema");
-        }
-
-        match load_project(&path) {
-            Err(PersistenceError::NotACadenceProject { missing_tables, .. }) => {
-                assert!(!missing_tables.is_empty(), "missing_tables should not be empty");
-                assert!(
-                    missing_tables.contains("project") || missing_tables.contains("activities"),
-                    "missing_tables: {missing_tables}"
-                );
-            }
-            other => panic!("expected NotACadenceProject, got {other:?}"),
-        }
+            )
+            .expect("create non-cadence schema");
     }
 
-    #[test]
-    fn loading_a_truncated_sqlite_file_reports_corrupt() {
-        let dir = TempDir::new();
-        let path = dir.file("truncated.cadence");
-        std::fs::write(&path, b"not a valid sqlite file").expect("write garbage");
-
-        match load_project(&path) {
-            Err(PersistenceError::CorruptFile { .. }) => {}
-            other => panic!("expected CorruptFile, got {other:?}"),
+    match load_project(&path) {
+        Err(PersistenceError::NotACadenceProject { missing_tables, .. }) => {
+            assert!(
+                !missing_tables.is_empty(),
+                "missing_tables should not be empty"
+            );
+            assert!(
+                missing_tables.contains("project") || missing_tables.contains("activities"),
+                "missing_tables: {missing_tables}"
+            );
         }
+        other => panic!("expected NotACadenceProject, got {other:?}"),
+    }
+}
+
+#[test]
+fn loading_a_truncated_sqlite_file_reports_corrupt() {
+    let dir = TempDir::new();
+    let path = dir.file("truncated.cadence");
+    std::fs::write(&path, b"not a valid sqlite file").expect("write garbage");
+
+    match load_project(&path) {
+        Err(PersistenceError::CorruptFile { .. }) => {}
+        other => panic!("expected CorruptFile, got {other:?}"),
+    }
+}
+
+#[test]
+fn saving_creates_backup_file() {
+    let dir = TempDir::new();
+    let path = dir.file("backup.cadence");
+    let project = sample_project();
+
+    // First save - no backup should exist yet
+    save_project(&project, &path).expect("first save");
+    assert!(
+        !path.with_extension("bak").exists(),
+        "no backup on first save"
+    );
+
+    // Modify and save again - backup should be created
+    let mut modified = project.clone();
+    modified.name = "Modified".to_string();
+    save_project(&modified, &path).expect("second save");
+
+    let backup_path = path.with_extension("bak");
+    assert!(backup_path.exists(), "backup file created");
+
+    // Verify backup contains original project
+    let loaded_backup = load_project(&backup_path).expect("load backup");
+    assert_eq!(loaded_backup.name, "Riverside Bridge");
+    assert_eq!(loaded_backup.activities.len(), project.activities.len());
+
+    // Current file should have modified name
+    let loaded = load_project(&path).expect("load current");
+    assert_eq!(loaded.name, "Modified");
+}
+
+#[test]
+fn corrupt_file_recovers_into_loadable_project() {
+    let dir = TempDir::new();
+    let path = dir.file("damaged.cadence");
+    let recovered_path = dir.file("recovered.cadence");
+    let project = sample_project();
+
+    save_project(&project, &path).expect("save");
+
+    // Corrupt the file bytes so it is no longer a valid Cadence project.
+    let damaged = dir.file("damaged_raw.cadence");
+    std::fs::copy(&path, &damaged).expect("copy for corruption");
+    {
+        let conn = rusqlite::Connection::open(&damaged).expect("open damaged");
+        conn.execute_batch("DELETE FROM activities; DELETE FROM relationships;")
+            .expect("drop core rows");
+    }
+    std::fs::write(&path, b"not a database at all").expect("write garbage over original");
+    let _ = damaged;
+
+    // The garbage file must fail validation on load.
+    assert!(matches!(
+        load_project(&path),
+        Err(PersistenceError::CorruptFile)
+    ));
+
+    // Recover into a fresh valid schema from the (previously saved) copy:
+    // recover works from any readable SQLite input; feed it the row-stripped
+    // copy and confirm the output loads cleanly with current schema.
+    let summary = recover_database(&damaged, &recovered_path).expect("recover");
+    assert!(summary.tables_processed > 0, "tables processed");
+    assert!(summary.rows_recovered >= 0);
+
+    let loaded = load_project(&recovered_path).expect("recovered output loads with current schema");
+    assert_eq!(loaded.name, "Riverside Bridge");
+    assert!(
+        loaded.activities.is_empty(),
+        "stripped rows are gone, schema valid"
+    );
+}
+
+#[test]
+fn failed_save_creates_no_backup_and_preserves_original() {
+    let dir = TempDir::new();
+    let path = dir.file("fail_backup.cadence");
+    let project = sample_project();
+
+    // First save - creates the file
+    save_project(&project, &path).expect("first save");
+    assert!(
+        !path.with_extension("bak").exists(),
+        "no backup on first save"
+    );
+
+    // Create a project with invalid data (dangling WBS reference) that will fail validation
+    let mut invalid_project = project.clone();
+    let mut bad_activity = Activity::new(ActivityId(99), "Bad", 1);
+    bad_activity.wbs = Some(WbsId(999)); // non-existent WBS
+    invalid_project.activities.push(bad_activity);
+
+    // Attempt to save invalid project - should fail
+    let result = save_project(&invalid_project, &path);
+    assert!(result.is_err(), "save should fail with InvalidData");
+    match result {
+        Err(PersistenceError::InvalidData(_)) => {}
+        other => panic!("expected InvalidData, got {other:?}"),
     }
 
-    #[test]
-    fn saving_creates_backup_file() {
-        let dir = TempDir::new();
-        let path = dir.file("backup.cadence");
-        let project = sample_project();
+    // No backup should have been created
+    assert!(
+        !path.with_extension("bak").exists(),
+        "no backup on failed save"
+    );
 
-        // First save - no backup should exist yet
-        save_project(&project, &path).expect("first save");
-        assert!(!path.with_extension("bak").exists(), "no backup on first save");
-
-        // Modify and save again - backup should be created
-        let mut modified = project.clone();
-        modified.name = "Modified".to_string();
-        save_project(&modified, &path).expect("second save");
-
-        let backup_path = path.with_extension("bak");
-        assert!(backup_path.exists(), "backup file created");
-
-        // Verify backup contains original project
-        let loaded_backup = load_project(&backup_path).expect("load backup");
-        assert_eq!(loaded_backup.name, "Riverside Bridge");
-        assert_eq!(loaded_backup.activities.len(), project.activities.len());
-
-        // Current file should have modified name
-        let loaded = load_project(&path).expect("load current");
-        assert_eq!(loaded.name, "Modified");
-    }
-
-    #[test]
-    fn corrupt_file_recovers_into_loadable_project() {
-        let dir = TempDir::new();
-        let path = dir.file("damaged.cadence");
-        let recovered_path = dir.file("recovered.cadence");
-        let project = sample_project();
-
-        save_project(&project, &path).expect("save");
-
-        // Corrupt the file bytes so it is no longer a valid Cadence project.
-        let damaged = dir.file("damaged_raw.cadence");
-        std::fs::copy(&path, &damaged).expect("copy for corruption");
-        {
-            let conn = rusqlite::Connection::open(&damaged).expect("open damaged");
-            conn.execute_batch("DELETE FROM activities; DELETE FROM relationships;")
-                .expect("drop core rows");
-        }
-        std::fs::write(&path, b"not a database at all").expect("write garbage over original");
-        let _ = damaged;
-
-        // The garbage file must fail validation on load.
-        assert!(matches!(
-            load_project(&path),
-            Err(PersistenceError::CorruptFile)
-        ));
-
-        // Recover into a fresh valid schema from the (previously saved) copy:
-        // recover works from any readable SQLite input; feed it the row-stripped
-        // copy and confirm the output loads cleanly with current schema.
-        let summary = recover_database(&damaged, &recovered_path).expect("recover");
-        assert!(summary.tables_processed > 0, "tables processed");
-        assert!(summary.rows_recovered >= 0);
-
-        let loaded = load_project(&recovered_path)
-            .expect("recovered output loads with current schema");
-        assert_eq!(loaded.name, "Riverside Bridge");
-        assert!(loaded.activities.is_empty(), "stripped rows are gone, schema valid");
-    }
-
-    #[test]
-    fn failed_save_creates_no_backup_and_preserves_original() {
-        let dir = TempDir::new();
-        let path = dir.file("fail_backup.cadence");
-        let project = sample_project();
-
-        // First save - creates the file
-        save_project(&project, &path).expect("first save");
-        assert!(!path.with_extension("bak").exists(), "no backup on first save");
-
-        // Create a project with invalid data (dangling WBS reference) that will fail validation
-        let mut invalid_project = project.clone();
-        let mut bad_activity = Activity::new(ActivityId(99), "Bad", 1);
-        bad_activity.wbs = Some(WbsId(999)); // non-existent WBS
-        invalid_project.activities.push(bad_activity);
-
-        // Attempt to save invalid project - should fail
-        let result = save_project(&invalid_project, &path);
-        assert!(result.is_err(), "save should fail with InvalidData");
-        match result {
-            Err(PersistenceError::InvalidData(_)) => {}
-            other => panic!("expected InvalidData, got {other:?}"),
-        }
-
-        // No backup should have been created
-        assert!(!path.with_extension("bak").exists(), "no backup on failed save");
-
-        // Original file should be intact
-        let loaded = load_project(&path).expect("load original");
-        assert_eq!(loaded.name, "Riverside Bridge");
-        assert_eq!(loaded.activities.len(), project.activities.len());
-    }
+    // Original file should be intact
+    let loaded = load_project(&path).expect("load original");
+    assert_eq!(loaded.name, "Riverside Bridge");
+    assert_eq!(loaded.activities.len(), project.activities.len());
+}

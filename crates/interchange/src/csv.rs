@@ -175,8 +175,8 @@ pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
         let actual_start = text(actual_start_column).and_then(parse_date);
         let actual_finish = text(actual_finish_column).and_then(parse_date);
         let scheduled_start = text(scheduled_start_column).and_then(parse_date);
-        let remaining_duration = text(remaining_duration_column)
-            .and_then(|value| value.parse::<u32>().ok());
+        let remaining_duration =
+            text(remaining_duration_column).and_then(|value| value.parse::<u32>().ok());
 
         let resources = text(resources_column)
             .map(|value| split_escaped(value, ';'))

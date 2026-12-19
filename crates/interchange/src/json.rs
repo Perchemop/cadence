@@ -278,7 +278,10 @@ pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
         resource_cost_rates: false,
         assignment_units: false,
         baselines: false,
-        notes: vec!["Cadence JSON is the native interchange format and preserves all project data".to_string()],
+        notes: vec![
+            "Cadence JSON is the native interchange format and preserves all project data"
+                .to_string(),
+        ],
     };
 
     Ok((imported, loss_report))

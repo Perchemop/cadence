@@ -386,25 +386,25 @@ pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
             // that does not match an imported calendar is ignored so the
             // project stays schedulable on its default calendar.
             if let Some(cal_uid) = task.parse_of::<u64>("CalendarUID") {
-            if let Some(text) = task.text_of("RemainingDuration") {
-                activity.remaining_duration = parse_duration(text).ok();
-            }
-                let cid = CalendarId(cal_uid);
-            if let Some(text) = task.text_of("RemainingDuration") {
-                activity.remaining_duration = parse_duration(text).ok();
-            }
-                if project.calendars.named(cid).is_some() {
-            if let Some(text) = task.text_of("RemainingDuration") {
-                activity.remaining_duration = parse_duration(text).ok();
-            }
-                    activity.calendar = Some(cid);
-            if let Some(text) = task.text_of("RemainingDuration") {
-                activity.remaining_duration = parse_duration(text).ok();
-            }
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
                 }
-            if let Some(text) = task.text_of("RemainingDuration") {
-                activity.remaining_duration = parse_duration(text).ok();
-            }
+                let cid = CalendarId(cal_uid);
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
+                }
+                if project.calendars.named(cid).is_some() {
+                    if let Some(text) = task.text_of("RemainingDuration") {
+                        activity.remaining_duration = parse_duration(text).ok();
+                    }
+                    activity.calendar = Some(cid);
+                    if let Some(text) = task.text_of("RemainingDuration") {
+                        activity.remaining_duration = parse_duration(text).ok();
+                    }
+                }
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
+                }
             }
 
             for baseline in task.children_named("Baseline") {
@@ -781,21 +781,21 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
         }
 
         if let Some(calendar) = activity.calendar {
-        if let Some(rd) = activity.remaining_duration {
-            let _ = writeln!(
-                output,
-                "      <RemainingDuration>{}</RemainingDuration>",
-                format_duration(rd)
-            );
-        }
+            if let Some(rd) = activity.remaining_duration {
+                let _ = writeln!(
+                    output,
+                    "      <RemainingDuration>{}</RemainingDuration>",
+                    format_duration(rd)
+                );
+            }
             let _ = writeln!(output, "      <CalendarUID>{}</CalendarUID>", calendar.0);
-        if let Some(rd) = activity.remaining_duration {
-            let _ = writeln!(
-                output,
-                "      <RemainingDuration>{}</RemainingDuration>",
-                format_duration(rd)
-            );
-        }
+            if let Some(rd) = activity.remaining_duration {
+                let _ = writeln!(
+                    output,
+                    "      <RemainingDuration>{}</RemainingDuration>",
+                    format_duration(rd)
+                );
+            }
         }
 
         for relationship in project

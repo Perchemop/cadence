@@ -21,8 +21,8 @@ use cadence_commands::{
     RemoveResourceFromActivity, RenameActivity, RenameCalendar, RenameResource,
     SetActivityActualCost, SetActivityActualDates, SetActivityBudget, SetActivityCalendar,
     SetActivityConstraint, SetActivityDuration, SetActivityLocation, SetActivityOwner,
-    SetActivityProgress, SetActivityPromise, SetActivityRemainingDuration, SetCalendarDefinition, SetRelationshipLag,
-    SetRelationshipType, SetResourceCapacity, SetResourceKind,
+    SetActivityProgress, SetActivityPromise, SetActivityRemainingDuration, SetCalendarDefinition,
+    SetRelationshipLag, SetRelationshipType, SetResourceCapacity, SetResourceKind,
 };
 use cadence_commands::{
     ClearAssignmentCostOverride, SetAssignmentCostOverride, SetAssignmentUnits,
@@ -123,15 +123,20 @@ impl DesignTokens {
 }
 
 /// Apply a theme to an egui context using the new token system.
-pub fn apply_theme(ctx: &Context, variant: ThemeVariant, density: design_tokens::Density, high_contrast: bool) {
+pub fn apply_theme(
+    ctx: &Context,
+    variant: ThemeVariant,
+    density: design_tokens::Density,
+    high_contrast: bool,
+) {
     let registry = design::theme_registry();
     let mut registry = registry.lock().unwrap();
-    
+
     // Update density on all themes
     registry.light_mut().set_density(density);
     registry.dark_mut().set_density(density);
     registry.high_contrast_mut().set_density(density);
-    
+
     // Apply the theme
     registry.apply(ctx, variant);
 }
@@ -1032,8 +1037,16 @@ impl CadenceApp {
             show_proposal_review: false,
             review_proposal: None,
             assistant_model_edit: global_settings.assistant.model.clone().unwrap_or_default(),
-            assistant_base_url_edit: global_settings.assistant.base_url.clone().unwrap_or_default(),
-            assistant_provider_edit: global_settings.assistant.provider_name.clone().unwrap_or_default(),
+            assistant_base_url_edit: global_settings
+                .assistant
+                .base_url
+                .clone()
+                .unwrap_or_default(),
+            assistant_provider_edit: global_settings
+                .assistant
+                .provider_name
+                .clone()
+                .unwrap_or_default(),
             assistant_enabled_edit: global_settings.assistant.enabled,
             assistant_api_key_edit: String::new(), // never persist API key
             assistant_temperature_edit: global_settings.assistant.temperature.to_string(),
@@ -1249,32 +1262,69 @@ impl CadenceApp {
         let palette = design::palette(self.variant);
 
         match change {
-            ProposedChange::CreateActivity { name, duration_days, .. } => {
+            ProposedChange::CreateActivity {
+                name,
+                duration_days,
+                ..
+            } => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Create:").weak());
-                    ui.label(RichText::new(format!("{} ({} days)", name, duration_days)).color(palette.ok));
+                    ui.label(
+                        RichText::new(format!("{} ({} days)", name, duration_days))
+                            .color(palette.ok),
+                    );
                 });
             }
-            ProposedChange::CreateRelationship { predecessor, successor, .. } => {
+            ProposedChange::CreateRelationship {
+                predecessor,
+                successor,
+                ..
+            } => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Link:").weak());
-                    ui.label(RichText::new(format!("{} -> {}", predecessor, successor)).color(palette.warn));
+                    ui.label(
+                        RichText::new(format!("{} -> {}", predecessor, successor))
+                            .color(palette.warn),
+                    );
                 });
             }
-            ProposedChange::SetActivityDuration { activity, duration_days, .. } => {
+            ProposedChange::SetActivityDuration {
+                activity,
+                duration_days,
+                ..
+            } => {
                 // Get current duration for before/after
-                let current = self.project.activity(*activity).map(|a| a.duration_days).unwrap_or(0);
+                let current = self
+                    .project
+                    .activity(*activity)
+                    .map(|a| a.duration_days)
+                    .unwrap_or(0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Duration:").weak());
-                    ui.label(RichText::new(format!("{}: {} -> {} days", activity, current, duration_days)).color(palette.accent));
+                    ui.label(
+                        RichText::new(format!(
+                            "{}: {} -> {} days",
+                            activity, current, duration_days
+                        ))
+                        .color(palette.accent),
+                    );
                 });
             }
-            ProposedChange::SetActivityProgress { activity, percent, .. } => {
+            ProposedChange::SetActivityProgress {
+                activity, percent, ..
+            } => {
                 // Get current progress for before/after
-                let current = self.project.activity(*activity).map(|a| a.percent_complete).unwrap_or(0);
+                let current = self
+                    .project
+                    .activity(*activity)
+                    .map(|a| a.percent_complete)
+                    .unwrap_or(0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Progress:").weak());
-                    ui.label(RichText::new(format!("{}: {}% -> {}%", activity, current, percent)).color(palette.accent));
+                    ui.label(
+                        RichText::new(format!("{}: {}% -> {}%", activity, current, percent))
+                            .color(palette.accent),
+                    );
                 });
             }
         }
@@ -1296,9 +1346,18 @@ impl CadenceApp {
                     self.table_edit_buffer = match column {
                         SortKey::Name => activity.name.clone(),
                         SortKey::Duration => activity.original_duration.to_string(),
-                        SortKey::Start => activity.actual_start.map(|d| d.to_string()).unwrap_or_default(),
-                        SortKey::Finish => activity.actual_finish.map(|d| d.to_string()).unwrap_or_default(),
-                        SortKey::Progress => activity.percent_complete.map(|p| (p / 100).to_string()).unwrap_or_else(|| "0".to_string()),
+                        SortKey::Start => activity
+                            .actual_start
+                            .map(|d| d.to_string())
+                            .unwrap_or_default(),
+                        SortKey::Finish => activity
+                            .actual_finish
+                            .map(|d| d.to_string())
+                            .unwrap_or_default(),
+                        SortKey::Progress => activity
+                            .percent_complete
+                            .map(|p| (p / 100).to_string())
+                            .unwrap_or_else(|| "0".to_string()),
                         _ => String::new(),
                     };
                     self.table_edit_validation = None;
@@ -1313,21 +1372,15 @@ impl CadenceApp {
     /// Returns true if the edit was committed (cell should exit edit mode).
     /// The `validate` closure should return `Ok(pending_value)` on success,
     /// or `Err(validation_message)` on failure.
-    fn commit_inline_edit<F, T>(
-        &mut self,
-        ui: &mut Ui,
-        index: usize,
-        validate: F,
-    ) -> bool
+    fn commit_inline_edit<F, T>(&mut self, ui: &mut Ui, index: usize, validate: F) -> bool
     where
         F: FnOnce(&str) -> Result<T, String>,
     {
         let response = ui.add(egui::Label::new("")); // dummy response for lost_focus check
-        let enter_pressed = response.lost_focus()
-            || ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let enter_pressed = response.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter));
         let tab_pressed = ui.input(|i| i.key_pressed(egui::Key::Tab));
         let shift_tab_pressed = ui.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::Tab));
-        
+
         if enter_pressed || tab_pressed || shift_tab_pressed {
             match validate(self.table_edit_buffer.trim()) {
                 Ok(_) => {
@@ -3247,18 +3300,13 @@ impl CadenceApp {
             self.density = self.density.next();
             // Persist density to global settings
             self.settings.global.density = match self.density {
-                design_tokens::Density::Compact => {
-                    cadence_core::settings::DensityLevel::Compact
-                }
-                design_tokens::Density::Standard => {
-                    cadence_core::settings::DensityLevel::Standard
-                }
+                design_tokens::Density::Compact => cadence_core::settings::DensityLevel::Compact,
+                design_tokens::Density::Standard => cadence_core::settings::DensityLevel::Standard,
                 design_tokens::Density::Comfortable => {
                     cadence_core::settings::DensityLevel::Comfortable
                 }
             };
-            let _ =
-                cadence_core::settings::save_global_settings(&self.settings.global);
+            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 
@@ -3275,8 +3323,7 @@ impl CadenceApp {
             } else {
                 ThemeVariant::Dark
             };
-            let _ =
-                cadence_core::settings::save_global_settings(&self.settings.global);
+            let _ = cadence_core::settings::save_global_settings(&self.settings.global);
             apply_theme(&ctx, self.variant, self.density, self.high_contrast);
         }
 

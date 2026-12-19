@@ -234,5 +234,8 @@ fn recover_preserves_all_project_data() {
     assert_eq!(restored.activities.len(), project.activities.len());
     assert_eq!(restored.relationships.len(), project.relationships.len());
     assert_eq!(restored.activities[0].name, project.activities[0].name);
-    assert_eq!(restored.activities[0].original_duration, project.activities[0].original_duration);
+    assert_eq!(
+        restored.activities[0].original_duration,
+        project.activities[0].original_duration
+    );
 }
