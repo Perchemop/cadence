@@ -26,7 +26,7 @@
 //! supplies one, its own plain-language error message — nothing from the
 //! request is ever echoed back.
 
-use crate::config::{AssistantConfig, SecretKey};
+use crate::config::{default_max_tokens, default_temperature, AssistantConfig, SecretKey};
 use crate::provider::{AssistantError, AssistantProvider};
 use serde_json::json;
 use std::time::Duration;

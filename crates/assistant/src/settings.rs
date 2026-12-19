@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::AssistantConfig;
+use crate::config::{default_max_tokens, default_temperature, AssistantConfig};
 
 /// The user-level settings file path, or `None` when the environment
 /// provides no configuration directory.
