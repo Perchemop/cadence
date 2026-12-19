@@ -1152,13 +1152,17 @@ impl CadenceApp {
     /// the config would be clobbered on the first frame and the configured
     /// state would never render.
     pub fn set_assistant_config(&mut self, config: cadence_assistant::AssistantConfig) {
+        self.assistant_provider_edit = config.provider_name.clone().unwrap_or_default();
         self.assistant_model_edit = config.model.clone().unwrap_or_default();
         self.assistant_base_url_edit = config.base_url.clone().unwrap_or_default();
+        self.assistant_enabled_edit = config.enabled;
         self.assistant_api_key_edit = config
             .api_key
             .as_ref()
             .map(|key| key.as_str().to_owned())
             .unwrap_or_default();
+        self.assistant_temperature_edit = config.temperature.to_string();
+        self.assistant_max_tokens_edit = config.max_tokens.to_string();
         self.assistant_config = config;
     }
 

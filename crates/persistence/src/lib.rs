@@ -2235,7 +2235,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    struct TempDir(pub(crate) PathBuf);
+    struct TempDir(pub PathBuf);
 
     impl TempDir {
         pub(crate) fn new() -> Self {
@@ -3140,7 +3140,7 @@ mod file_level_tests {
         // The garbage file must fail validation on load.
         assert!(matches!(
             load_project(&path),
-            Err(PersistenceError::CorruptFile)
+            Err(PersistenceError::CorruptFile { .. })
         ));
 
         // Recover into a fresh valid schema from the (previously saved) copy:
