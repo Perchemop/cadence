@@ -330,13 +330,9 @@ mod tests {
     fn partial_apply_only_applies_selected_changes() {
         let mut project = empty_project();
         let first = project.next_activity_id();
-        project
-            .activities
-            .push(Activity::new(first, "Dig", 3));
+        project.activities.push(Activity::new(first, "Dig", 3));
         let second = project.next_activity_id();
-        project
-            .activities
-            .push(Activity::new(second, "Pour", 5));
+        project.activities.push(Activity::new(second, "Pour", 5));
 
         // Proposal with 3 changes
         let proposal = Proposal::new(
@@ -362,8 +358,7 @@ mod tests {
         .expect("well formed");
 
         // Map all changes to commands
-        let all_commands =
-            map_proposal_to_commands(&project, &proposal).expect("valid proposal");
+        let all_commands = map_proposal_to_commands(&project, &proposal).expect("valid proposal");
         assert_eq!(all_commands.len(), 3);
 
         // Simulate selecting only the first and third changes (indices 0 and 2)
@@ -374,11 +369,8 @@ mod tests {
             .filter_map(|(i, change)| if i == 0 || i == 2 { Some(change) } else { None })
             .collect();
 
-        let filtered_proposal = Proposal::new(
-            proposal.prose.clone(),
-            selected_changes,
-        )
-        .expect("well formed");
+        let filtered_proposal =
+            Proposal::new(proposal.prose.clone(), selected_changes).expect("well formed");
         let filtered_commands =
             map_proposal_to_commands(&project, &filtered_proposal).expect("valid proposal");
         assert_eq!(filtered_commands.len(), 2);
@@ -408,13 +400,9 @@ mod tests {
     fn partial_apply_undo_restores_programme() {
         let mut project = empty_project();
         let first = project.next_activity_id();
-        project
-            .activities
-            .push(Activity::new(first, "Dig", 3));
+        project.activities.push(Activity::new(first, "Dig", 3));
         let second = project.next_activity_id();
-        project
-            .activities
-            .push(Activity::new(second, "Pour", 5));
+        project.activities.push(Activity::new(second, "Pour", 5));
 
         // Store original state
         let original_duration = project.activity(first).expect("exists").original_duration;
@@ -446,11 +434,8 @@ mod tests {
             .filter_map(|(i, change)| if i == 0 { Some(change) } else { None })
             .collect();
 
-        let filtered_proposal = Proposal::new(
-            proposal.prose.clone(),
-            selected_changes,
-        )
-        .expect("well formed");
+        let filtered_proposal =
+            Proposal::new(proposal.prose.clone(), selected_changes).expect("well formed");
         let filtered_commands =
             map_proposal_to_commands(&project, &filtered_proposal).expect("valid proposal");
         assert_eq!(filtered_commands.len(), 1);

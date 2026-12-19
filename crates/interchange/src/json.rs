@@ -556,20 +556,8 @@ fn import_activity(value: &Value) -> Result<Activity, InterchangeError> {
         .and_then(Value::as_u64)
         .map(CalendarId);
     activity.location = match value.get("location") {
-    activity.remaining_duration = value
-        .get("remaining_duration")
-        .and_then(Value::as_u64)
-        .map(|v| v as u32);
         Some(Value::String(location)) => Some(location.clone()),
-    activity.remaining_duration = value
-        .get("remaining_duration")
-        .and_then(Value::as_u64)
-        .map(|v| v as u32);
         _ => None,
-    activity.remaining_duration = value
-        .get("remaining_duration")
-        .and_then(Value::as_u64)
-        .map(|v| v as u32);
     };
     activity.remaining_duration = value
         .get("remaining_duration")

@@ -73,10 +73,7 @@ fn find_cell_by_label(
 }
 
 /// Click (activate) a cell to start editing - double click or Enter.
-fn activate_cell_edit(
-    harness: &mut egui_kittest::Harness<'_>,
-    cell: &egui_kittest::Node<'_>,
-) {
+fn activate_cell_edit(harness: &mut egui_kittest::Harness<'_>, cell: &egui_kittest::Node<'_>) {
     // Double click to enter edit mode
     harness.double_click(cell);
     harness.step();

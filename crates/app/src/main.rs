@@ -128,8 +128,9 @@ fn main() -> ExitCode {
             import_interchange(input, output, Format::Json)
         }
         [command, input, output] if command == "recover" => recover_command(input, output, false),
-        [command, input, output, flag] if command == "recover" && flag == "--force" =>
-            recover_command(input, output, true),
+        [command, input, output, flag] if command == "recover" && flag == "--force" => {
+            recover_command(input, output, true)
+        }
         _ => {
             usage_error = true;
             Err(usage_failure("invalid arguments"))
@@ -758,10 +759,7 @@ fn restore_from_backup(path: &str) -> Result<(), String> {
     let backup_path = path.with_extension("bak");
 
     if !backup_path.exists() {
-        return Err(format!(
-            "no backup file found at {}",
-            backup_path.display()
-        ));
+        return Err(format!("no backup file found at {}", backup_path.display()));
     }
 
     // Load and validate the backup

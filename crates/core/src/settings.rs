@@ -175,7 +175,6 @@ impl ShortcutConfig {
     }
 }
 
-
 /// Assistant AI configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssistantConfig {
