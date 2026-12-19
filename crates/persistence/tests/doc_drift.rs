@@ -39,8 +39,5 @@ fn doc_schema_version_matches_code() {
     };
 
     let expected = cadence_persistence::SCHEMA_VERSION.to_string();
-    assert_eq!(
-        documented, expected,
-        "docs/file-format.md states schema version {documented} but SCHEMA_VERSION is {expected}; update the schema version table in the document"
-    );
+    assert_eq!(documented, expected, "docs/file-format.md schema version drifted from SCHEMA_VERSION; update the document's schema version table");
 }
