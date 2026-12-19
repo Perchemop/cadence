@@ -273,14 +273,14 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         let temp_backup = backup_path.with_extension("bak.tmp");
         std::fs::copy(path, &temp_backup).map_err(|e| {
             PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
-                std::io::Error::new(std::io::ErrorKind::Other, e),
+                std::io::Error::other(e),
             )))
         })?;
         std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
             // Clean up temp file on rename failure
             let _ = std::fs::remove_file(&temp_backup);
             PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
-                std::io::Error::new(std::io::ErrorKind::Other, e),
+                std::io::Error::other(e),
             )))
         })?;
     }
@@ -2235,10 +2235,10 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    struct TempDir(PathBuf);
+    struct TempDir(pub(crate) PathBuf);
 
     impl TempDir {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
                 "cadence-persist-{}-{}",
@@ -2249,7 +2249,7 @@ mod tests {
             Self(path)
         }
 
-        fn file(&self, name: &str) -> PathBuf {
+        pub(crate) fn file(&self, name: &str) -> PathBuf {
             self.0.join(name)
         }
     }
@@ -2264,7 +2264,7 @@ mod tests {
         Date::from_calendar_date(2026, Month::January, day).expect("valid test date")
     }
 
-    fn sample_project() -> Project {
+    pub(crate) fn sample_project() -> Project {
         let mut project = Project::new("Riverside Bridge", date(5));
         project.calendar = Calendar::weekend().with_holiday(date(6));
 
