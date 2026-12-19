@@ -225,4 +225,42 @@ mod tests {
         assert_eq!(parse_date("2026-01-05-01"), None);
         assert_eq!(parse_date("not a date"), None);
     }
+
+    #[test]
+    fn loss_report_is_empty_when_no_losses() {
+        let report = LossReport::default();
+        assert!(report.is_empty());
+        assert!(!report.has_losses());
+        assert_eq!(report.summarize(), "No data loss detected.");
+    }
+
+    #[test]
+    fn loss_report_has_losses_when_flags_set() {
+        let report = LossReport {
+            wbs_codes: true,
+            ..Default::default()
+        };
+        assert!(!report.is_empty());
+        assert!(report.has_losses());
+        assert!(report.summarize().contains("WBS codes"));
+    }
+
+    #[test]
+    fn loss_report_summarize_lists_all_losses() {
+        let report = LossReport {
+            wbs_codes: true,
+            named_calendars: true,
+            resource_cost_rates: true,
+            assignment_units: true,
+            baselines: true,
+            notes: vec!["custom note".to_string()],
+        };
+        let summary = report.summarize();
+        assert!(summary.contains("WBS codes"));
+        assert!(summary.contains("named calendars"));
+        assert!(summary.contains("resource cost rates"));
+        assert!(summary.contains("per-assignment units"));
+        assert!(summary.contains("baselines"));
+        assert!(summary.contains("custom note"));
+    }
 }
