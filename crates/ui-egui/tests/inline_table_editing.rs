@@ -34,7 +34,7 @@ fn build_app() -> CadenceApp {
 }
 
 /// Build a kittest harness with the app rendered.
-fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::Harness<'_> {
+fn build_harness<'a>(app: &'a mut CadenceApp, variant: ThemeVariant) -> egui_kittest::Harness<'a> {
     let mut harness = egui_kittest::Harness::builder()
         .with_size(egui::Vec2::new(1200.0, 800.0))
         .with_max_steps(16)
@@ -43,33 +43,6 @@ fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::H
     design::apply(&harness.ctx, variant);
     harness.step();
     harness
-}
-
-/// Find the table cell at a given row index and column label.
-fn find_cell_by_column<'a>(
-    harness: &'a egui_kittest::Harness<'_>,
-    row: usize,
-    column_label: &str,
-) -> Option<egui_kittest::Node<'a>> {
-    // Table cells are typically under Role::GridCell or similar
-    let cells = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|node| {
-            let label = node.accesskit_node().label();
-            label.is_some_and(|l| l.contains(column_label))
-        })
-        .nth(row);
-    cells
-}
-
-/// Find a cell by its accessible label content (for edited cells).
-fn find_cell_by_label<'a>(
-    harness: &'a egui_kittest::Harness<'_>,
-    needle: &str,
-) -> Option<egui_kittest::Node<'a>> {
-    harness
-        .get_all_by_label_contains(needle)
-        .find(|node| node.accesskit_node().role() == Role::GridCell)
 }
 
 /// Click (activate) a cell to start editing - double click or Enter.
@@ -97,21 +70,30 @@ fn type_text(harness: &mut egui_kittest::Harness<'_>, text: &str) {
     harness.step();
 }
 
+/// Double-click the first GridCell whose label matches; returns false if none.
+/// kittest 0.35 has no Harness::double_click; two quick primary clicks on the
+/// node achieve the same interaction. The node is dropped before stepping so
+/// the harness borrow is free again.
+fn activate_first_cell<F>(harness: &mut egui_kittest::Harness<'_>, matches: F) -> bool
+where
+    F: Fn(&str) -> bool,
+{
+    let cell = harness
+        .get_all_by_role(Role::GridCell)
+        .find(|n| n.accesskit_node().label().is_some_and(|l| matches(l)));
+    let Some(cell) = cell else {
+        return false;
+    };
+    cell.click();
+    cell.click();
+    harness.step();
+    true
+}
+
 /// Press a key.
 fn press_key(harness: &mut egui_kittest::Harness<'_>, key: egui::Key) {
     harness.key_press(key);
     harness.step();
-}
-
-/// Get the table edit validation error if displayed.
-fn get_validation_error(harness: &egui_kittest::Harness<'_>) -> Option<String> {
-    // Look for error text (typically red colored label near the edit field)
-    harness
-        .get_all_by_label_contains("Invalid")
-        .next()
-        .or_else(|| harness.get_all_by_label_contains("must be").next())
-        .or_else(|| harness.get_all_by_label_contains("greater than 0").next())
-        .map(|n| n.accesskit_node().label().unwrap_or_default())
 }
 
 /// Get the current table edit validation message from the app state.
@@ -132,19 +114,13 @@ fn inline_edit_name_valid() {
     // Find the first activity name cell (row 0, Name column)
     // Click to start editing
     // Note: The table rows are 0-indexed in the sorted view
-    let name_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "Survey" || l == "Build" || l == "Finish")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| {
+        l == "Survey" || l == "Build" || l == "Finish"
+    });
 
-    assert!(!name_cells.is_empty(), "Should find name cells");
+    assert!(activated, "Should find name cells");
 
     // Double-click the first name cell to edit
-    activate_cell_edit(&mut harness, &name_cells[0]);
 
     // Verify we're in edit mode
     assert!(is_editing_cell(&app, 0, SortKey::Name));
@@ -166,17 +142,11 @@ fn inline_edit_name_escape_cancels() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let name_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "Survey" || l == "Build" || l == "Finish")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| {
+        l == "Survey" || l == "Build" || l == "Finish"
+    });
 
-    // Double-click to edit
-    activate_cell_edit(&mut harness, &name_cells[0]);
+    assert!(activated, "expected an editable name cell");
 
     assert!(is_editing_cell(&app, 0, SortKey::Name));
 
@@ -199,19 +169,11 @@ fn inline_edit_duration_valid() {
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
     // Find duration cells (showing "2", "3", "1")
-    let duration_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "2" || l == "3" || l == "1")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
 
-    assert!(!duration_cells.is_empty(), "Should find duration cells");
+    assert!(activated, "Should find duration cells");
 
     // Double-click first duration cell
-    activate_cell_edit(&mut harness, &duration_cells[0]);
 
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
 
@@ -231,16 +193,9 @@ fn inline_edit_duration_invalid_zero() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let duration_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "2" || l == "3" || l == "1")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
 
-    activate_cell_edit(&mut harness, &duration_cells[0]);
+    assert!(activated, "expected an editable duration cell");
 
     // Type invalid duration (zero)
     type_text(&mut harness, "0");
@@ -252,7 +207,7 @@ fn inline_edit_duration_invalid_zero() {
     // Should show validation error and stay in edit mode
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
     assert!(edit_validation(&app).is_some());
-    let error = edit_validation(&app).as_deref().unwrap();
+    let error = edit_validation(&app).unwrap_or_default();
     assert!(error.contains("greater than 0"));
 }
 
@@ -261,16 +216,9 @@ fn inline_edit_duration_invalid_format() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let duration_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "2" || l == "3" || l == "1")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
 
-    activate_cell_edit(&mut harness, &duration_cells[0]);
+    assert!(activated, "expected an editable duration cell");
 
     // Type invalid format
     type_text(&mut harness, "abc");
@@ -280,7 +228,7 @@ fn inline_edit_duration_invalid_format() {
 
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
     assert!(edit_validation(&app).is_some());
-    let error = edit_validation(&app).as_deref().unwrap();
+    let error = edit_validation(&app).unwrap_or_default();
     assert!(error.contains("Invalid duration"));
 }
 
@@ -289,16 +237,9 @@ fn inline_edit_duration_escape_cancels() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let duration_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "2" || l == "3" || l == "1")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
 
-    activate_cell_edit(&mut harness, &duration_cells[0]);
+    assert!(activated, "expected an editable duration cell");
 
     type_text(&mut harness, "99");
 
@@ -316,29 +257,18 @@ fn inline_edit_start_date_valid() {
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
     // Find Start column cells (may be empty or have dates)
-    let start_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            let label = n.accesskit_node().label().unwrap_or_default();
-            // Start column cells - could be empty or have dates
-            label.is_empty() || label.contains("-")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
 
-    // Find specifically the Start column cells (by position or header)
-    // For now just test with first editable cell we find
-    if !start_cells.is_empty() {
-        activate_cell_edit(&mut harness, &start_cells[0]);
+    assert!(activated, "expected an editable start cell");
 
-        // Type valid date
-        type_text(&mut harness, "2026-01-10");
+    // Type valid date
+    type_text(&mut harness, "2026-01-10");
 
-        press_key(&mut harness, egui::Key::Enter);
-        harness.step();
+    press_key(&mut harness, egui::Key::Enter);
+    harness.step();
 
-        assert!(!is_editing_cell(&app, 0, SortKey::Start));
-        assert!(edit_validation(&app).is_none());
-    }
+    assert!(!is_editing_cell(&app, 0, SortKey::Start));
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -346,28 +276,20 @@ fn inline_edit_start_date_invalid_format() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let start_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            let label = n.accesskit_node().label().unwrap_or_default();
-            label.is_empty() || label.contains("-")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
 
-    if !start_cells.is_empty() {
-        activate_cell_edit(&mut harness, &start_cells[0]);
+    assert!(activated, "expected an editable start cell");
 
-        // Type invalid date format
-        type_text(&mut harness, "not-a-date");
+    // Type invalid date format
+    type_text(&mut harness, "not-a-date");
 
-        press_key(&mut harness, egui::Key::Enter);
-        harness.step();
+    press_key(&mut harness, egui::Key::Enter);
+    harness.step();
 
-        assert!(is_editing_cell(&app, 0, SortKey::Start));
-        assert!(edit_validation(&app).is_some());
-        let error = edit_validation(&app).as_deref().unwrap();
-        assert!(error.contains("YYYY-MM-DD"));
-    }
+    assert!(is_editing_cell(&app, 0, SortKey::Start));
+    assert!(edit_validation(&app).is_some());
+    let error = edit_validation(&app).unwrap_or_default();
+    assert!(error.contains("YYYY-MM-DD"));
 }
 
 #[test]
@@ -375,26 +297,18 @@ fn inline_edit_start_date_empty_allowed() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let start_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            let label = n.accesskit_node().label().unwrap_or_default();
-            label.is_empty() || label.contains("-")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
 
-    if !start_cells.is_empty() {
-        activate_cell_edit(&mut harness, &start_cells[0]);
+    assert!(activated, "expected an editable start cell");
 
-        // Clear the buffer (empty date = no actual start)
-        // Just press Enter with empty buffer
-        press_key(&mut harness, egui::Key::Enter);
-        harness.step();
+    // Clear the buffer (empty date = no actual start)
+    // Just press Enter with empty buffer
+    press_key(&mut harness, egui::Key::Enter);
+    harness.step();
 
-        // Empty should be valid (clears the date)
-        assert!(!is_editing_cell(&app, 0, SortKey::Start));
-        assert!(edit_validation(&app).is_none());
-    }
+    // Empty should be valid (clears the date)
+    assert!(!is_editing_cell(&app, 0, SortKey::Start));
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -402,25 +316,17 @@ fn inline_edit_finish_date_valid() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let finish_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            let label = n.accesskit_node().label().unwrap_or_default();
-            label.is_empty() || label.contains("-")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
 
-    if !finish_cells.is_empty() {
-        activate_cell_edit(&mut harness, &finish_cells[0]);
+    assert!(activated, "expected an editable finish cell");
 
-        type_text(&mut harness, "2026-01-20");
+    type_text(&mut harness, "2026-01-20");
 
-        press_key(&mut harness, egui::Key::Enter);
-        harness.step();
+    press_key(&mut harness, egui::Key::Enter);
+    harness.step();
 
-        assert!(!is_editing_cell(&app, 0, SortKey::Finish));
-        assert!(edit_validation(&app).is_none());
-    }
+    assert!(!is_editing_cell(&app, 0, SortKey::Finish));
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -428,27 +334,19 @@ fn inline_edit_finish_date_invalid_format() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let finish_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            let label = n.accesskit_node().label().unwrap_or_default();
-            label.is_empty() || label.contains("-")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
 
-    if !finish_cells.is_empty() {
-        activate_cell_edit(&mut harness, &finish_cells[0]);
+    assert!(activated, "expected an editable finish cell");
 
-        type_text(&mut harness, "20-01-2026"); // Wrong format
+    type_text(&mut harness, "20-01-2026"); // Wrong format
 
-        press_key(&mut harness, egui::Key::Enter);
-        harness.step();
+    press_key(&mut harness, egui::Key::Enter);
+    harness.step();
 
-        assert!(is_editing_cell(&app, 0, SortKey::Finish));
-        assert!(edit_validation(&app).is_some());
-        let error = edit_validation(&app).as_deref().unwrap();
-        assert!(error.contains("YYYY-MM-DD"));
-    }
+    assert!(is_editing_cell(&app, 0, SortKey::Finish));
+    assert!(edit_validation(&app).is_some());
+    let error = edit_validation(&app).unwrap_or_default();
+    assert!(error.contains("YYYY-MM-DD"));
 }
 
 #[test]
@@ -457,14 +355,9 @@ fn inline_edit_progress_valid() {
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
     // Find progress cells (showing "0%")
-    let progress_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
 
-    if !progress_cells.is_empty() {
-        activate_cell_edit(&mut harness, &progress_cells[0]);
-
+    if activated {
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
 
         // Type valid progress (0-100)
@@ -483,14 +376,9 @@ fn inline_edit_progress_invalid_over_100() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let progress_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
 
-    if !progress_cells.is_empty() {
-        activate_cell_edit(&mut harness, &progress_cells[0]);
-
+    if activated {
         type_text(&mut harness, "150");
 
         press_key(&mut harness, egui::Key::Enter);
@@ -498,7 +386,7 @@ fn inline_edit_progress_invalid_over_100() {
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
         assert!(edit_validation(&app).is_some());
-        let error = edit_validation(&app).as_deref().unwrap();
+        let error = edit_validation(&app).unwrap_or_default();
         assert!(error.contains("0 and 100"));
     }
 }
@@ -508,14 +396,9 @@ fn inline_edit_progress_invalid_negative() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let progress_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
 
-    if !progress_cells.is_empty() {
-        activate_cell_edit(&mut harness, &progress_cells[0]);
-
+    if activated {
         type_text(&mut harness, "-10");
 
         press_key(&mut harness, egui::Key::Enter);
@@ -523,7 +406,7 @@ fn inline_edit_progress_invalid_negative() {
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
         assert!(edit_validation(&app).is_some());
-        let error = edit_validation(&app).as_deref().unwrap();
+        let error = edit_validation(&app).unwrap_or_default();
         assert!(error.contains("0 and 100"));
     }
 }
@@ -533,14 +416,9 @@ fn inline_edit_progress_invalid_format() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let progress_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
 
-    if !progress_cells.is_empty() {
-        activate_cell_edit(&mut harness, &progress_cells[0]);
-
+    if activated {
         type_text(&mut harness, "abc");
 
         press_key(&mut harness, egui::Key::Enter);
@@ -548,7 +426,7 @@ fn inline_edit_progress_invalid_format() {
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
         assert!(edit_validation(&app).is_some());
-        let error = edit_validation(&app).as_deref().unwrap();
+        let error = edit_validation(&app).unwrap_or_default();
         assert!(error.contains("Invalid progress"));
     }
 }
@@ -558,14 +436,9 @@ fn inline_edit_progress_escape_cancels() {
     let mut app = build_app();
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
-    let progress_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.contains("%")))
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
 
-    if !progress_cells.is_empty() {
-        activate_cell_edit(&mut harness, &progress_cells[0]);
-
+    if activated {
         type_text(&mut harness, "75");
 
         press_key(&mut harness, egui::Key::Escape);
@@ -583,18 +456,11 @@ fn inline_edit_tab_navigation() {
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
     // Find first editable cell (Name column)
-    let name_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "Survey" || l == "Build" || l == "Finish")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| {
+        l == "Survey" || l == "Build" || l == "Finish"
+    });
 
-    if !name_cells.is_empty() {
-        activate_cell_edit(&mut harness, &name_cells[0]);
-
+    if activated {
         assert!(is_editing_cell(&app, 0, SortKey::Name));
 
         // Type a new name
@@ -616,18 +482,9 @@ fn inline_edit_shift_tab_navigation() {
     let mut harness = build_harness(&mut app, ThemeVariant::Light);
 
     // Find Duration cell (second editable column)
-    let duration_cells: Vec<_> = harness
-        .get_all_by_role(Role::GridCell)
-        .filter(|n| {
-            n.accesskit_node()
-                .label()
-                .is_some_and(|l| l == "2" || l == "3" || l == "1")
-        })
-        .collect();
+    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
 
-    if !duration_cells.is_empty() {
-        activate_cell_edit(&mut harness, &duration_cells[0]);
-
+    if activated {
         assert!(is_editing_cell(&app, 0, SortKey::Duration));
 
         // Type a valid duration

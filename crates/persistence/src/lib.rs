@@ -3148,7 +3148,6 @@ mod file_level_tests {
         // copy and confirm the output loads cleanly with current schema.
         let summary = recover_database(&damaged, &recovered_path).expect("recover");
         assert!(summary.tables_processed > 0, "tables processed");
-        assert!(summary.rows_recovered >= 0);
 
         let loaded =
             load_project(&recovered_path).expect("recovered output loads with current schema");
