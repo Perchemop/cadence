@@ -282,7 +282,7 @@ fn import_interchange(input: &str, output: &str, format: Format) -> Result<(), S
     ensure_distinct_files(input, output)?;
     let document =
         std::fs::read_to_string(input).map_err(|error| format!("cannot read {input}: {error}"))?;
-    let project = match format {
+    let (project, loss_report) = match format {
         Format::Mspdi => cadence_interchange::mspdi::import(&document),
         Format::Mpx => cadence_interchange::mpx::import(&document),
         Format::Csv => cadence_interchange::csv::import(&document),
@@ -297,6 +297,13 @@ fn import_interchange(input: &str, output: &str, format: Format) -> Result<(), S
         project.activities.len(),
         project.resources.len()
     );
+    // Print loss report if there are any losses
+    if loss_report.has_losses() {
+        eprintln!("\nLoss report:");
+        for note in &loss_report.notes {
+            eprintln!("  - {note}");
+        }
+    }
     Ok(())
 }
 

@@ -113,6 +113,11 @@ impl LossReport {
             && self.notes.is_empty()
     }
 
+    /// Returns true if any data was lost.
+    pub fn has_losses(&self) -> bool {
+        !self.is_empty()
+    }
+
     /// Returns a human-readable summary of the losses.
     pub fn summarize(&self) -> String {
         if self.is_empty() {
