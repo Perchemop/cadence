@@ -191,3 +191,18 @@ small, but they rank below the gate items above.
 - `LossReport` struct gains `has_losses()` and `summarize()` methods for ergonomic CLI reporting.
 - Unit tests for `LossReport` construction and `summarize()` output across all four formats.
 - All CI gates green: fmt, clippy, tests, 4 platforms.
+
+## Release v0.29.0 completion notes (2026-12-19)
+
+### Verified ✅
+
+- **Project Integrity: Backup, Recovery & Corrupt-File Handling (Gate 6)**: validation on load rejects non-Cadence SQLite files with clear errors before migration; automatic atomic backup (`.bak`) created on every successful save; CLI `cadence recover <input> <output> [--force]` salvages readable rows from a damaged database into a fresh valid schema; corrupt-file fixture tests for empty, truncated, wrong-format, missing-tables, and FK-violation cases.
+- `load_project` now validates file is valid SQLite, has required Cadence tables, and passes referential integrity checks before schema migration.
+- `save_project` creates atomic backup (write temp → rename) after transaction commit; on failure, original file unchanged and no backup created.
+- New `PersistenceError` variants: `CorruptFile`, `NotACadenceProject`, `InvalidData` with actionable messages naming file, problem, and suggested action.
+- CLI `recover` command takes `<input> <output> [--force]` (was `<file>` for restore-from-backup); `restore-from-backup` retained for `.bak` restoration.
+- Fixture tests for all validation error paths: empty file, truncated SQLite, wrong format, missing required tables, FK violations.
+- Integration test: save → corrupt → recover → load round-trip.
+- Test `failed_save_creates_no_backup_and_preserves_original` verifies atomic backup behavior.
+- All CI gates green: fmt, clippy, tests, 4 platforms.
+- Pre-release gates: vibecheck (clean), ponytail audit (clean).
