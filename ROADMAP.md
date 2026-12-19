@@ -11,7 +11,9 @@ where CI cannot see it).
 
 ### Current slice
 
-**v0.29.0 — backup, recovery & corrupt-file handling.** 📋 **SPEC WRITTEN** — [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md)
+**v0.30.0 — scheduling-method document and file-format reference (gate 10).** ✅ **DOCS COMPLETE 2026-12-19** — [`docs/scheduling-method.md`](docs/scheduling-method.md), [`docs/file-format.md`](docs/file-format.md); schema-version drift check `doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs`.
+
+**v0.29.0 — backup, recovery & corrupt-file handling.** ✅ **COMPLETED 2026-12-19** — [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md)
 
 **v0.27.0 — interchange loss reporting.** ✅ **COMPLETED 2026-12-18**
 
