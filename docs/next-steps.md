@@ -138,8 +138,8 @@ everything downstream of it. Full list:
 
 Suggested by gate value, not by owner expansion priority:
 
-1. Interchange loss report at the point of use (gate 5) — **done v0.27.0** (LossReport on all import functions).
-2. Backup, recovery and corrupt-file handling (gate 6) — **v0.29.0 spec written**.
+1. Interchange loss report at the point of use (gate 5) — **done v0.29.0** (LossReport on all import functions).
+2. Backup, recovery and corrupt-file handling (gate 6) — **done v0.29.0**.
 3. Scheduling method document and file-format reference (gate 10).
 4. Known-schedule worked examples for the CPM engine (gate 2).
 5. Performance budget with a measurement (gate 7).
