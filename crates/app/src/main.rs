@@ -301,10 +301,7 @@ fn import_interchange(input: &str, output: &str, format: Format) -> Result<(), S
     );
     // Print loss report if there are any losses
     if loss_report.has_losses() {
-        eprintln!("\nLoss report:");
-        for note in &loss_report.notes {
-            eprintln!("  - {note}");
-        }
+        eprintln!("\n{}", loss_report.summarize());
     }
     Ok(())
 }
