@@ -636,6 +636,37 @@ pub struct SetActivityConstraint {
     pub constraint: Constraint,
 }
 
+/// Change an activity's remaining duration in working days.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetActivityRemainingDuration {
+    /// Activity to update.
+    pub id: ActivityId,
+    /// New remaining duration in working days.
+    pub remaining_duration: Option<u32>,
+}
+
+impl Command for SetActivityRemainingDuration {
+    fn description(&self) -> String {
+        match self.remaining_duration {
+            Some(d) => format!("set remaining duration of activity {} to {}", self.id, d),
+            None => format!("clear remaining duration of activity {}", self.id),
+        }
+    }
+
+    fn apply(&mut self, project: &mut Project) -> Result<Box<dyn Command>, String> {
+        let Some(activity) = project.activity_mut(self.id) else {
+            return Err(format!("activity {} does not exist", self.id));
+        };
+        let previous = activity.remaining_duration;
+        activity.remaining_duration = self.remaining_duration;
+        activity.clear_schedule();
+        Ok(Box::new(SetActivityRemainingDuration {
+            id: self.id,
+            remaining_duration: previous,
+        }))
+    }
+}
+
 /// Set multiple activities' constraints atomically (atomic leveling).
 ///
 /// The changes apply all-or-nothing: if any activity is missing, the whole
@@ -3131,6 +3162,70 @@ mod tests {
                 .map(|activity| activity.original_duration),
             Some(7)
         );
+    }
+
+    #[test]
+    fn set_activity_remaining_duration_is_undoable() {
+        let mut stack = CommandStack::new();
+        let mut project = project();
+        let a = add_activity(&mut stack, &mut project, 1, "A", 2);
+
+        // Default is None
+        assert_eq!(project.activity(a).unwrap().remaining_duration, None);
+
+        // Set to Some(3)
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(SetActivityRemainingDuration {
+                id: a,
+                remaining_duration: Some(3),
+            }),
+        );
+        assert_eq!(project.activity(a).unwrap().remaining_duration, Some(3));
+        // Schedule should be cleared
+        assert_eq!(project.activity(a).unwrap().early_start, None);
+
+        // Undo should restore None
+        stack.undo(&mut project).expect("undo remaining duration");
+        assert_eq!(project.activity(a).unwrap().remaining_duration, None);
+
+        // Redo should restore Some(3)
+        stack.redo(&mut project).expect("redo remaining duration");
+        assert_eq!(project.activity(a).unwrap().remaining_duration, Some(3));
+    }
+
+    #[test]
+    fn clear_activity_remaining_duration_is_undoable() {
+        let mut stack = CommandStack::new();
+        let mut project = project();
+        let a = add_activity(&mut stack, &mut project, 1, "A", 2);
+
+        // First set to Some(5)
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(SetActivityRemainingDuration {
+                id: a,
+                remaining_duration: Some(5),
+            }),
+        );
+        assert_eq!(project.activity(a).unwrap().remaining_duration, Some(5));
+
+        // Now clear it
+        execute(
+            &mut stack,
+            &mut project,
+            Box::new(SetActivityRemainingDuration {
+                id: a,
+                remaining_duration: None,
+            }),
+        );
+        assert_eq!(project.activity(a).unwrap().remaining_duration, None);
+
+        // Undo should restore Some(5)
+        stack.undo(&mut project).expect("undo clear");
+        assert_eq!(project.activity(a).unwrap().remaining_duration, Some(5));
     }
 
     #[test]

@@ -11,7 +11,7 @@ pub use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, contrast_ratio, dark_tokens,
     hc_tokens, init_theme_registry as init_registry, light_tokens, meets_wcag, relative_luminance,
     theme_registry as tokens_theme_registry, validate_contrast, wcag_min_ratio, ColorTokens,
-    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, LightTheme, MotionSet,
+    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, HighContrastTheme, LightTheme, MotionSet,
     Palette as LegacyPalette, RadiusSet, RadiusToken, SpacingToken, Theme as DesignTheme, Theme,
     ThemeMode, ThemeRegistry, TypographyScale, ACCENT, ACCENT_ON, BASE_UNIT, DARK_COLORS,
     FOCUS_RING, HC_COLORS, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
@@ -214,43 +214,14 @@ pub fn apply_theme_by_name(ctx: &Context, name: &str) {
 }
 
 /// Get the current theme mode from the global registry.
-pub fn current_theme_mode() -> ThemeMode {
-    theme_registry().lock().unwrap().mode()
-}
-
-/// Set the current theme mode in the global registry.
-pub fn set_theme_mode(mode: ThemeMode) {
-    tokens_theme_registry().lock().unwrap().set_mode(mode)
-}
-
-/// Initialize the global theme registry (legacy entry point).
-pub fn init_theme_registry() {
-    init_registry();
-}
-
-/// Get the global theme registry (legacy entry point).
-pub fn theme_registry() -> &'static Mutex<ThemeRegistry> {
-    tokens_theme_registry()
-}
-
-/// Theme colors returned by the Theme trait.
-#[derive(Debug, Clone, Copy)]
-pub struct ThemeColors {
-    pub accent: Color32,
-    pub surface_raised: Color32,
-    pub status_critical: Color32,
-    pub status_normal: Color32,
-}
-
-/// Light theme implementation (wraps design_tokens::LightTheme).
-#[derive(Default)]
-pub struct LightThemeImpl {
-    inner: LightTheme,
-}
-
-impl Theme for LightThemeImpl {
-    fn colors(&self) -> &ColorTokens {
-        self.inner.colors()
+    /// Get the current theme.
+    pub fn current(&self) -> &dyn Theme {
+        match self.current {
+            ThemeMode::Light => &*self.light,
+            ThemeMode::Dark => &*self.dark,
+            ThemeMode::HighContrast => &*self.high_contrast,
+            ThemeMode::System => &*self.dark, // Default to dark for system
+        }
     }
 
     fn typography(&self) -> &TypographyScale {
@@ -259,6 +230,10 @@ impl Theme for LightThemeImpl {
 
     fn density(&self) -> Density {
         self.inner.density()
+    }
+
+    fn set_density(&mut self, density: Density) {
+        self.inner.set_density(density);
     }
 
     fn radius(&self) -> &RadiusSet {
@@ -305,6 +280,10 @@ impl Theme for DarkThemeImpl {
         self.inner.density()
     }
 
+    fn set_density(&mut self, density: Density) {
+        self.inner.set_density(density);
+    }
+
     fn radius(&self) -> &RadiusSet {
         self.inner.radius()
     }
@@ -334,6 +313,7 @@ impl Theme for DarkThemeImpl {
 pub struct ThemeRegistryCompat {
     light: Box<dyn Theme + Send + Sync>,
     dark: Box<dyn Theme + Send + Sync>,
+    high_contrast: Box<dyn Theme + Send + Sync>,
     current: ThemeMode,
 }
 
@@ -343,18 +323,18 @@ impl ThemeRegistryCompat {
         Self {
             light: Box::new(LightThemeImpl::default()),
             dark: Box::new(DarkThemeImpl::default()),
+            high_contrast: Box::new(HighContrastTheme::default()),
             current: ThemeMode::Dark,
         }
     }
 
     /// Get the current theme.
+    /// Get the current theme.
     pub fn current(&self) -> &dyn Theme {
         match self.current {
             ThemeMode::Light => &*self.light,
             ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => {
-                todo!("high-contrast theme not yet wired into ThemeRegistryCompat")
-            }
+            ThemeMode::HighContrast => &*self.high_contrast,
             ThemeMode::System => &*self.dark, // Default to dark for system
         }
     }
@@ -367,6 +347,23 @@ impl ThemeRegistryCompat {
     /// Apply the current theme to a context.
     pub fn apply(&self, ctx: &Context) {
         self.current().apply(ctx);
+    }
+
+    /// Set the density of the current theme.
+    pub fn set_density(&mut self, density: Density) {
+        self.current_mut().set_density(density);
+    }
+
+    /// Get mutable access to the current theme.
+    /// Get mutable access to the current theme.
+    /// Get the current theme.
+    pub fn current(&self) -> &dyn Theme {
+        match self.current {
+            ThemeMode::Light => &*self.light,
+            ThemeMode::Dark => &*self.dark,
+            ThemeMode::HighContrast => &*self.high_contrast,
+            ThemeMode::System => &*self.dark, // Default to dark for system
+        }
     }
 }
 

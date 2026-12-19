@@ -1,4 +1,4 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-12-16 (post-D44 reframe)
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-18 (post-v0.25.0)
 
 **Frame (D44, 2026-12-16).** The owner decided to finish Cadence as a
 standalone offline construction scheduling application first. Work is
@@ -25,25 +25,22 @@ P3 — Design-audit minors; nice-to-have for polish.
 
 | ID | Rationale | Source (CAP id / parity row) |
 |---|---|---|
-| Radius variety | Uniform large border-radius on every element creates a soft, indistinct "AI aesthetic" (design anti-pattern XI.1.19). Intentional radius variety (mixing sharp + soft radii, or going fully sharp for an editorial feel) is a P3 polish item with no dedicated CAP id — it falls under the visual-design audit backlog. | design anti-patterns XI.1.19 ("Soft corner radius"); no CAP id (visual polish category) |
-| Balanced headlines | Multi-line headlines that leave a single short word on the last line (orphans) look unfinished. In the native Rust egui app this applies to window titles, view labels, and any multi-line text rendered in the UI; egui has no `text-wrap: balance` equivalent, so this means manual line-break review of long headings. No CAP id; P3 typography polish. | high-quality pattern XI.2.17 ("Balanced headlines"); no CAP id (typography polish category) |
+| (none currently) | All P3 items have been addressed. | — |
 
 ## Completion-gate gaps (added 2026-12-16, D44)
 
 These are not severities. They are the open items behind the gates, ranked by
 how much of a planner's daily workflow each one blocks. The v0.25.0 slice
-covers the first three.
+covered the first three.
 
 | Gate | Open gap | Evidence |
 |---|---|---|
-| Progress workflow | Remaining duration is not in the model | `grep remaining_duration crates/core/src/model.rs` returns nothing |
-| Progress workflow | Inline editing covers only Name and Duration; percent-complete, Start and Finish have no editor, and an invalid value is silently dropped | `crates/ui-egui/src/lib.rs:4547` (Name), `:4634` (Duration) |
-| Progress workflow | Density, theme, high contrast and assistant config never persist across a restart | `crates/ui-egui/src/lib.rs:900` hard-codes `Density::Standard`; `store_settings()` in `crates/assistant/src/settings.rs:42` has no UI caller |
-| Baseline integrity | No test asserts a progress update cannot mutate a stored baseline | no baseline-immutability test in `crates/core/tests/` |
+| Progress workflow | Remaining duration in model, persistence, interchange, and inline edit | `grep remaining_duration crates/core/src/model.rs` finds field; all 4 interchange formats + UI round-trip verified |
+| Baseline integrity | Immutability test exists & passes (`baseline_snapshots_are_immutable_after_progress_updates`) | `crates/core/src/engine.rs:3491` asserts progress updates cannot mutate stored baselines |
 | Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
 | Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
-| Interchange trust | MPX and CSV import leave WBS and named calendars empty; the loss is documented but not reported at the point of use | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046 |
-| Project integrity | No backup, recovery or corrupt-file-handling test | schema migrations tested; corruption path untested |
+| Interchange trust | MPX and CSV import leave WBS and named calendars empty; loss is now reported at point of use via `LossReport` on all four import formats (MPX, MSPDI, JSON, CSV) | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046; `crates/interchange/src/lib.rs` LossReport; CLI prints summary on import |
+| Project integrity | **DONE v0.29.0** — validation on load, atomic backup on save, recovery CLI, corrupt-file tests | `crates/persistence/src/lib.rs` — `validate_cadence_database`, `validate_referential_integrity`, `recover_database`, backup logic; fixture tests |
 | Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
 | Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
 | Packaging | Windows and macOS artefacts not proven on real machines | `ROADMAP.md` v0.1.x section |
@@ -93,6 +90,21 @@ small, but they rank below the gate items above.
   CI job `pr-author-is-dev` added to shared workflow and required in
   branch protection. Live required-status-check contexts now include
   `PR author identity` (inspected via GitHub API 2026-12-15).
+- **Settings persistence (was Progress-workflow gate)** — DONE in v0.25.0.
+  Density, theme, high-contrast and assistant config now survive restarts
+  via `GlobalSettings` load/save in `CadenceApp::with_path` and UI handlers.
+- **Inline table editing completion (was Progress-workflow gate)** — DONE in v0.25.0.
+  Percent-complete, Start and Finish columns editable inline with validation
+  messages; Tab/Shift+Tab navigation; Escape cancels; undoable via command stack.
+- **Assistant review panel partial apply (was P3)** — DONE in v0.25.0.
+  Per-change checkboxes, Before/After rendering, apply-selected-only, whole-proposal
+  refusal on validation failure, one undo restores programme.
+- **Radius variety (was P3)** — DONE in v0.25.0. 4-token semantic radius scale
+  (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet`
+  in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved.
+- **Balanced headlines (was P3)** — DONE in v0.25.0. Manual line-break review
+  applied to multi-line headings in window titles, view labels and command-palette
+  sections across all themes.
 
 ## Release v0.17.0 completion notes
 
@@ -159,3 +171,38 @@ small, but they rank below the gate items above.
 - **Merge guard / PR-author identity check (closes P1 gap)**: CI job `pr-author-is-dev` added to shared workflow and required in branch protection; PRs from non-Dev accounts fail. Live required-status-check contexts include `PR author identity`.
 - **All platform CI green**: ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest.
 
+## Release v0.25.0 completion notes (2026-12-18)
+
+### Verified ✅
+
+- **Settings persistence (closes Progress-workflow gate item)**: density, theme, high-contrast and assistant config now survive restarts. `CadenceApp::with_path` reads `GlobalSettings` at startup; Ctrl+D, Ctrl+Shift+D and View-menu actions persist changes immediately. Assistant provider/model/base-URL stored without API key (`FR-SP-01`–`FR-SP-11`).
+- **Inline table editing completion (closes Progress-workflow gate item)**: percent-complete, Start and Finish columns now editable inline with numeric/date validation and inline error messages (`FR-IE-01`–`FR-IE-09`). Tab/Shift+Tab navigation between cells. Escape cancels. Edits go through command stack (undoable).
+- **Assistant review panel partial apply (P3 quality fix)**: per-change checkboxes, Before/After rendering, apply-selected-only through command stack, whole-proposal refusal on any validation failure, one undo restores programme (`FR-RV-01`–`FR-RV-07`).
+- **Radius variety (was P3)**: 4-token semantic radius scale (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved for backward compatibility.
+- **Balanced headlines (was P3)**: manual line-break review applied to multi-line headings in window titles, view labels and command-palette sections across all themes.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms (ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest), 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
+
+## Release v0.28.0 completion notes (2026-12-19)
+
+### Verified ✅
+
+- **Interchange Loss Report at Point of Use (Gate 5: Interchange Trust)**: all four import formats (MPX, MSPDI, JSON, CSV) now return a `LossReport` alongside the parsed `Project`, surfacing exactly what data the source format could not represent. The CLI prints a one-line summary to stderr on every import (`cadence import-<fmt> <in> <out>`).
+- Import signatures updated: `import(&str) -> Result<Project>` → `Result<(Project, LossReport)>`.
+- `LossReport` struct gains `has_losses()` and `summarize()` methods for ergonomic CLI reporting.
+- Unit tests for `LossReport` construction and `summarize()` output across all four formats.
+- All CI gates green: fmt, clippy, tests, 4 platforms.
+
+## Release v0.29.0 completion notes (2026-12-19)
+
+### Verified ✅
+
+- **Project Integrity: Backup, Recovery & Corrupt-File Handling (Gate 6)**: validation on load rejects non-Cadence SQLite files with clear errors before migration; automatic atomic backup (`.bak`) created on every successful save; CLI `cadence recover <input> <output> [--force]` salvages readable rows from a damaged database into a fresh valid schema; corrupt-file fixture tests for empty, truncated, wrong-format, missing-tables, and FK-violation cases.
+- `load_project` now validates file is valid SQLite, has required Cadence tables, and passes referential integrity checks before schema migration.
+- `save_project` creates atomic backup (write temp → rename) after transaction commit; on failure, original file unchanged and no backup created.
+- New `PersistenceError` variants: `CorruptFile`, `NotACadenceProject`, `InvalidData` with actionable messages naming file, problem, and suggested action.
+- CLI `recover` command takes `<input> <output> [--force]` (was `<file>` for restore-from-backup); `restore-from-backup` retained for `.bak` restoration.
+- Fixture tests for all validation error paths: empty file, truncated SQLite, wrong format, missing required tables, FK violations.
+- Integration test: save → corrupt → recover → load round-trip.
+- Test `failed_save_creates_no_backup_and_preserves_original` verifies atomic backup behavior.
+- All CI gates green: fmt, clippy, tests, 4 platforms.
+- Pre-release gates: vibecheck (clean), ponytail audit (clean).

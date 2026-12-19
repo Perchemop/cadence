@@ -120,6 +120,8 @@ mod tests {
             api_key: Some(SecretKey::new("sk-not-a-real-credential")),
             model: Some("test-model".to_owned()),
             base_url: Some("http://lm-studio.local:1234/v1".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         }
     }
 

@@ -204,7 +204,10 @@ const TENTHS_PER_DAY: f64 = HOURS_PER_DAY * 60.0 * 10.0;
 /// Returns [`InterchangeError`] when the document is not well formed, is not
 /// an MSPDI `<Project>`, is missing a required field, or carries a value the
 /// format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the MSPDI format: resource cost rates.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let root = parse_document(text)?;
     if root.name != "Project" {
         return Err(InterchangeError::Unsupported(format!(
@@ -383,10 +386,25 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             // that does not match an imported calendar is ignored so the
             // project stays schedulable on its default calendar.
             if let Some(cal_uid) = task.parse_of::<u64>("CalendarUID") {
+            if let Some(text) = task.text_of("RemainingDuration") {
+                activity.remaining_duration = parse_duration(text).ok();
+            }
                 let cid = CalendarId(cal_uid);
+            if let Some(text) = task.text_of("RemainingDuration") {
+                activity.remaining_duration = parse_duration(text).ok();
+            }
                 if project.calendars.named(cid).is_some() {
+            if let Some(text) = task.text_of("RemainingDuration") {
+                activity.remaining_duration = parse_duration(text).ok();
+            }
                     activity.calendar = Some(cid);
+            if let Some(text) = task.text_of("RemainingDuration") {
+                activity.remaining_duration = parse_duration(text).ok();
+            }
                 }
+            if let Some(text) = task.text_of("RemainingDuration") {
+                activity.remaining_duration = parse_duration(text).ok();
+            }
             }
 
             for baseline in task.children_named("Baseline") {
@@ -575,7 +593,18 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     }
     project.baselines.sort_by_key(|baseline| baseline.id);
 
-    Ok(project)
+    // MSPDI supports WBS, named calendars, per-assignment units, and baselines.
+    // Resource cost rates are not carried in MSPDI.
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: true,
+        assignment_units: false,
+        baselines: false,
+        notes: vec!["MSPDI has no resource cost rate concept".to_string()],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as Microsoft Project XML.
@@ -752,7 +781,21 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
         }
 
         if let Some(calendar) = activity.calendar {
+        if let Some(rd) = activity.remaining_duration {
+            let _ = writeln!(
+                output,
+                "      <RemainingDuration>{}</RemainingDuration>",
+                format_duration(rd)
+            );
+        }
             let _ = writeln!(output, "      <CalendarUID>{}</CalendarUID>", calendar.0);
+        if let Some(rd) = activity.remaining_duration {
+            let _ = writeln!(
+                output,
+                "      <RemainingDuration>{}</RemainingDuration>",
+                format_duration(rd)
+            );
+        }
         }
 
         for relationship in project
@@ -943,7 +986,7 @@ fn export_constraint(constraint: Constraint) -> (i64, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => (7, Some(date)),
         Constraint::MustStartOn(date) => (8, Some(date)),
         Constraint::MustFinishOn(date) => (9, Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 
