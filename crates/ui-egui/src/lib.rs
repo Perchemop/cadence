@@ -133,9 +133,9 @@ pub fn apply_theme(
     let mut registry = registry.lock().unwrap();
 
     // Update density on all themes
-    registry.light_mut().set_density(density);
-    registry.dark_mut().set_density(density);
-    registry.high_contrast_mut().set_density(density);
+    design::Theme::set_density(registry.light_mut(), density);
+    design::Theme::set_density(registry.dark_mut(), density);
+    design::Theme::set_density(registry.high_contrast_mut(), density);
 
     // Apply the theme
     registry.apply(ctx, variant);
@@ -1029,13 +1029,33 @@ impl CadenceApp {
             last_update_check: None,
             update_checks_enabled: true,
             settings: settings_context,
-            assistant_config: global_settings.assistant.clone(),
+            assistant_config: {
+                let cfg = &global_settings.assistant;
+                cadence_assistant::AssistantConfig {
+                    enabled: cfg.enabled,
+                    provider_name: cfg.provider_name.clone(),
+                    api_key: None,
+                    model: if cfg.model.is_empty() {
+                        None
+                    } else {
+                        Some(cfg.model.clone())
+                    },
+                    base_url: if cfg.base_url.is_empty() {
+                        None
+                    } else {
+                        Some(cfg.base_url.clone())
+                    },
+                    temperature: cfg.temperature,
+                    max_tokens: cfg.max_tokens,
+                }
+            },
             assistant_request_buffer: String::new(),
             assistant_receiver: None,
             assistant_validation_errors: Vec::new(),
             assistant_request_in_progress: false,
             show_proposal_review: false,
             review_proposal: None,
+            review_selections: Vec::new(),
             assistant_model_edit: global_settings.assistant.model.clone().unwrap_or_default(),
             assistant_base_url_edit: global_settings
                 .assistant
@@ -1297,7 +1317,7 @@ impl CadenceApp {
                 let current = self
                     .project
                     .activity(*activity)
-                    .map(|a| a.duration_days)
+                    .map(|a| a.original_duration)
                     .unwrap_or(0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Duration:").weak());
@@ -1306,7 +1326,7 @@ impl CadenceApp {
                             "{}: {} -> {} days",
                             activity, current, duration_days
                         ))
-                        .color(palette.accent),
+                        .color(palette.normal),
                     );
                 });
             }
@@ -1317,13 +1337,13 @@ impl CadenceApp {
                 let current = self
                     .project
                     .activity(*activity)
-                    .map(|a| a.percent_complete)
+                    .map(|a| a.percent_complete.unwrap_or(0))
                     .unwrap_or(0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Progress:").weak());
                     ui.label(
                         RichText::new(format!("{}: {}% -> {}%", activity, current, percent))
-                            .color(palette.accent),
+                            .color(palette.normal),
                     );
                 });
             }
@@ -2842,7 +2862,7 @@ impl CadenceApp {
         };
 
         match project {
-            Ok(project) => {
+            Ok((project, _loss)) => {
                 self.project = project;
                 self.project_path = Some(path.clone());
                 self.add_to_recent_files(path.clone());
@@ -2934,6 +2954,10 @@ impl CadenceApp {
                     left_wbs.cmp(&right_wbs)
                 }
                 SortKey::Duration => left.original_duration.cmp(&right.original_duration),
+                SortKey::RemainingDuration => {
+                    left.remaining_duration.cmp(&right.remaining_duration)
+                }
+                SortKey::Progress => left.percent_complete.cmp(&right.percent_complete),
                 SortKey::Start => {
                     let left_start = schedule
                         .and_then(|s| s.activity(left.id))
@@ -3725,13 +3749,10 @@ impl CadenceApp {
                         }
                         ui.separator();
                         if ui
-                            .add(
-                                egui::Checkbox::new(
-                                    &mut self.settings.global.high_contrast,
-                                    "High contrast",
-                                )
-                                .on_hover_text("Toggle high contrast mode (Ctrl+Shift+H)"),
-                            )
+                            .add(egui::Checkbox::new(
+                                &mut self.settings.global.high_contrast,
+                                "High contrast",
+                            ))
                             .clicked()
                         {
                             self.high_contrast = self.settings.global.high_contrast;
@@ -5113,7 +5134,7 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt((activity.id, "start")),
+                                                                .id_salt("activity-start"),
                                                             )
                                                             .changed()
                                                         {
@@ -5190,7 +5211,7 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt((activity.id, "finish")),
+                                                                .id_salt("activity-finish"),
                                                             )
                                                             .changed()
                                                         {
@@ -5365,7 +5386,7 @@ impl CadenceApp {
                         &mut self.project,
                         Box::new(cadence_commands::SetActivityProgress {
                             id,
-                            percent: percent * 100, // Convert to basis points
+                            percent_complete: Some(percent * 100), // basis points
                         }),
                     );
                     self.recompute();
