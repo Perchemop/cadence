@@ -2860,3 +2860,56 @@ mod tests {
         assert_eq!(load_project(&path).expect("reload"), project);
     }
 }
+
+    #[test]
+    fn loading_an_empty_file_reports_corrupt() {
+        let dir = TempDir::new();
+        let path = dir.file("empty.cadence");
+        std::fs::write(&path, b"").expect("write empty file");
+
+        match load_project(&path) {
+            Err(PersistenceError::CorruptFile { detail, .. }) => {
+                assert!(detail.contains("empty file"), "{detail}");
+            }
+            other => panic!("expected CorruptFile, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn loading_a_valid_sqlite_without_cadence_tables_reports_not_a_project() {
+        let dir = TempDir::new();
+        let path = dir.file("not_a_project.cadence");
+        {
+            let connection = Connection::open(&path).expect("create database");
+            connection
+                .execute_batch(
+                    "CREATE TABLE some_table (id INTEGER PRIMARY KEY);
+                     PRAGMA user_version = 13;",
+                )
+                .expect("create non-cadence schema");
+        }
+
+        match load_project(&path) {
+            Err(PersistenceError::NotACadenceProject { missing_tables, .. }) => {
+                assert!(!missing_tables.is_empty(), "missing_tables should not be empty");
+                assert!(
+                    missing_tables.contains("project") || missing_tables.contains("activities"),
+                    "missing_tables: {missing_tables}"
+                );
+            }
+            other => panic!("expected NotACadenceProject, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn loading_a_truncated_sqlite_file_reports_corrupt() {
+        let dir = TempDir::new();
+        let path = dir.file("truncated.cadence");
+        std::fs::write(&path, b"not a valid sqlite file").expect("write garbage");
+
+        match load_project(&path) {
+            Err(PersistenceError::CorruptFile { .. }) => {}
+            other => panic!("expected CorruptFile, got {other:?}"),
+        }
+    }
+}
