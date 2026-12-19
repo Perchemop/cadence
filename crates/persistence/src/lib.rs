@@ -240,16 +240,6 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     validate(project)?;
     let path = path.as_ref();
 
-    // Create backup before overwriting existing file
-    if path.exists() {
-        let backup_path = path.with_extension("bak");
-        std::fs::copy(path, &backup_path).map_err(|e| {
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
-                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
-            ))
-        })?;
-    }
-
     let mut connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
@@ -275,6 +265,25 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         ],
     )?;
     transaction.commit()?;
+
+    // Create atomic backup after successful commit
+    if path.exists() {
+        let backup_path = path.with_extension("bak");
+        // Write to temp file first, then rename for atomicity
+        let temp_backup = backup_path.with_extension("bak.tmp");
+        std::fs::copy(path, &temp_backup).map_err(|e| {
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
+                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
+            ))
+        })?;
+        std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
+            // Clean up temp file on rename failure
+            let _ = std::fs::remove_file(&temp_backup);
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
+                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
+            ))
+        })?;
+    }
     Ok(())
 }
 
@@ -2076,6 +2085,139 @@ fn from_sql_id(value: i64, what: &str) -> Result<u64> {
         .map_err(|_| PersistenceError::InvalidData(format!("{what} id {value} is negative")))
 }
 
+/// Summary of a database recovery operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecoverySummary {
+    /// Number of tables processed during recovery.
+    pub tables_processed: usize,
+    /// Number of rows successfully recovered.
+    pub rows_recovered: u64,
+    /// Number of rows skipped due to corruption or errors.
+    pub rows_skipped: u64,
+}
+
+/// Attempt to recover a corrupt SQLite project file.
+///
+/// Opens the input file in read-only mode, creates a fresh database with the
+/// current schema at the output path, and copies all readable rows from each
+/// table. Corrupt pages are skipped with a warning.
+///
+/// # Errors
+///
+/// Returns `PersistenceError::CorruptFile` if the input file cannot be opened
+/// as a SQLite database, and `PersistenceError::Database` for other SQLite
+/// failures during recovery.
+pub fn recover_database(
+    input_path: impl AsRef<Path>,
+    output_path: impl AsRef<Path>,
+) -> Result<RecoverySummary> {
+    let input_path = input_path.as_ref();
+    let output_path = output_path.as_ref();
+
+    // Open input read-only
+    let input_conn = Connection::open_with_flags(
+        input_path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )?;
+
+    // Create output with current schema
+    let mut output_conn = Connection::open(output_path)?;
+    output_conn.pragma_update(None, "foreign_keys", true)?;
+    ensure_schema(&output_conn)?;
+
+    // Get list of tables from input
+    let mut stmt = input_conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")?;
+    let table_names: Vec<String> = stmt.query_map([], |row| row.get(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+
+    let mut summary = RecoverySummary {
+        tables_processed: 0,
+        rows_recovered: 0,
+        rows_skipped: 0,
+    };
+
+    // Skip sqlite_sequence - we don't want to copy autoincrement state
+    let tables_to_copy: Vec<&str> = table_names.iter()
+        .filter(|name| **name != "sqlite_sequence")
+        .map(|s| s.as_str())
+        .collect();
+
+    for table in tables_to_copy {
+        summary.tables_processed += 1;
+
+        // Get column info for this table
+        let columns = match get_table_columns(&input_conn, table) {
+            Ok(cols) => cols,
+            Err(e) => {
+                eprintln!("Warning: failed to get columns for table '{table}': {e}");
+                summary.rows_skipped += 1;
+                continue;
+            }
+        };
+
+        let column_list = columns.join(", ");
+        let placeholders = columns.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+
+        // Try to read all rows from this table
+        let select_sql = format!("SELECT {column_list} FROM {table}");
+        let mut select_stmt = match input_conn.prepare(&select_sql) {
+            Ok(stmt) => stmt,
+            Err(e) => {
+                eprintln!("Warning: failed to prepare select for table '{table}': {e}");
+                summary.rows_skipped += 1;
+                continue;
+            }
+        };
+
+        let mut rows = match select_stmt.query([]) {
+            Ok(rows) => rows,
+            Err(e) => {
+                eprintln!("Warning: failed to query table '{table}': {e}");
+                summary.rows_skipped += 1;
+                continue;
+            }
+        };
+
+        // Insert rows into output
+        let insert_sql = format!("INSERT INTO {table} ({column_list}) VALUES ({placeholders})");
+        let mut insert_stmt = match output_conn.prepare(&insert_sql) {
+            Ok(stmt) => stmt,
+            Err(e) => {
+                eprintln!("Warning: failed to prepare insert for table '{table}': {e}");
+                summary.rows_skipped += 1;
+                continue;
+            }
+        };
+
+        while let Ok(Some(row)) = rows.next() {
+            // Build params from row
+            let mut params: Vec<rusqlite::types::Value> = Vec::with_capacity(columns.len());
+            for i in 0..columns.len() {
+                match row.get_ref(i) {
+                    Ok(val) => params.push(val.as_value().clone()),
+                    Err(_) => params.push(rusqlite::types::Value::Null),
+                }
+            }
+
+            match insert_stmt.execute(rusqlite::params_from_iter(params)) {
+                Ok(_) => summary.rows_recovered += 1,
+                Err(e) => {
+                    eprintln!("Warning: failed to insert row into '{table}': {e}");
+                    summary.rows_skipped += 1;
+                }
+            }
+        }
+    }
+
+    Ok(summary)
+}
+
+/// Get column names for a table.
+fn get_table_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let columns: Vec<String> = stmt.query_map([], |row| row.get(1))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(columns)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2952,5 +3094,39 @@ mod tests {
         // Current file should have modified name
         let loaded = load_project(&path).expect("load current");
         assert_eq!(loaded.name, "Modified");
+    }
+}
+
+    #[test]
+    fn failed_save_creates_no_backup_and_preserves_original() {
+        let dir = TempDir::new();
+        let path = dir.file("fail_backup.cadence");
+        let project = sample_project();
+
+        // First save - creates the file
+        save_project(&project, &path).expect("first save");
+        assert!(!path.with_extension("bak").exists(), "no backup on first save");
+
+        // Create a project with invalid data (dangling WBS reference) that will fail validation
+        let mut invalid_project = project.clone();
+        let mut bad_activity = Activity::new(ActivityId(99), "Bad", 1);
+        bad_activity.wbs = Some(WbsId(999)); // non-existent WBS
+        invalid_project.activities.push(bad_activity);
+
+        // Attempt to save invalid project - should fail
+        let result = save_project(&invalid_project, &path);
+        assert!(result.is_err(), "save should fail with InvalidData");
+        match result {
+            Err(PersistenceError::InvalidData(_)) => {}
+            other => panic!("expected InvalidData, got {other:?}"),
+        }
+
+        // No backup should have been created
+        assert!(!path.with_extension("bak").exists(), "no backup on failed save");
+
+        // Original file should be intact
+        let loaded = load_project(&path).expect("load original");
+        assert_eq!(loaded.name, "Riverside Bridge");
+        assert_eq!(loaded.activities.len(), project.activities.len());
     }
 }

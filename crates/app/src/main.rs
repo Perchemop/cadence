@@ -52,7 +52,8 @@ Usage:
   cadence import-csv <in> <out>  Import a CSV activity table into a project file
   cadence export-json <in> <out> Save a project file as Cadence JSON
   cadence import-json <in> <out> Import Cadence JSON into a project file
-  cadence recover <file>           Restore a project from its .bak backup
+  cadence recover <input> <output> [--force]
+                                  Attempt recovery of a corrupt SQLite project file
   cadence --help                 Show this help
 
   Exit codes: 0 success, 1 error, 2 usage error
@@ -126,7 +127,9 @@ fn main() -> ExitCode {
         [command, input, output] if command == "import-json" => {
             import_interchange(input, output, Format::Json)
         }
-        [command, path] if command == "recover" => recover_command(path),
+        [command, input, output] if command == "recover" => recover_command(input, output, false),
+        [command, input, output, flag] if command == "recover" && flag == "--force" =>
+            recover_command(input, output, true),
         _ => {
             usage_error = true;
             Err(usage_failure("invalid arguments"))
@@ -709,11 +712,48 @@ fn gui_file(path: &str) -> Result<(), String> {
     cadence_ui_egui::run_with_path(project, Some(std::path::PathBuf::from(path)))
 }
 
+/// Attempt recovery of a corrupt SQLite project file.
+///
+/// The command opens the input file in read-only mode, creates a fresh
+/// database with the current schema at the output path, and copies all
+/// readable rows from each table. Corrupt pages are skipped with a warning.
+/// If --force is not given and the output file exists, the command fails.
+fn recover_command(input: &str, output: &str, force: bool) -> Result<(), String> {
+    let input_path = std::path::Path::new(input);
+    let output_path = std::path::Path::new(output);
+
+    if !input_path.exists() {
+        return Err(format!("input file not found: {}", input_path.display()));
+    }
+
+    if output_path.exists() && !force {
+        return Err(format!(
+            "output file exists: {}, use --force to overwrite",
+            output_path.display()
+        ));
+    }
+
+    // Call the persistence crate's recovery function
+    let summary = cadence_persistence::recover_database(input_path, output_path)
+        .map_err(|error| format!("recovery failed: {error}"))?;
+
+    // Print summary to stderr
+    eprintln!(
+        "Recovery complete: {} tables processed, {} rows recovered, {} rows skipped, output: {}",
+        summary.tables_processed,
+        summary.rows_recovered,
+        summary.rows_skipped,
+        output_path.display()
+    );
+
+    Ok(())
+}
+
 /// Restore a project from its .bak backup file.
 ///
 /// The command loads the backup file (with .bak extension), validates it,
 /// and overwrites the original project file with the backup contents.
-fn recover_command(path: &str) -> Result<(), String> {
+fn restore_from_backup(path: &str) -> Result<(), String> {
     let path = std::path::Path::new(path);
     let backup_path = path.with_extension("bak");
 
