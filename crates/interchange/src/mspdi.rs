@@ -204,7 +204,10 @@ const TENTHS_PER_DAY: f64 = HOURS_PER_DAY * 60.0 * 10.0;
 /// Returns [`InterchangeError`] when the document is not well formed, is not
 /// an MSPDI `<Project>`, is missing a required field, or carries a value the
 /// format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the MSPDI format: resource cost rates.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let root = parse_document(text)?;
     if root.name != "Project" {
         return Err(InterchangeError::Unsupported(format!(
@@ -590,7 +593,18 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     }
     project.baselines.sort_by_key(|baseline| baseline.id);
 
-    Ok(project)
+    // MSPDI supports WBS, named calendars, per-assignment units, and baselines.
+    // Resource cost rates are not carried in MSPDI.
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: true,
+        assignment_units: false,
+        baselines: false,
+        notes: vec!["MSPDI has no resource cost rate concept".to_string()],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as Microsoft Project XML.
