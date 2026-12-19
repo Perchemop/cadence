@@ -2235,10 +2235,10 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    struct TempDir(pub PathBuf);
+    pub(super) struct TempDir(pub PathBuf);
 
     impl TempDir {
-        pub(crate) fn new() -> Self {
+        pub(super) fn new() -> Self {
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
                 "cadence-persist-{}-{}",

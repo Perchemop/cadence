@@ -148,7 +148,7 @@ pub fn apply_theme_with(ctx: &Context, theme: &dyn design::Theme) {
 
 /// Sort key for the activity table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-enum SortKey {
+pub enum SortKey {
     Name,
     Wbs,
     Duration,
@@ -847,6 +847,16 @@ enum ExportFormat {
 }
 
 impl CadenceApp {
+    /// Read access for integration tests: currently edited cell (row, column).
+    pub fn editing_cell(&self) -> Option<(usize, SortKey)> {
+        self.table_editing_cell
+    }
+
+    /// Read access for integration tests: current inline-edit buffer.
+    pub fn edit_buffer(&self) -> String {
+        self.table_edit_buffer.clone()
+    }
+
     /// Read access for integration tests: current inline-edit validation message.
     pub fn table_edit_validation_message(&self) -> Option<&str> {
         self.table_edit_validation.as_deref()

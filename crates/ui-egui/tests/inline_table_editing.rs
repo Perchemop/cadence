@@ -46,11 +46,11 @@ fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::H
 }
 
 /// Find the table cell at a given row index and column label.
-fn find_cell_by_column(
-    harness: &egui_kittest::Harness<'_>,
+fn find_cell_by_column<'a>(
+    harness: &'a egui_kittest::Harness<'_>,
     row: usize,
     column_label: &str,
-) -> Option<egui_kittest::Node<'_>> {
+) -> Option<egui_kittest::Node<'a>> {
     // Table cells are typically under Role::GridCell or similar
     let cells = harness
         .get_all_by_role(Role::GridCell)
@@ -63,10 +63,10 @@ fn find_cell_by_column(
 }
 
 /// Find a cell by its accessible label content (for edited cells).
-fn find_cell_by_label(
-    harness: &egui_kittest::Harness<'_>,
+fn find_cell_by_label<'a>(
+    harness: &'a egui_kittest::Harness<'_>,
     needle: &str,
-) -> Option<egui_kittest::Node<'_>> {
+) -> Option<egui_kittest::Node<'a>> {
     harness
         .get_all_by_label_contains(needle)
         .find(|node| node.accesskit_node().role() == Role::GridCell)
@@ -81,11 +81,19 @@ fn activate_cell_edit(harness: &mut egui_kittest::Harness<'_>, cell: &egui_kitte
     harness.step();
 }
 
+/// Get the inline-edit buffer from the app state.
+fn get_edit_buffer(app: &CadenceApp) -> String {
+    app.edit_buffer()
+}
+
 /// Type text into the currently focused text edit.
+/// kittest 0.35 exposes `type_text` on `Node`, not on `Harness`.
 fn type_text(harness: &mut egui_kittest::Harness<'_>, text: &str) {
-    for ch in text.chars() {
-        harness.type_text(ch);
-    }
+    let input = harness
+        .get_all_by_role(Role::TextInput)
+        .find(|node| node.is_focused())
+        .expect("a focused text input while editing");
+    input.type_text(text);
     harness.step();
 }
 
@@ -113,7 +121,7 @@ fn edit_validation(app: &CadenceApp) -> Option<String> {
 
 /// Check if a cell is currently being edited.
 fn is_editing_cell(app: &CadenceApp, row: usize, column: SortKey) -> bool {
-    app.table_editing_cell == Some((row, column))
+    app.editing_cell() == Some((row, column))
 }
 
 #[test]

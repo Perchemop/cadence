@@ -131,6 +131,7 @@ fn main() -> ExitCode {
         [command, input, output, flag] if command == "recover" && flag == "--force" => {
             recover_command(input, output, true)
         }
+        [command, input] if command == "restore-backup" => restore_from_backup(input),
         _ => {
             usage_error = true;
             Err(usage_failure("invalid arguments"))
