@@ -3167,4 +3167,3 @@ mod tests {
         assert_eq!(loaded.name, "Riverside Bridge");
         assert_eq!(loaded.activities.len(), project.activities.len());
     }
-}

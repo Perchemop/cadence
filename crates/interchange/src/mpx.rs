@@ -135,7 +135,7 @@ pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
             activity.constraint = import_constraint(tasks, record)?;
             if let Some(rd_text) = tasks.value(record, "remainingduration") {
                 if rd_text != "NA" {
-                    activity.remaining_duration = parse_days(rd_text).ok();
+                    activity.remaining_duration = parse_days(rd_text);
                 }
             }
             project.activities.push(activity);
