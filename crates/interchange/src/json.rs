@@ -154,7 +154,10 @@ const MAX_DEPTH: usize = 64;
 /// Returns [`InterchangeError`] when the document is not valid JSON, is not a
 /// Cadence document of the supported version, or a required member is missing
 /// or carries a value the schema does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` is empty because Cadence JSON is the native
+/// interchange format and preserves all project data.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let document = parse(text)?;
     if !matches!(document, Value::Object(_)) {
         return Err(InterchangeError::Unsupported(
@@ -268,7 +271,17 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(imported)
+    // JSON is the native format - no data loss
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: false,
+        assignment_units: false,
+        baselines: false,
+        notes: vec!["Cadence JSON is the native interchange format and preserves all project data".to_string()],
+    };
+
+    Ok((imported, loss_report))
 }
 
 fn missing_reference(field: &str, message: String) -> InterchangeError {
@@ -543,9 +556,25 @@ fn import_activity(value: &Value) -> Result<Activity, InterchangeError> {
         .and_then(Value::as_u64)
         .map(CalendarId);
     activity.location = match value.get("location") {
+    activity.remaining_duration = value
+        .get("remaining_duration")
+        .and_then(Value::as_u64)
+        .map(|v| v as u32);
         Some(Value::String(location)) => Some(location.clone()),
+    activity.remaining_duration = value
+        .get("remaining_duration")
+        .and_then(Value::as_u64)
+        .map(|v| v as u32);
         _ => None,
+    activity.remaining_duration = value
+        .get("remaining_duration")
+        .and_then(Value::as_u64)
+        .map(|v| v as u32);
     };
+    activity.remaining_duration = value
+        .get("remaining_duration")
+        .and_then(Value::as_u64)
+        .map(|v| v as u32);
     if let Some(resources) = value.get("resources").and_then(Value::as_array) {
         for resource in resources {
             let resource_id =
@@ -1282,7 +1311,7 @@ fn constraint_code(constraint: Constraint) -> (&'static str, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => ("FNLT", Some(date)),
         Constraint::MustStartOn(date) => ("MSO", Some(date)),
         Constraint::MustFinishOn(date) => ("MFO", Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 

@@ -85,6 +85,68 @@ impl fmt::Display for InterchangeError {
 
 impl std::error::Error for InterchangeError {}
 
+/// Categories of data not preserved by a given interchange format on import.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LossReport {
+    /// WBS codes were not preserved (format has no WBS concept).
+    pub wbs_codes: bool,
+    /// Named calendars were not preserved (format has no named calendar concept).
+    pub named_calendars: bool,
+    /// Resource cost rates were not preserved (format has no cost rate column).
+    pub resource_cost_rates: bool,
+    /// Per-assignment units were not preserved (format has no units column).
+    pub assignment_units: bool,
+    /// Baseline snapshots were not preserved (format has no baseline section).
+    pub baselines: bool,
+    /// Any format-specific notes.
+    pub notes: Vec<String>,
+}
+
+impl LossReport {
+    /// Returns true if no data was lost.
+    pub fn is_empty(&self) -> bool {
+        !self.wbs_codes
+            && !self.named_calendars
+            && !self.resource_cost_rates
+            && !self.assignment_units
+            && !self.baselines
+            && self.notes.is_empty()
+    }
+
+    /// Returns true if any data was lost.
+    pub fn has_losses(&self) -> bool {
+        !self.is_empty()
+    }
+
+    /// Returns a human-readable summary of the losses.
+    pub fn summarize(&self) -> String {
+        if self.is_empty() {
+            return "No data loss detected.".to_string();
+        }
+        let mut parts = Vec::new();
+        if self.wbs_codes {
+            parts.push("WBS codes");
+        }
+        if self.named_calendars {
+            parts.push("named calendars");
+        }
+        if self.resource_cost_rates {
+            parts.push("resource cost rates");
+        }
+        if self.assignment_units {
+            parts.push("per-assignment units");
+        }
+        if self.baselines {
+            parts.push("baselines");
+        }
+        let mut msg = format!("Data not preserved by this format: {}", parts.join(", "));
+        for note in &self.notes {
+            msg.push_str(&format!(" ({note})"));
+        }
+        msg
+    }
+}
+
 /// Parse a calendar date written as `YYYY-MM-DD`.
 pub fn parse_date(value: &str) -> Option<Date> {
     let mut parts = value.trim().split('-');
@@ -162,5 +224,43 @@ mod tests {
         assert_eq!(parse_date("2026-01"), None);
         assert_eq!(parse_date("2026-01-05-01"), None);
         assert_eq!(parse_date("not a date"), None);
+    }
+
+    #[test]
+    fn loss_report_is_empty_when_no_losses() {
+        let report = LossReport::default();
+        assert!(report.is_empty());
+        assert!(!report.has_losses());
+        assert_eq!(report.summarize(), "No data loss detected.");
+    }
+
+    #[test]
+    fn loss_report_has_losses_when_flags_set() {
+        let report = LossReport {
+            wbs_codes: true,
+            ..Default::default()
+        };
+        assert!(!report.is_empty());
+        assert!(report.has_losses());
+        assert!(report.summarize().contains("WBS codes"));
+    }
+
+    #[test]
+    fn loss_report_summarize_lists_all_losses() {
+        let report = LossReport {
+            wbs_codes: true,
+            named_calendars: true,
+            resource_cost_rates: true,
+            assignment_units: true,
+            baselines: true,
+            notes: vec!["custom note".to_string()],
+        };
+        let summary = report.summarize();
+        assert!(summary.contains("WBS codes"));
+        assert!(summary.contains("named calendars"));
+        assert!(summary.contains("resource cost rates"));
+        assert!(summary.contains("per-assignment units"));
+        assert!(summary.contains("baselines"));
+        assert!(summary.contains("custom note"));
     }
 }

@@ -3487,6 +3487,49 @@ mod tests {
         assert_eq!(metrics.cost_variance, i64::MAX);
     }
 
+    #[test]
+    fn baseline_snapshots_are_immutable_after_progress_updates() {
+        let mut project = project();
+        let a = add_activity(&mut project, 1, "A", 5);
+        let b = add_activity(&mut project, 2, "B", 3);
+        add_relationship(&mut project, 1, a, b, LinkType::Fs, 0);
+
+        // Schedule and capture baseline
+        let schedule = schedule(&project).expect("schedule");
+        let baseline = capture_baseline(&project, &schedule, BaselineId(1), "Baseline 1", jan(5));
+
+        // Record baseline values for comparison
+        let baseline_a = baseline.snapshot(a).expect("A snapshot");
+        let baseline_b = baseline.snapshot(b).expect("B snapshot");
+        let baseline_a_duration = baseline_a.baseline_duration;
+        let baseline_a_start = baseline_a.baseline_start;
+        let baseline_a_finish = baseline_a.baseline_finish;
+        let baseline_b_duration = baseline_b.baseline_duration;
+        let baseline_b_start = baseline_b.baseline_start;
+        let baseline_b_finish = baseline_b.baseline_finish;
+
+        // Apply progress updates to the project activities
+        let activity_a = project.activity_mut(a).expect("activity A");
+        activity_a.percent_complete = Some(5_000); // 50%
+        activity_a.actual_start = Some(jan(5));
+        activity_a.remaining_duration = Some(3);
+
+        let activity_b = project.activity_mut(b).expect("activity B");
+        activity_b.percent_complete = Some(0);
+        activity_b.actual_start = Some(jan(12));
+        activity_b.remaining_duration = Some(3);
+
+        // Baseline snapshots must remain unchanged
+        let snapshot_a = baseline.snapshot(a).expect("A snapshot after progress");
+        let snapshot_b = baseline.snapshot(b).expect("B snapshot after progress");
+        assert_eq!(snapshot_a.baseline_duration, baseline_a_duration);
+        assert_eq!(snapshot_a.baseline_start, baseline_a_start);
+        assert_eq!(snapshot_a.baseline_finish, baseline_a_finish);
+        assert_eq!(snapshot_b.baseline_duration, baseline_b_duration);
+        assert_eq!(snapshot_b.baseline_start, baseline_b_start);
+        assert_eq!(snapshot_b.baseline_finish, baseline_b_finish);
+    }
+
     // --- Progress-driven rescheduling -------------------------------------
 
     fn set_progress(

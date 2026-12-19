@@ -702,6 +702,8 @@ mod tests {
             api_key: Some(key()),
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         let provider = HttpProvider::from_config(&config).expect("configured");
         assert_eq!(provider.name(), "anthropic");
@@ -715,6 +717,8 @@ mod tests {
             api_key: Some(SecretKey::new("bad\nkey")),
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         let error = HttpProvider::from_config(&config);
         assert_eq!(error, Err(AssistantError::NotConfigured));
@@ -728,6 +732,8 @@ mod tests {
             api_key: Some(key()),
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(!without_address.is_configured());
         let error = HttpProvider::from_config(&without_address);
@@ -750,6 +756,8 @@ mod tests {
             api_key: None,
             model: Some("test-model".to_owned()),
             base_url: Some("http://box.local:11434".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         let provider = HttpProvider::from_config(&config).expect("configured");
         assert_eq!(provider.base_url, "http://box.local:11434");
@@ -765,6 +773,8 @@ mod tests {
             api_key: Some(key()),
             model: Some("test-model".to_owned()),
             base_url: Some("http://insecure.example.com/v1".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert_eq!(
             HttpProvider::from_config(&config),
@@ -780,6 +790,8 @@ mod tests {
             api_key: Some(key()),
             model: Some("test-model".to_owned()),
             base_url: Some("https://gateway.example.com/v1".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         let provider = HttpProvider::from_config(&config).expect("configured");
         assert_eq!(provider.base_url, "https://gateway.example.com/v1");
@@ -800,6 +812,8 @@ mod tests {
                 api_key: Some(key()),
                 model: Some("test-model".to_owned()),
                 base_url: Some(base.to_owned()),
+                temperature: default_temperature(),
+                max_tokens: default_max_tokens(),
             };
             let provider = HttpProvider::from_config(&config)
                 .unwrap_or_else(|error| panic!("{base} should stay allowed: {error:?}"));
