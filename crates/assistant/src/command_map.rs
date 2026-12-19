@@ -133,7 +133,6 @@ mod tests {
         let commands = map_proposal_to_commands(&project, &proposal).expect("valid proposal");
         assert_eq!(commands.len(), 1);
 
-        let mut project = project;
         let mut stack = CommandStack::new();
         stack
             .execute(
@@ -376,7 +375,6 @@ mod tests {
         assert_eq!(filtered_commands.len(), 2);
 
         // Apply only the selected commands
-        let mut project = project;
         let mut stack = CommandStack::new();
         for command in filtered_commands {
             stack

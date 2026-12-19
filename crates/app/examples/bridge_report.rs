@@ -26,10 +26,10 @@ fn main() {
     // The same project survives a JSON round trip.
     let json = cadence_interchange::json::export(&project);
     let reloaded = cadence_interchange::json::import(&json).expect("the exported JSON re-imports");
-    assert_eq!(reloaded.activities.len(), project.activities.len());
+    assert_eq!(reloaded.0.activities.len(), project.activities.len());
     println!(
         "JSON round trip: {} activities preserved",
-        reloaded.activities.len()
+        reloaded.0.activities.len()
     );
 }
 

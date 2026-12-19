@@ -74,8 +74,10 @@ fn find_cell_by_label(
 
 /// Click (activate) a cell to start editing - double click or Enter.
 fn activate_cell_edit(harness: &mut egui_kittest::Harness<'_>, cell: &egui_kittest::Node<'_>) {
-    // Double click to enter edit mode
-    harness.double_click(cell);
+    // Double click to enter edit mode. kittest 0.35 has no Harness::double_click;
+    // two quick primary clicks on the node achieve the same interaction.
+    cell.click();
+    cell.click();
     harness.step();
 }
 
@@ -104,9 +106,9 @@ fn get_validation_error(harness: &egui_kittest::Harness<'_>) -> Option<String> {
         .map(|n| n.accesskit_node().label().unwrap_or_default())
 }
 
-/// Get the current table edit buffer from the app state.
-fn get_edit_buffer(app: &CadenceApp) -> String {
-    app.table_edit_buffer.clone()
+/// Get the current table edit validation message from the app state.
+fn edit_validation(app: &CadenceApp) -> Option<String> {
+    app.table_edit_validation_message().map(str::to_owned)
 }
 
 /// Check if a cell is currently being edited.
@@ -134,8 +136,7 @@ fn inline_edit_name_valid() {
     assert!(!name_cells.is_empty(), "Should find name cells");
 
     // Double-click the first name cell to edit
-    harness.double_click(&name_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &name_cells[0]);
 
     // Verify we're in edit mode
     assert!(is_editing_cell(&app, 0, SortKey::Name));
@@ -149,7 +150,7 @@ fn inline_edit_name_valid() {
 
     // Verify edit was committed (editing mode exited)
     assert!(!is_editing_cell(&app, 0, SortKey::Name));
-    assert!(app.table_edit_validation.is_none());
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -167,8 +168,7 @@ fn inline_edit_name_escape_cancels() {
         .collect();
 
     // Double-click to edit
-    harness.double_click(&name_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &name_cells[0]);
 
     assert!(is_editing_cell(&app, 0, SortKey::Name));
 
@@ -182,7 +182,7 @@ fn inline_edit_name_escape_cancels() {
     // Verify edit was cancelled (buffer restored, editing mode exited)
     assert!(!is_editing_cell(&app, 0, SortKey::Name));
     assert_eq!(get_edit_buffer(&app), "Survey"); // Original value restored
-    assert!(app.table_edit_validation.is_none());
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -203,8 +203,7 @@ fn inline_edit_duration_valid() {
     assert!(!duration_cells.is_empty(), "Should find duration cells");
 
     // Double-click first duration cell
-    harness.double_click(&duration_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &duration_cells[0]);
 
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
 
@@ -216,7 +215,7 @@ fn inline_edit_duration_valid() {
     harness.step();
 
     assert!(!is_editing_cell(&app, 0, SortKey::Duration));
-    assert!(app.table_edit_validation.is_none());
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -233,8 +232,7 @@ fn inline_edit_duration_invalid_zero() {
         })
         .collect();
 
-    harness.double_click(&duration_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &duration_cells[0]);
 
     // Type invalid duration (zero)
     type_text(&mut harness, "0");
@@ -245,8 +243,8 @@ fn inline_edit_duration_invalid_zero() {
 
     // Should show validation error and stay in edit mode
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
-    assert!(app.table_edit_validation.is_some());
-    let error = app.table_edit_validation.as_ref().unwrap();
+    assert!(edit_validation(&app).is_some());
+    let error = edit_validation(&app).as_deref().unwrap();
     assert!(error.contains("greater than 0"));
 }
 
@@ -264,8 +262,7 @@ fn inline_edit_duration_invalid_format() {
         })
         .collect();
 
-    harness.double_click(&duration_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &duration_cells[0]);
 
     // Type invalid format
     type_text(&mut harness, "abc");
@@ -274,8 +271,8 @@ fn inline_edit_duration_invalid_format() {
     harness.step();
 
     assert!(is_editing_cell(&app, 0, SortKey::Duration));
-    assert!(app.table_edit_validation.is_some());
-    let error = app.table_edit_validation.as_ref().unwrap();
+    assert!(edit_validation(&app).is_some());
+    let error = edit_validation(&app).as_deref().unwrap();
     assert!(error.contains("Invalid duration"));
 }
 
@@ -293,8 +290,7 @@ fn inline_edit_duration_escape_cancels() {
         })
         .collect();
 
-    harness.double_click(&duration_cells[0]);
-    harness.step();
+    activate_cell_edit(&mut harness, &duration_cells[0]);
 
     type_text(&mut harness, "99");
 
@@ -303,7 +299,7 @@ fn inline_edit_duration_escape_cancels() {
 
     assert!(!is_editing_cell(&app, 0, SortKey::Duration));
     assert_eq!(get_edit_buffer(&app), "2"); // Original value
-    assert!(app.table_edit_validation.is_none());
+    assert!(edit_validation(&app).is_none());
 }
 
 #[test]
@@ -324,8 +320,7 @@ fn inline_edit_start_date_valid() {
     // Find specifically the Start column cells (by position or header)
     // For now just test with first editable cell we find
     if !start_cells.is_empty() {
-        harness.double_click(&start_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &start_cells[0]);
 
         // Type valid date
         type_text(&mut harness, "2026-01-10");
@@ -334,7 +329,7 @@ fn inline_edit_start_date_valid() {
         harness.step();
 
         assert!(!is_editing_cell(&app, 0, SortKey::Start));
-        assert!(app.table_edit_validation.is_none());
+        assert!(edit_validation(&app).is_none());
     }
 }
 
@@ -352,8 +347,7 @@ fn inline_edit_start_date_invalid_format() {
         .collect();
 
     if !start_cells.is_empty() {
-        harness.double_click(&start_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &start_cells[0]);
 
         // Type invalid date format
         type_text(&mut harness, "not-a-date");
@@ -362,8 +356,8 @@ fn inline_edit_start_date_invalid_format() {
         harness.step();
 
         assert!(is_editing_cell(&app, 0, SortKey::Start));
-        assert!(app.table_edit_validation.is_some());
-        let error = app.table_edit_validation.as_ref().unwrap();
+        assert!(edit_validation(&app).is_some());
+        let error = edit_validation(&app).as_deref().unwrap();
         assert!(error.contains("YYYY-MM-DD"));
     }
 }
@@ -382,8 +376,7 @@ fn inline_edit_start_date_empty_allowed() {
         .collect();
 
     if !start_cells.is_empty() {
-        harness.double_click(&start_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &start_cells[0]);
 
         // Clear the buffer (empty date = no actual start)
         // Just press Enter with empty buffer
@@ -392,7 +385,7 @@ fn inline_edit_start_date_empty_allowed() {
 
         // Empty should be valid (clears the date)
         assert!(!is_editing_cell(&app, 0, SortKey::Start));
-        assert!(app.table_edit_validation.is_none());
+        assert!(edit_validation(&app).is_none());
     }
 }
 
@@ -410,8 +403,7 @@ fn inline_edit_finish_date_valid() {
         .collect();
 
     if !finish_cells.is_empty() {
-        harness.double_click(&finish_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &finish_cells[0]);
 
         type_text(&mut harness, "2026-01-20");
 
@@ -419,7 +411,7 @@ fn inline_edit_finish_date_valid() {
         harness.step();
 
         assert!(!is_editing_cell(&app, 0, SortKey::Finish));
-        assert!(app.table_edit_validation.is_none());
+        assert!(edit_validation(&app).is_none());
     }
 }
 
@@ -437,8 +429,7 @@ fn inline_edit_finish_date_invalid_format() {
         .collect();
 
     if !finish_cells.is_empty() {
-        harness.double_click(&finish_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &finish_cells[0]);
 
         type_text(&mut harness, "20-01-2026"); // Wrong format
 
@@ -446,8 +437,8 @@ fn inline_edit_finish_date_invalid_format() {
         harness.step();
 
         assert!(is_editing_cell(&app, 0, SortKey::Finish));
-        assert!(app.table_edit_validation.is_some());
-        let error = app.table_edit_validation.as_ref().unwrap();
+        assert!(edit_validation(&app).is_some());
+        let error = edit_validation(&app).as_deref().unwrap();
         assert!(error.contains("YYYY-MM-DD"));
     }
 }
@@ -464,8 +455,7 @@ fn inline_edit_progress_valid() {
         .collect();
 
     if !progress_cells.is_empty() {
-        harness.double_click(&progress_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &progress_cells[0]);
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
 
@@ -476,7 +466,7 @@ fn inline_edit_progress_valid() {
         harness.step();
 
         assert!(!is_editing_cell(&app, 0, SortKey::Progress));
-        assert!(app.table_edit_validation.is_none());
+        assert!(edit_validation(&app).is_none());
     }
 }
 
@@ -491,8 +481,7 @@ fn inline_edit_progress_invalid_over_100() {
         .collect();
 
     if !progress_cells.is_empty() {
-        harness.double_click(&progress_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &progress_cells[0]);
 
         type_text(&mut harness, "150");
 
@@ -500,8 +489,8 @@ fn inline_edit_progress_invalid_over_100() {
         harness.step();
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
-        assert!(app.table_edit_validation.is_some());
-        let error = app.table_edit_validation.as_ref().unwrap();
+        assert!(edit_validation(&app).is_some());
+        let error = edit_validation(&app).as_deref().unwrap();
         assert!(error.contains("0 and 100"));
     }
 }
@@ -517,8 +506,7 @@ fn inline_edit_progress_invalid_negative() {
         .collect();
 
     if !progress_cells.is_empty() {
-        harness.double_click(&progress_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &progress_cells[0]);
 
         type_text(&mut harness, "-10");
 
@@ -526,8 +514,8 @@ fn inline_edit_progress_invalid_negative() {
         harness.step();
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
-        assert!(app.table_edit_validation.is_some());
-        let error = app.table_edit_validation.as_ref().unwrap();
+        assert!(edit_validation(&app).is_some());
+        let error = edit_validation(&app).as_deref().unwrap();
         assert!(error.contains("0 and 100"));
     }
 }
@@ -543,8 +531,7 @@ fn inline_edit_progress_invalid_format() {
         .collect();
 
     if !progress_cells.is_empty() {
-        harness.double_click(&progress_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &progress_cells[0]);
 
         type_text(&mut harness, "abc");
 
@@ -552,8 +539,8 @@ fn inline_edit_progress_invalid_format() {
         harness.step();
 
         assert!(is_editing_cell(&app, 0, SortKey::Progress));
-        assert!(app.table_edit_validation.is_some());
-        let error = app.table_edit_validation.as_ref().unwrap();
+        assert!(edit_validation(&app).is_some());
+        let error = edit_validation(&app).as_deref().unwrap();
         assert!(error.contains("Invalid progress"));
     }
 }
@@ -569,8 +556,7 @@ fn inline_edit_progress_escape_cancels() {
         .collect();
 
     if !progress_cells.is_empty() {
-        harness.double_click(&progress_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &progress_cells[0]);
 
         type_text(&mut harness, "75");
 
@@ -579,7 +565,7 @@ fn inline_edit_progress_escape_cancels() {
 
         assert!(!is_editing_cell(&app, 0, SortKey::Progress));
         assert_eq!(get_edit_buffer(&app), "0"); // Original value
-        assert!(app.table_edit_validation.is_none());
+        assert!(edit_validation(&app).is_none());
     }
 }
 
@@ -599,8 +585,7 @@ fn inline_edit_tab_navigation() {
         .collect();
 
     if !name_cells.is_empty() {
-        harness.double_click(&name_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &name_cells[0]);
 
         assert!(is_editing_cell(&app, 0, SortKey::Name));
 
@@ -633,8 +618,7 @@ fn inline_edit_shift_tab_navigation() {
         .collect();
 
     if !duration_cells.is_empty() {
-        harness.double_click(&duration_cells[0]);
-        harness.step();
+        activate_cell_edit(&mut harness, &duration_cells[0]);
 
         assert!(is_editing_cell(&app, 0, SortKey::Duration));
 

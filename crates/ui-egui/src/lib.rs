@@ -847,6 +847,11 @@ enum ExportFormat {
 }
 
 impl CadenceApp {
+    /// Read access for integration tests: current inline-edit validation message.
+    pub fn table_edit_validation_message(&self) -> Option<&str> {
+        self.table_edit_validation.as_deref()
+    }
+
     /// Return the design tokens for the current theme.
     fn design_tokens(&self) -> DesignTokens {
         // Use the new theme registry system
