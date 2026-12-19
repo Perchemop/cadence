@@ -136,7 +136,7 @@ use cadence_core::model::{
 use cadence_core::wbs::{WbsId, WbsTree};
 use time::Date;
 
-use crate::{default_start_date, format_date, parse_date, InterchangeError};
+use crate::{default_start_date, format_date, parse_date, InterchangeError, LossReport};
 
 /// The schema version this build reads and writes.
 const SCHEMA_VERSION: i64 = 5;

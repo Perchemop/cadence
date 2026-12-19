@@ -45,6 +45,7 @@ use time::Date;
 
 use crate::{
     default_start_date, format_date, format_money, parse_date, parse_money, InterchangeError,
+    LossReport,
 };
 
 /// The columns Cadence writes, in order.

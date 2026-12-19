@@ -40,7 +40,7 @@ use cadence_core::model::{
 };
 use time::Date;
 
-use crate::{format_date, parse_date, InterchangeError};
+use crate::{format_date, parse_date, InterchangeError, LossReport};
 
 /// One `[section]` of an MPX file.
 struct Section {
