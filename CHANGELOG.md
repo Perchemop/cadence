@@ -17,18 +17,24 @@ over-attribution caveat recorded.
 
 ### Added
 - **Project Integrity: Backup, Recovery & Corrupt-File Handling (Gate 6)**: validation on load rejects non-Cadence SQLite files with clear errors before migration; automatic atomic backup (`.bak`) created on every successful save; CLI `cadence recover <input> <output> [--force]` salvages readable rows from a damaged database into a fresh valid schema; corrupt-file fixture tests for empty, truncated, wrong-format, missing-tables, and FK-violation cases.
+- **Pre-release gate: vibecheck and ponytail (D45)** — mandatory `workflow_dispatch` gate run before any tag publish. `pre-release-gate.yml` runs vendored vibecheck scanner (`--fail-on high --strict`) and ponytail audit (TODO/FIXME/XXX/HACK/dbg! zero-tolerance, `todo!()/unimplemented!()` budget 5, `#[allow(dead_code)]` budget 3). `release.yml` blocks tag publish unless a successful gate run is an ancestor of the tag.
+- **Vendored vibecheck scanner** — `ribato22/vibecheck` commit 40dbe9e (v1.2.10, MIT) copied to `.github/scripts/vibecheck/` with `Attribution.md`.
+- **Ponytail audit script** — deterministic subset: `TODO/FIXME/XXX/HACK` markers, `dbg!` macros, commented-out code zero-tolerance; `todo!()/unimplemented!()` and `#[allow(dead_code)]` budgets.
 
 ### Changed
 - `load_project` now validates file is valid SQLite, has required Cadence tables, and passes referential integrity checks before schema migration.
 - `save_project` creates atomic backup (write temp → rename) after transaction commit; on failure, original file unchanged and no backup created.
 - New `PersistenceError` variants: `CorruptFile`, `NotACadenceProject`, `InvalidData` with actionable messages naming file, problem, and suggested action.
 - CLI `recover` command takes `<input> <output> [--force]` (was `<file>` for restore-from-backup); `restore-from-backup` retained for `.bak` restoration.
+- **D45 recorded in DECISIONS.md** — pre-release gate decision with token metrics injection via `scripts/token-ledger.py` and release notes.
 
 ### Tests
 - Fixture tests for all validation error paths: empty file, truncated SQLite, wrong format, missing required tables, FK violations.
 - Integration test: save → corrupt → recover → load round-trip.
 - Test `failed_save_creates_no_backup_and_preserves_original` verifies atomic backup behavior.
 
+### Fixed
+- **Pre-release gate YAML parse error** — removed empty `env:` block that made workflow invalid.
 
 ### Added
 - **Interchange Loss Report at Point of Use (Gate 5: Interchange Trust)**: all four import formats (MPX, MSPDI, JSON, CSV) now return a `LossReport` alongside the parsed `Project`, surfacing exactly what data the source format could not represent. The CLI prints a one-line summary to stderr on every import (`cadence import-<fmt> <in> <out>`).
@@ -366,19 +372,6 @@ over-attribution caveat recorded.
 - MPX round-trip preserving remaining duration.
 - CSV round-trip preserving remaining duration.
 - UI kittest: valid integer commits through command stack; invalid input leaves activity unchanged with message; Escape cancels; column appears in column chooser.
-
-## [Unreleased]
-
-### Added
-- **Pre-release gate: vibecheck and ponytail (D45)** — mandatory `workflow_dispatch` gate run before any tag publish. `pre-release-gate.yml` runs vendored vibecheck scanner (`--fail-on high --strict`) and ponytail audit (TODO/FIXME/XXX/HACK/dbg! zero-tolerance, `todo!()/unimplemented!()` budget 5, `#[allow(dead_code)]` budget 3). `release.yml` blocks tag publish unless a successful gate run is an ancestor of the tag.
-- **Vendored vibecheck scanner** — `ribato22/vibecheck` commit 40dbe9e (v1.2.10, MIT) copied to `.github/scripts/vibecheck/` with `Attribution.md`.
-- **Ponytail audit script** — deterministic subset: `TODO/FIXME/XXX/HACK` markers, `dbg!` macros, commented-out code zero-tolerance; `todo!()/unimplemented!()` and `#[allow(dead_code)]` budgets.
-
-### Changed
-- **D45 recorded in DECISIONS.md** — pre-release gate decision with token metrics injection via `scripts/token-ledger.py` and release notes.
-
-### Fixed
-- **Pre-release gate YAML parse error** — removed empty `env:` block that made workflow invalid.
 
 ## [0.25.0] — 2026-12-18
 
