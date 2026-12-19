@@ -61,6 +61,7 @@ pub fn is_assistant_enabled(config: &AssistantConfig) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{default_max_tokens, default_temperature};
     use cadence_core::model::{
         Activity, ActivityId, LinkType, Project, Relationship, RelationshipId,
     };
