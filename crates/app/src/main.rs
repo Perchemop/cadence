@@ -52,6 +52,7 @@ Usage:
   cadence import-csv <in> <out>  Import a CSV activity table into a project file
   cadence export-json <in> <out> Save a project file as Cadence JSON
   cadence import-json <in> <out> Import Cadence JSON into a project file
+  cadence recover <file>           Restore a project from its .bak backup
   cadence --help                 Show this help
 
   Exit codes: 0 success, 1 error, 2 usage error
@@ -125,6 +126,7 @@ fn main() -> ExitCode {
         [command, input, output] if command == "import-json" => {
             import_interchange(input, output, Format::Json)
         }
+        [command, path] if command == "recover" => recover_command(path),
         _ => {
             usage_error = true;
             Err(usage_failure("invalid arguments"))
@@ -708,6 +710,33 @@ fn gui_demo() -> Result<(), String> {
 fn gui_file(path: &str) -> Result<(), String> {
     let project = cadence_persistence::load_project(path).map_err(|error| error.to_string())?;
     cadence_ui_egui::run_with_path(project, Some(std::path::PathBuf::from(path)))
+}
+
+/// Restore a project from its .bak backup file.
+///
+/// The command loads the backup file (with .bak extension), validates it,
+/// and overwrites the original project file with the backup contents.
+fn recover_command(path: &str) -> Result<(), String> {
+    let path = std::path::Path::new(path);
+    let backup_path = path.with_extension("bak");
+
+    if !backup_path.exists() {
+        return Err(format!(
+            "no backup file found at {}",
+            backup_path.display()
+        ));
+    }
+
+    // Load and validate the backup
+    let project = cadence_persistence::load_project(&backup_path)
+        .map_err(|error| format!("failed to load backup: {error}"))?;
+
+    // Save to original path (this will create a new backup of the corrupted file)
+    cadence_persistence::save_project(&project, path)
+        .map_err(|error| format!("failed to restore project: {error}"))?;
+
+    println!("Restored project from backup: {}", backup_path.display());
+    Ok(())
 }
 
 fn demo_project() -> Result<Project, String> {
