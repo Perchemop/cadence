@@ -2114,7 +2114,7 @@ pub fn recover_database(
         Connection::open_with_flags(input_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
     // Create output with current schema
-    let mut output_conn = Connection::open(output_path)?;
+    let output_conn = Connection::open(output_path)?;
     output_conn.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&output_conn)?;
 

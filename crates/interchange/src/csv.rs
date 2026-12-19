@@ -629,7 +629,7 @@ mod tests {
         project.activities[1].resources = vec![ResourceId(1)];
 
         let text = export(&project).expect("export");
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
 
         assert_eq!(loaded.activities.len(), 2);
         assert_eq!(loaded.activities[0].name, "Survey");
@@ -668,7 +668,7 @@ ID,Name,Duration,Constraint,Constraint date,Predecessors,Resources
 7,Design,2,SNET,2026-02-03,,Site crew
 8,Build,5,ASAP,,7FS+2;7SS-1,Site crew;Crane
 ";
-        let project = import(text).expect("import");
+        let (project, _) = import(text).expect("import");
 
         assert_eq!(project.activities.len(), 2);
         assert_eq!(project.activities[0].id, ActivityId(7));
@@ -800,8 +800,9 @@ ID,Name,Duration,Actual start,Actual finish
             lag: 1,
         });
 
-        let from_csv = import(&export(&project).expect("csv")).expect("csv import");
-        let from_xml = mspdi::import(&mspdi::export(&project).expect("xml")).expect("xml import");
+        let (from_csv, _) = import(&export(&project).expect("csv")).expect("csv import");
+        let (from_xml, _) =
+            mspdi::import(&mspdi::export(&project).expect("xml")).expect("xml import");
 
         // Compare activities field-by-field, ignoring wbs (CSV doesn't carry WBS).
         assert_eq!(from_csv.activities.len(), from_xml.activities.len());
@@ -854,7 +855,7 @@ ID,Name,Duration,Actual start,Actual finish
         assert!(text.contains("'@import"));
         assert!(text.contains("'-123.45"));
 
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
         assert_eq!(loaded.activities[0].name, "=SUM(A1:A2)");
         assert_eq!(loaded.activities[1].name, "+cmd");
         assert_eq!(loaded.activities[2].name, "-danger");
