@@ -1048,7 +1048,6 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
     for (position, activity) in project.activities.iter().enumerate() {
         let constraint_date = activity.constraint.date().map(|date| date.to_string());
         transaction.execute(
-        transaction.execute(
             "INSERT INTO activities
                 (id, name, duration, wbs_id, calendar_id, constraint_kind, constraint_date,
                  budget_at_completion, actual_cost, percent_complete, actual_start,
@@ -1079,8 +1078,6 @@ fn write_project(transaction: &rusqlite::Transaction<'_>, project: &Project) -> 
                 activity.location,
                 activity.remaining_duration,
                 position as i64,
-            ],
-        )?
             ],
         )?;
     }
