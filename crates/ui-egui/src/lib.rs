@@ -1056,7 +1056,7 @@ impl CadenceApp {
             show_proposal_review: false,
             review_proposal: None,
             review_selections: Vec::new(),
-            assistant_model_edit: global_settings.assistant.model.clone().unwrap_or_default(),
+            assistant_model_edit: global_settings.assistant.model.clone(),
             assistant_base_url_edit: global_settings.assistant.base_url.clone(),
             assistant_provider_edit: global_settings
                 .assistant
