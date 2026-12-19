@@ -44,7 +44,7 @@ covered the first three.
 | Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
 | Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
 | Packaging | Windows and macOS artefacts not proven on real machines | `ROADMAP.md` v0.1.x section |
-| Documentation | No scheduling-method document and no single file-format reference naming preserved and lossy fields | `docs/usage.md` covers usage; method and format limits are scattered |
+| Documentation | **DONE v0.30.0** - scheduling-method document and single file-format reference shipped. `docs/scheduling-method.md` states forward/backward pass, link types, calendars, float, critical path vs driving chain, constraints and non-goals, each rule naming the engine test that pins it; `docs/file-format.md` holds the schema version table (v1..v13) with a CI drift check (`doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs`), per-format preserved/lossy fields and round-trip guarantees | `docs/scheduling-method.md`, `docs/file-format.md`, `crates/persistence/tests/doc_drift.rs` |
 | Real use | No complete construction programme built, baselined, updated and reported end to end | human activity with the owner |
 
 ## Deferred until the completion gates are met (D44)
@@ -206,3 +206,11 @@ small, but they rank below the gate items above.
 - Test `failed_save_creates_no_backup_and_preserves_original` verifies atomic backup behavior.
 - All CI gates green: fmt, clippy, tests, 4 platforms.
 - Pre-release gates: vibecheck (clean), ponytail audit (clean).
+
+## Release v0.30.0 completion notes (2026-12-19)
+
+### Verified ✅
+
+- **Scheduling-method document and file-format reference (Gate 10: Documentation)**: `docs/scheduling-method.md` documents the CPM engine as implemented (forward/backward pass, FS/SS/FF/SF with lag, calendar-aware durations, total/free float, critical path vs driving-chain toggle, all eight constraint codes, progress-driven scheduling, non-goals: no resource leveling in the schedule, no Monte Carlo, no EVM projections in the schedule). Every rule names the engine test that pins it.
+- **File-format reference**: `docs/file-format.md` holds the SQLite schema version table (v1..v13, one line per version and per table purpose), the migration list from `crates/persistence/src/lib.rs`, per-format preserved vs lossy fields for MPX/MSPDI/JSON/CSV, how `LossReport` surfaces losses at the point of use (Gate 5), and round-trip guarantees.
+- **Schema-version drift check**: `doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs` fails CI when the schema version table in `docs/file-format.md` drifts from `SCHEMA_VERSION`. No other code changed; this is a documentation slice.
