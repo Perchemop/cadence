@@ -154,7 +154,10 @@ const MAX_DEPTH: usize = 64;
 /// Returns [`InterchangeError`] when the document is not valid JSON, is not a
 /// Cadence document of the supported version, or a required member is missing
 /// or carries a value the schema does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` is empty because Cadence JSON is the native
+/// interchange format and preserves all project data.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let document = parse(text)?;
     if !matches!(document, Value::Object(_)) {
         return Err(InterchangeError::Unsupported(
@@ -268,7 +271,17 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(imported)
+    // JSON is the native format - no data loss
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: false,
+        assignment_units: false,
+        baselines: false,
+        notes: vec!["Cadence JSON is the native interchange format and preserves all project data".to_string()],
+    };
+
+    Ok((imported, loss_report))
 }
 
 fn missing_reference(field: &str, message: String) -> InterchangeError {
