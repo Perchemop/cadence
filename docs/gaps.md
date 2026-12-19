@@ -40,7 +40,7 @@ covered the first three.
 | Scheduling correctness | Engine tests are internally consistent but not reconciled against known published schedules | `crates/core/src/engine.rs` unit and property tests |
 | Resources and earned value | No worked example reconciling cost loading and EVM against hand-computed numbers; resource curves absent | `crates/core/tests/evm_tests.rs` covers metrics, not a reconciled programme |
 | Interchange trust | MPX and CSV import leave WBS and named calendars empty; loss is now reported at point of use via `LossReport` on all four import formats (MPX, MSPDI, JSON, CSV) | `docs/parity.md` interchange row; `docs/capability-inventory.md` CAP-046; `crates/interchange/src/lib.rs` LossReport; CLI prints summary on import |
-| Project integrity | Backup, recovery & corrupt-file handling (v0.29.0 spec written) | `docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`; validation, backup, recover CLI, fixture tests |
+| Project integrity | **DONE v0.29.0** — validation on load, atomic backup on save, recovery CLI, corrupt-file tests | `crates/persistence/src/lib.rs` — `validate_cadence_database`, `validate_referential_integrity`, `recover_database`, backup logic; fixture tests |
 | Performance | No stated performance budget and no measurement | hot paths are cached and virtualised, but unmeasured |
 | Accessibility | Manual screen-reader passes pending; per-bar Gantt nodes not exposed to AT | `ACCESSIBILITY.md` "Known gaps" |
 | Packaging | Windows and macOS artefacts not proven on real machines | `ROADMAP.md` v0.1.x section |

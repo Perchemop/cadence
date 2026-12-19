@@ -13,7 +13,22 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
-## [0.28.0] — 2026-12-19
+## [0.29.0] — 2026-12-19
+
+### Added
+- **Project Integrity: Backup, Recovery & Corrupt-File Handling (Gate 6)**: validation on load rejects non-Cadence SQLite files with clear errors before migration; automatic atomic backup (`.bak`) created on every successful save; CLI `cadence recover <input> <output> [--force]` salvages readable rows from a damaged database into a fresh valid schema; corrupt-file fixture tests for empty, truncated, wrong-format, missing-tables, and FK-violation cases.
+
+### Changed
+- `load_project` now validates file is valid SQLite, has required Cadence tables, and passes referential integrity checks before schema migration.
+- `save_project` creates atomic backup (write temp → rename) after transaction commit; on failure, original file unchanged and no backup created.
+- New `PersistenceError` variants: `CorruptFile`, `NotACadenceProject`, `InvalidData` with actionable messages naming file, problem, and suggested action.
+- CLI `recover` command takes `<input> <output> [--force]` (was `<file>` for restore-from-backup); `restore-from-backup` retained for `.bak` restoration.
+
+### Tests
+- Fixture tests for all validation error paths: empty file, truncated SQLite, wrong format, missing required tables, FK violations.
+- Integration test: save → corrupt → recover → load round-trip.
+- Test `failed_save_creates_no_backup_and_preserves_original` verifies atomic backup behavior.
+
 
 ### Added
 - **Interchange Loss Report at Point of Use (Gate 5: Interchange Trust)**: all four import formats (MPX, MSPDI, JSON, CSV) now return a `LossReport` alongside the parsed `Project`, surfacing exactly what data the source format could not represent. The CLI prints a one-line summary to stderr on every import (`cadence import-<fmt> <in> <out>`).
