@@ -127,7 +127,7 @@ pub fn apply_theme(
     ctx: &Context,
     variant: ThemeVariant,
     density: design_tokens::Density,
-    high_contrast: bool,
+    _high_contrast: bool,
 ) {
     let registry = design::theme_registry();
     let mut registry = registry.lock().unwrap();
@@ -1057,11 +1057,7 @@ impl CadenceApp {
             review_proposal: None,
             review_selections: Vec::new(),
             assistant_model_edit: global_settings.assistant.model.clone().unwrap_or_default(),
-            assistant_base_url_edit: global_settings
-                .assistant
-                .base_url
-                .clone()
-                .unwrap_or_default(),
+            assistant_base_url_edit: global_settings.assistant.base_url.clone(),
             assistant_provider_edit: global_settings
                 .assistant
                 .provider_name
@@ -4635,7 +4631,7 @@ impl CadenceApp {
                 self.table_critical_only = critical_only;
                 self.refresh_table_rows(&filter_text, critical_only);
 
-                let schedule = self.schedule.as_ref();
+                let schedule = self.schedule.clone();
                 let sorted: Vec<Activity> = self
                     .table_rows()
                     .iter()
@@ -4899,7 +4895,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Name));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
@@ -4987,7 +4983,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Duration));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
@@ -5046,7 +5042,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::RemainingDuration));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
@@ -5112,7 +5108,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Start));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
@@ -5189,7 +5185,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Finish));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
@@ -5266,7 +5262,7 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Progress));
                                                     if is_editing {
-                                                        let response = ui.add_sized(
+                                                        let _response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
