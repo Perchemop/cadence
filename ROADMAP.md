@@ -11,6 +11,8 @@ where CI cannot see it).
 
 ### Current slice
 
+**v0.31.0 — gate 2 known-schedule worked examples.** 🚧 **IN PROGRESS 2026-12-20** — test + docs slice (no production code changes): [`crates/core/tests/known_schedules.rs`](../crates/core/tests/known_schedules.rs) carries three hand-checked reference programmes (AACE-style two-chain CPM with SS+lag, FF and a lead; SNLT milestone + FNET finish pinning the D10 rounding; two-holiday calendar exceptions), every expected value with a step-by-step hand-computation comment. [`docs/scheduling-method.md`](docs/scheduling-method.md) pins each affected rule to the example. Gate bookkeeping: `docs/next-steps.md` gate 2 closed, `docs/gaps.md` scheduling-correctness resolved.
+
 **v0.30.0 — scheduling-method document and file-format reference (gate 10).** ✅ **DOCS COMPLETE 2026-12-19** — [`docs/scheduling-method.md`](docs/scheduling-method.md), [`docs/file-format.md`](docs/file-format.md); schema-version drift check `doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs`.
 
 **v0.29.0 — backup, recovery & corrupt-file handling.** ✅ **COMPLETED 2026-12-19** — [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md)

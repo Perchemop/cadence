@@ -33,15 +33,18 @@ network, no account and no AI provider.
 - Settings (density, theme, high contrast, assistant config) never persist
   across a restart, so the planner re-configures the app every time.
 
-### 2. Scheduling correctness — **evidence partial**
+### 2. Scheduling correctness — **closed (v0.31.0)**
 
 - CPM forward/backward pass, float, critical set, cycle detection, constraints,
   lags and leads have unit and property tests.
-- **Gap:** the tests do not run against *known published schedules* with
-  hand-checked dates. The gate asks for reconciliation against a reference
-  programme, not only internal consistency. A worked example with expected
-  dates (including a lead, a constraint and a calendar exception) would close
-  it.
+- **Shipped v0.31.0:** the gate 2 known-schedule worked examples
+  (`crates/core/tests/known_schedules.rs`) — three hand-checked reference
+  programmes (a two-chain CPM network with SS+lag, FF and a lead; an SNLT
+  milestone plus an FNET finish pinning the D10 rounding; a two-holiday
+  calendar-exception programme), every expected date and float value derived
+  in a step-by-step comment. `docs/scheduling-method.md` names the example
+  that pins each rule. Spec:
+  [`docs/specs/v0.31.0-known-schedules.spec.md`](specs/v0.31.0-known-schedules.spec.md).
 
 ### 3. Baseline integrity — **closed**
 
@@ -119,6 +122,10 @@ network, no account and no AI provider.
 
 ## Current slice
 
+**v0.31.0 — gate 2 known-schedule worked examples.** Closes gate 2
+(scheduling correctness). Spec:
+[`docs/specs/v0.31.0-known-schedules.spec.md`](docs/specs/v0.31.0-known-schedules.spec.md).
+
 **v0.26.0 — remaining duration in the model.** Closes gate 1
 (progress workflow: remaining duration field). Spec:
 [`docs/specs/v0.26.0-remaining-duration.spec.md`](docs/specs/v0.26.0-remaining-duration.spec.md).
@@ -142,7 +149,7 @@ Suggested by gate value, not by owner expansion priority:
 1. Interchange loss report at the point of use (gate 5) — **done v0.29.0** (LossReport on all import functions).
 2. Backup, recovery and corrupt-file handling (gate 6) — **done v0.29.0**.
 3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
-4. Known-schedule worked examples for the CPM engine (gate 2) — **next**.
+4. Known-schedule worked examples for the CPM engine (gate 2) — **done v0.31.0** (`crates/core/tests/known_schedules.rs`).
 5. Performance budget with a measurement (gate 7).
 6. Resource and EVM worked examples, then resource curves (gate 4).
 7. Real programme end to end (gate 12), with the manual screen-reader passes
