@@ -73,7 +73,7 @@ use cadence_core::{Calendar, CalendarId, CalendarSet};
 use time::Date;
 
 use crate::xml::{escape, parse_document, Element};
-use crate::{format_money, parse_date_prefix, parse_money, InterchangeError};
+use crate::{format_money, parse_date_prefix, parse_money, InterchangeError, LossReport};
 
 /// XML declaration written at the top of every exported document.
 const XML_HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
@@ -204,7 +204,10 @@ const TENTHS_PER_DAY: f64 = HOURS_PER_DAY * 60.0 * 10.0;
 /// Returns [`InterchangeError`] when the document is not well formed, is not
 /// an MSPDI `<Project>`, is missing a required field, or carries a value the
 /// format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the MSPDI format: resource cost rates.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let root = parse_document(text)?;
     if root.name != "Project" {
         return Err(InterchangeError::Unsupported(format!(
@@ -383,9 +386,24 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             // that does not match an imported calendar is ignored so the
             // project stays schedulable on its default calendar.
             if let Some(cal_uid) = task.parse_of::<u64>("CalendarUID") {
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
+                }
                 let cid = CalendarId(cal_uid);
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
+                }
                 if project.calendars.named(cid).is_some() {
+                    if let Some(text) = task.text_of("RemainingDuration") {
+                        activity.remaining_duration = parse_duration(text).ok();
+                    }
                     activity.calendar = Some(cid);
+                    if let Some(text) = task.text_of("RemainingDuration") {
+                        activity.remaining_duration = parse_duration(text).ok();
+                    }
+                }
+                if let Some(text) = task.text_of("RemainingDuration") {
+                    activity.remaining_duration = parse_duration(text).ok();
                 }
             }
 
@@ -575,7 +593,18 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     }
     project.baselines.sort_by_key(|baseline| baseline.id);
 
-    Ok(project)
+    // MSPDI supports WBS, named calendars, per-assignment units, and baselines.
+    // Resource cost rates are not carried in MSPDI.
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: true,
+        assignment_units: false,
+        baselines: false,
+        notes: vec!["MSPDI has no resource cost rate concept".to_string()],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as Microsoft Project XML.
@@ -752,7 +781,21 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
         }
 
         if let Some(calendar) = activity.calendar {
+            if let Some(rd) = activity.remaining_duration {
+                let _ = writeln!(
+                    output,
+                    "      <RemainingDuration>{}</RemainingDuration>",
+                    format_duration(rd)
+                );
+            }
             let _ = writeln!(output, "      <CalendarUID>{}</CalendarUID>", calendar.0);
+            if let Some(rd) = activity.remaining_duration {
+                let _ = writeln!(
+                    output,
+                    "      <RemainingDuration>{}</RemainingDuration>",
+                    format_duration(rd)
+                );
+            }
         }
 
         for relationship in project
@@ -943,7 +986,7 @@ fn export_constraint(constraint: Constraint) -> (i64, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => (7, Some(date)),
         Constraint::MustStartOn(date) => (8, Some(date)),
         Constraint::MustFinishOn(date) => (9, Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 
@@ -1098,7 +1141,7 @@ mod tests {
     fn exporting_and_importing_preserves_the_project() {
         let project = sample();
         let document = export(&project).expect("export");
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
 
         assert_eq!(loaded.name, project.name);
         assert_eq!(loaded.start_date, project.start_date);
@@ -1184,7 +1227,7 @@ mod tests {
   </Tasks>
 </Project>"#;
 
-        let loaded = import(mspdi).expect("import");
+        let (loaded, _) = import(mspdi).expect("import");
         // Root + 2 task nodes = 3 nodes total.
         assert_eq!(loaded.wbs.nodes().len(), 3);
         // Both activities should have WBS assigned.
@@ -1261,7 +1304,7 @@ mod tests {
 </Project>"#;
 
         // First import
-        let loaded = import(mspdi).expect("first import");
+        let (loaded, _) = import(mspdi).expect("first import");
         schedule(&loaded).expect("WBS must not block scheduling");
 
         // Verify initial codes
@@ -1344,7 +1387,7 @@ mod tests {
         );
 
         // Re-import
-        let reloaded = import(&document).expect("second import");
+        let (reloaded, _) = import(&document).expect("second import");
         schedule(&reloaded).expect("WBS must not block scheduling");
 
         // Verify hierarchy preserved: root + 4 task nodes = 5 nodes total
@@ -1518,7 +1561,7 @@ mod tests {
         assert!(!document.contains("<WorkWeek>1111110</WorkWeek>"));
         assert!(!document.contains("<Date>2026-01-01</Date>"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.calendars.len(), 1);
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
         assert_eq!(named.name, "Six day");
@@ -1599,7 +1642,7 @@ mod tests {
   </Tasks>
 </Project>"#;
 
-        let loaded = import(mspdi).expect("import");
+        let (loaded, _) = import(mspdi).expect("import");
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
         assert_eq!(
             named.calendar.working_weekdays(),
@@ -1648,7 +1691,7 @@ mod tests {
         let document = export(&project).expect("export");
         assert!(document.contains("<CalendarUID>1</CalendarUID>"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].calendar, Some(CalendarId(1)));
         assert_eq!(loaded.activities[1].calendar, None);
     }
@@ -1678,7 +1721,7 @@ mod tests {
   </Tasks>
 </Project>"#;
 
-        let loaded = import(mspdi).expect("import");
+        let (loaded, _) = import(mspdi).expect("import");
         // Earlier Cadence files keep their weekly pattern and flat holidays.
         assert_eq!(loaded.calendars.len(), 1);
         let named = loaded.calendars.named(CalendarId(1)).expect("named");
@@ -1705,7 +1748,7 @@ mod tests {
         assert!(document.contains("<Duration>PT0H0M0S</Duration>"));
         assert!(document.contains("<Milestone>1</Milestone>"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].original_duration, 0);
     }
 
@@ -1754,7 +1797,7 @@ mod tests {
   </Resources>
 </Project>"#;
 
-        let project = import(document).expect("import");
+        let (project, _) = import(document).expect("import");
         assert_eq!(project.name, "Handover");
         assert_eq!(project.activities.len(), 2);
         assert_eq!(project.activities[0].id, ActivityId(10));
@@ -1791,7 +1834,7 @@ mod tests {
             </Assignments>
         </Project>"#;
 
-        let project = import(document).expect("import");
+        let (project, _) = import(document).expect("import");
         assert_eq!(project.activities[0].resources, vec![ResourceId(2)]);
         assert_eq!(project.activities[0].units_for(ResourceId(2)), 5_000);
     }
@@ -1810,7 +1853,7 @@ mod tests {
         let document = export(&project).expect("export");
         assert!(document.contains("<Units>0.25</Units>"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].units_for(ResourceId(1)), 2_500);
         // MSPDI carries no resource rate, so it imports as zero.
         assert_eq!(loaded.resources[0].cost_per_unit, 0);
@@ -1874,7 +1917,7 @@ mod tests {
 
         let document = export(&project).expect("export");
         assert!(document.contains("<PercentComplete>2</PercentComplete>"));
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].percent_complete, Some(200));
     }
 

@@ -550,6 +550,18 @@ impl Density {
     }
 }
 
+/// Converts from the core settings `DensityLevel` to the design token `Density`.
+/// Both enums have the same three variants in the same order (Compact, Standard, Comfortable).
+impl From<cadence_core::settings::DensityLevel> for Density {
+    fn from(level: cadence_core::settings::DensityLevel) -> Self {
+        match level {
+            cadence_core::settings::DensityLevel::Compact => Density::Compact,
+            cadence_core::settings::DensityLevel::Standard => Density::Standard,
+            cadence_core::settings::DensityLevel::Comfortable => Density::Comfortable,
+        }
+    }
+}
+
 // ============================================================================
 // RADIUS TOKENS
 // ============================================================================
@@ -990,6 +1002,9 @@ pub trait Theme {
     /// Returns the current density.
     fn density(&self) -> Density;
 
+    /// Sets the current density.
+    fn set_density(&mut self, density: Density);
+
     /// Returns the radius set.
     fn radius(&self) -> &RadiusSet;
 
@@ -1196,6 +1211,10 @@ impl Theme for LightTheme {
         self.density
     }
 
+    fn set_density(&mut self, density: Density) {
+        self.density = density;
+    }
+
     fn radius(&self) -> &RadiusSet {
         &self.radius
     }
@@ -1256,6 +1275,10 @@ impl Theme for DarkTheme {
         self.density
     }
 
+    fn set_density(&mut self, density: Density) {
+        self.density = density;
+    }
+
     fn radius(&self) -> &RadiusSet {
         &self.radius
     }
@@ -1314,6 +1337,10 @@ impl Theme for HighContrastTheme {
 
     fn density(&self) -> Density {
         self.density
+    }
+
+    fn set_density(&mut self, density: Density) {
+        self.density = density;
     }
 
     fn radius(&self) -> &RadiusSet {
@@ -1407,6 +1434,11 @@ impl ThemeRegistry {
     /// Returns mutable reference to dark theme for customization.
     pub fn dark_mut(&mut self) -> &mut DarkTheme {
         &mut self.dark
+    }
+
+    /// Returns mutable reference to high contrast theme for customization.
+    pub fn high_contrast_mut(&mut self) -> &mut HighContrastTheme {
+        &mut self.high_contrast
     }
 
     /// Applies the active theme to the context.

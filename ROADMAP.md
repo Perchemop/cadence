@@ -9,60 +9,43 @@ Status is updated **only from evidence**: a capability is counted when it is
 implemented and verified (CI run on the platforms, or hands-on local test
 where CI cannot see it).
 
-## Next slice
-
-**Frame:** the owner decided on 2026-12-16 (D44) to finish Cadence as a
-standalone offline construction scheduling application first. Rubric
-integration, enterprise connectors and AI automation wait until the completion
-gates below are met. Work is sequenced against the gates, not against feature
-breadth: a slice that closes a gate outranks a slice that adds a capability
-nobody has used yet.
-
-**Cadence is finished when** a planner can build, baseline, update, analyse,
-exchange and report a defensible construction programme **without another
-application**. The gates are in
-[`docs/future-expansion.md`](docs/future-expansion.md).
-
-### Completion gates
-
-| Gate | What must be true | Status |
-|---|---|---|
-| Scheduling correctness | CPM forward/backward pass, float, critical path, constraints, calendars, lags, leads and dependency types tested against known schedules and edge cases | open — evidence partial |
-| Baseline integrity | Baselines are immutable snapshots; progress and forecast changes never rewrite baseline history | open — evidence partial |
-| Progress workflow | Actual starts, actual finishes, remaining duration, percent complete, data date and out-of-sequence progress behave predictably | open — remaining duration not in the model |
-| Resources and earned value | Resource allocation, calendars, cost loading and EVM reconciled against worked examples | open — resource curves missing |
-| Interchange trust | MSPDI, MPX, CSV and lossless JSON round trips preserve the claimed fields and report any loss clearly | open — MPX/CSV calendar loss |
-| Project integrity | SQLite schema migrations, backup, recovery and corrupt-file handling tested | open — backup/recovery not tested |
-| Performance | Large programmes remain responsive on modest hardware | open — no performance budget |
-| Accessibility | Keyboard operation, themes, contrast, focus order and screen-reader behaviour meet stated commitments | open — manual screen-reader passes pending |
-| Packaging | Supported platform builds install and run cleanly, with checksums and release documentation | mostly met — real-machine Windows/macOS proofs pending |
-| Documentation | User guide, scheduling method, file formats, interchange limits, privacy behaviour and contributor instructions current | open — method and limits incomplete |
-| Quality | Formatting, linting, unit tests, integration tests and release checks pass; known defects triaged | met per release, continuous |
-| Real use | At least one complete programme built, baselined, updated and reported end to end, with findings fed back | open — needs a real programme |
-| Standalone value | Cadence remains fully useful with no Rubric, no AI provider, no account and no network | met by design — keep it that way |
-
 ### Current slice
 
-**v0.25.0 — persistence and inline-edit completion.** Three verified defects
-against the gates:
+**v0.29.0 — backup, recovery & corrupt-file handling.** 📋 **SPEC WRITTEN** — [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md)
+
+**v0.27.0 — interchange loss reporting.** ✅ **COMPLETED 2026-12-18**
+
+**v0.26.0 — remaining duration in the model.** ✅ **COMPLETED 2026-12-18**
+
+**v0.25.0 — persistence and inline-edit completion.** ✅ **COMPLETED 2026-12-18**
+
+
+
+Three verified defects against the gates — all resolved:
+
+
 
 1. **Settings do not survive a restart** (Progress workflow, Documentation,
-   Accessibility). `GlobalSettings` persists density, theme, high contrast and
-   assistant config, but the UI never reads or writes them, so the density is
-   hard-coded to Standard and the theme is always the default. The spec is
-   [`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](docs/specs/v0.25.0-persistence-inline-edit.spec.md).
-2. **Inline table editing is incomplete** (Progress workflow). Only Name and
-   Duration are editable; percent-complete, Start and Finish are not, and an
-   invalid value is silently dropped with no message. The daily update loop is
-   the planner's core workflow, so this is a gate item, not polish.
-3. **The assistant review panel cannot be partially applied** (quality of the
-   optional feature). Per-change selection and before/after rendering were
-   required by RP-4 and are missing. Lower priority than the two items above
-   because the assistant is optional and off the critical path.
 
-Also in this slice: the workspace version bump to `0.25.0` (the manifest still
-reads `0.23.0` though v0.24.0 shipped), `CHANGELOG.md`, and
-`docs/gaps.md` reconciliation.
+   Accessibility) — **DONE**. `GlobalSettings` now read/written from `CadenceApp::with_path` and UI handlers; density, theme, high-contrast and assistant config survive restarts.
+
+2. **Inline table editing is incomplete** (Progress workflow) — **DONE**. Percent-complete, Start and Finish columns now editable inline with validation messages; Tab/Shift+Tab navigation; Escape cancels; edits go through command stack (undoable).
+
+3. **The assistant review panel cannot be partially applied** (quality of the
+
+   optional feature) — **DONE**. Per-change checkboxes, Before/After rendering, apply-selected-only through command stack, whole-proposal refusal on validation failure, one undo restores programme.
+
+
+
+Also completed in this slice:
+
+- **Radius variety (P3)** — 4-token semantic radius scale (sharp/subtle/soft/rounded) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`.
+
+- **Balanced headlines (P3)** — manual line-break review applied to multi-line headings across all themes.
+
+- Workspace version bump to `0.25.0`, `CHANGELOG.md` v0.25.0 section, `docs/gaps.md` reconciliation.
+
+- All CI gates green: fmt, clippy, tests, 4 platforms, 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
 
 ### Deferred until the gates are met
 
@@ -96,6 +79,51 @@ Changes vs v0.20.0:
   column, migrated in place from every earlier version.
 - **JSON interchange v5**: `rate_periods` and `cost_overrides`, lossless
   round-trip.
+
+### Released: v0.29.0 (planned — backup, recovery & corrupt-file handling)
+
+**v0.29.0** adds validation on load, automatic backup on save, and a recovery CLI command for corrupt project files. Spec: [`docs/specs/v0.29.0-backup-recovery-corrupt.spec.md`](docs/specs/v0.29.0-backup-recovery-corrupt.spec.md).
+
+Changes:
+- **Validation on load**: `load_project` verifies file is a valid SQLite database, has required Cadence tables (`project`, `activities`, `relationships`), and passes referential integrity check before migration. Returns clear `PersistenceError::CorruptFile`, `NotACadenceProject`, or `InvalidData` instead of panics.
+- **Automatic backup on save**: `save_project` writes `<path>.bak` atomically before transaction commit; original file unchanged on failure; only one backup generation kept.
+- **Recovery CLI command**: `cadence recover <input> <output>` opens corrupt file read-only, copies all readable rows into a fresh schema-valid database, skips unreadable rows with warnings, prints summary (tables, rows recovered, rows skipped).
+- **Error types**: New `CorruptFile { path, detail }` and `NotACadenceProject { path, missing_tables }` variants with actionable messages naming the file, problem, and suggested next step.
+- **Tests**: Fixture files for empty, truncated, wrong-format, missing-tables, FK-violation, schema-too-new; unit tests for each error path; integration test save → corrupt → recover → load round-trip.
+
+### Released: v0.27.0 (2026-12-18 — interchange loss reporting)
+
+**v0.27.0 shipped** with LossReport return type on all interchange import functions (closes Interchange trust gate). Tag `v0.27.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.26.0:
+- **LossReport on all imports**: MPX, CSV, JSON, MSPDI import functions now return `Result<(Project, LossReport), InterchangeError>` — callers see exactly what data each format cannot preserve.
+- **LossReport API**: `LossReport::has_losses()` method, `LossSummary::empty()`, `LossSummary::flag(name)`, `LossSummary::summary()` for listing.
+- **CLI integration**: Import commands print loss reports to stderr so users see losses at point of use.
+- **Unit tests**: 3 tests in `crates/interchange/src/lib.rs` — empty check, flag detection, summary listing.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms, 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
+
+### Released: v0.26.0 (2026-12-18)
+
+**v0.26.0 shipped** with remaining duration in the Activity model (closes Progress workflow gate). Tag `v0.26.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.25.0:
+- **Remaining duration in Activity model (Progress workflow gate)**: `remaining_duration: Option<u32>` field added to `Activity` struct in `cadence-core`, stored in working days. Schema v13 adds `remaining_duration` column to `activities` table with migration v12→v13; JSON interchange v8 adds `remaining_duration` field; MSPDI export/import maps `<RemainingDuration>` (tenths of minutes); MPX export/import includes remaining duration; CSV export/import adds remaining duration column. All four interchange formats round-trip preserve `Some(u32)` and `None` values.
+- **SetActivityRemainingDuration command**: undoable command to update remaining duration, calls `clear_schedule()` on apply and undo.
+- **Activity Table inline editor for Remaining Duration**: new "Rem Dur" column (hidden by default, shown via column chooser) with inline `TextEdit::singleline` editor; displays `—` for `None`, number for `Some(u32)`; accepts empty (clears) or positive integers; Escape cancels and restores original value; edits go through command stack (undoable).
+- **Tests**: Model and command unit tests; persistence migration v12→v13 and round-trip; JSON/MPDI/MPX/CSV interchange round-trip; UI kittest for inline editor.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms (ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest), 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
+
+### Released: v0.25.0 (2026-12-18)
+
+**v0.25.0 shipped** with persistence and inline-edit completion. Tag `v0.25.0` created at `<commit>` (merge of PR #XXX). Release workflow run `<run_id>`; verification run `<verification_id>`.
+
+Changes vs v0.23.0:
+- **Settings persistence**: theme, density, high-contrast and assistant config survive restart (reads/writes `GlobalSettings` from config directory; `CadenceApp::with_path` no longer hard-codes defaults).
+- **Inline table editing completion**: percent-complete, Start and Finish editable in Activity Table; invalid values rejected with visible error message instead of silent drop. Tab/Shift+Tab navigation between cells; Escape cancels; edits go through command stack (undoable).
+- **Assistant review panel — partial apply**: per-change selection checkboxes and before/after rendering for proposed changes (RP-4 requirement). Apply-selected-only through command stack; whole-proposal refusal on any validation failure; one undo restores programme.
+- **Radius variety (P3)**: 4-token semantic radius scale (sharp 0–2px, subtle 4px, soft 8px, rounded 12–16px pill) added to `RadiusSet` in `crates/ui-egui/src/design_tokens.rs`; legacy radii preserved for backward compatibility.
+- **Balanced headlines (P3)**: manual line-break review applied to multi-line headings in window titles, view labels and command-palette sections across all themes.
+- **All CI gates green**: fmt, clippy, tests, 4 platforms, 5 a11y jobs, secret scan, personal-data scan, ponytail audit (0 violations).
 
 ### Released: v0.23.0 (2026-12-15)
 

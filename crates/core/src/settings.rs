@@ -178,6 +178,12 @@ impl ShortcutConfig {
 /// Assistant AI configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssistantConfig {
+    /// Whether the assistant feature is enabled.
+    #[serde(default)]
+    pub enabled: bool,
+    /// The configured provider name (e.g., "openai", "anthropic", "ollama").
+    #[serde(default)]
+    pub provider_name: Option<String>,
     /// Model identifier (e.g., "gpt-4", "claude-3-sonnet").
     #[serde(default = "default_assistant_model")]
     pub model: String,
@@ -198,6 +204,8 @@ pub struct AssistantConfig {
 impl Default for AssistantConfig {
     fn default() -> Self {
         Self {
+            enabled: false,
+            provider_name: None,
             model: default_assistant_model(),
             base_url: String::new(),
             api_key: None,

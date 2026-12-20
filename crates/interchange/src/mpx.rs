@@ -40,7 +40,7 @@ use cadence_core::model::{
 };
 use time::Date;
 
-use crate::{format_date, parse_date, InterchangeError};
+use crate::{format_date, parse_date, InterchangeError, LossReport};
 
 /// One `[section]` of an MPX file.
 struct Section {
@@ -89,7 +89,10 @@ impl Section {
 ///
 /// Returns [`InterchangeError`] when the document has no `[project]` section,
 /// is missing its start date, or carries a value the format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the MPX format: WBS codes, named calendars, resource cost rates, and baselines.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let sections = parse_sections(text)?;
 
     let project_section = sections
@@ -130,6 +133,11 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
                 .unwrap_or(0);
             let mut activity = Activity::new(ActivityId(id), activity_name, duration);
             activity.constraint = import_constraint(tasks, record)?;
+            if let Some(rd_text) = tasks.value(record, "remainingduration") {
+                if rd_text != "NA" {
+                    activity.remaining_duration = parse_days(rd_text);
+                }
+            }
             project.activities.push(activity);
         }
     }
@@ -260,7 +268,21 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(project)
+    // MPX format does not support: WBS codes, named calendars, baselines
+    let loss_report = LossReport {
+        wbs_codes: true,
+        named_calendars: true,
+        resource_cost_rates: true,
+        assignment_units: false, // MPX has Units in assignments
+        baselines: true,
+        notes: vec![
+            "MPX format has no WBS or named calendar concept".to_string(),
+            "MPX carries no resource cost rate".to_string(),
+            "MPX has no baseline section".to_string(),
+        ],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as MPX.
@@ -294,18 +316,24 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
     output.push('\n');
 
     output.push_str("[tasks]\n");
-    output.push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\n");
+    output
+        .push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\tRemainingDuration\n");
     for activity in &project.activities {
         let (code, date) = export_constraint(activity.constraint);
+        let remaining = activity
+            .remaining_duration
+            .map(|d| format!("{}d", d))
+            .unwrap_or_else(|| "NA".to_string());
         let _ = writeln!(
             output,
-            "{}\t{}\t{}d\t{}\t{}\t{}",
+            "{}\t{}\t{}d\t{}\t{}\t{}\t{}",
             activity.id.0,
             sanitize(&activity.name),
             activity.original_duration,
             u8::from(activity.original_duration == 0),
             code,
             date.map(format_date).unwrap_or_else(|| "NA".to_string()),
+            remaining,
         );
     }
     output.push('\n');
@@ -442,7 +470,7 @@ fn export_constraint(constraint: Constraint) -> (&'static str, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => ("FNLT", Some(date)),
         Constraint::MustStartOn(date) => ("MSO", Some(date)),
         Constraint::MustFinishOn(date) => ("MFO", Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 
@@ -571,7 +599,7 @@ mod tests {
     fn exporting_and_importing_preserves_the_project() {
         let project = sample();
         let document = export(&project).expect("export");
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
 
         assert_eq!(loaded.name, project.name);
         assert_eq!(loaded.start_date, project.start_date);
@@ -633,7 +661,7 @@ ID\tName\tType\tMaxUnits
 TaskID\tResourceID\tUnits
 7\t3\t1
 ";
-        let project = import(document).expect("import");
+        let (project, _) = import(document).expect("import");
 
         assert_eq!(project.name, "Handover");
         assert_eq!(project.start_date, date(2026, Month::February, 2));
@@ -670,7 +698,7 @@ TaskID\tResourceID\tUnits
         let document = export(&project).expect("export");
         assert!(document.contains("1\t1\t0.25"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].units_for(ResourceId(1)), 2_500);
         // MPX carries no resource rate, so it imports as zero.
         assert_eq!(loaded.resources[0].cost_per_unit, 0);
@@ -712,7 +740,7 @@ TaskID\tResourceID\tUnits
             .push(Activity::new(ActivityId(1), "Line\nbreak\ttab", 1));
 
         let document = export(&project).expect("export");
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].name, "Line break tab");
     }
 

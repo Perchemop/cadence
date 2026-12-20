@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn create_activity_maps_to_the_create_command_and_undoes_cleanly() {
-        let project = empty_project();
+        let mut project = empty_project();
         let proposal = Proposal::new(
             "Add the design activity.",
             vec![ProposedChange::CreateActivity {
@@ -133,7 +133,6 @@ mod tests {
         let commands = map_proposal_to_commands(&project, &proposal).expect("valid proposal");
         assert_eq!(commands.len(), 1);
 
-        let mut project = project;
         let mut stack = CommandStack::new();
         stack
             .execute(
@@ -324,5 +323,146 @@ mod tests {
             mapped,
             Err(ProposalError::PercentOutOfRange { percent: 110 })
         ));
+    }
+
+    #[test]
+    fn partial_apply_only_applies_selected_changes() {
+        let mut project = empty_project();
+        let first = project.next_activity_id();
+        project.activities.push(Activity::new(first, "Dig", 3));
+        let second = project.next_activity_id();
+        project.activities.push(Activity::new(second, "Pour", 5));
+
+        // Proposal with 3 changes
+        let proposal = Proposal::new(
+            "Extend and link and progress.",
+            vec![
+                ProposedChange::SetActivityDuration {
+                    activity: first,
+                    duration_days: 4,
+                    rationale: "Rock expected.".to_owned(),
+                },
+                ProposedChange::CreateRelationship {
+                    predecessor: first,
+                    successor: second,
+                    rationale: "Sequence.".to_owned(),
+                },
+                ProposedChange::SetActivityProgress {
+                    activity: first,
+                    percent: 50,
+                    rationale: "Half done.".to_owned(),
+                },
+            ],
+        )
+        .expect("well formed");
+
+        // Map all changes to commands
+        let all_commands = map_proposal_to_commands(&project, &proposal).expect("valid proposal");
+        assert_eq!(all_commands.len(), 3);
+
+        // Simulate selecting only the first and third changes (indices 0 and 2)
+        let selected_changes: Vec<ProposedChange> = proposal
+            .changes
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, change)| if i == 0 || i == 2 { Some(change) } else { None })
+            .collect();
+
+        let filtered_proposal =
+            Proposal::new(proposal.prose.clone(), selected_changes).expect("well formed");
+        let filtered_commands =
+            map_proposal_to_commands(&project, &filtered_proposal).expect("valid proposal");
+        assert_eq!(filtered_commands.len(), 2);
+
+        // Apply only the selected commands
+        let mut stack = CommandStack::new();
+        for command in filtered_commands {
+            stack
+                .execute(&mut project, command)
+                .expect("command applies");
+        }
+
+        // Only the selected changes should be applied
+        assert_eq!(
+            project.activity(first).expect("exists").original_duration,
+            4
+        );
+        assert_eq!(project.relationships.len(), 0); // Not selected
+        assert_eq!(
+            project.activity(first).expect("exists").percent_complete,
+            Some(5_000)
+        );
+    }
+
+    #[test]
+    fn partial_apply_undo_restores_programme() {
+        let mut project = empty_project();
+        let first = project.next_activity_id();
+        project.activities.push(Activity::new(first, "Dig", 3));
+        let second = project.next_activity_id();
+        project.activities.push(Activity::new(second, "Pour", 5));
+
+        // Store original state
+        let original_duration = project.activity(first).expect("exists").original_duration;
+        let original_relationships = project.relationships.len();
+        let original_progress = project.activity(first).expect("exists").percent_complete;
+
+        let proposal = Proposal::new(
+            "Extend and link.",
+            vec![
+                ProposedChange::SetActivityDuration {
+                    activity: first,
+                    duration_days: 4,
+                    rationale: "Rock expected.".to_owned(),
+                },
+                ProposedChange::CreateRelationship {
+                    predecessor: first,
+                    successor: second,
+                    rationale: "Sequence.".to_owned(),
+                },
+            ],
+        )
+        .expect("well formed");
+
+        // Select only the first change
+        let selected_changes: Vec<ProposedChange> = proposal
+            .changes
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, change)| if i == 0 { Some(change) } else { None })
+            .collect();
+
+        let filtered_proposal =
+            Proposal::new(proposal.prose.clone(), selected_changes).expect("well formed");
+        let filtered_commands =
+            map_proposal_to_commands(&project, &filtered_proposal).expect("valid proposal");
+        assert_eq!(filtered_commands.len(), 1);
+
+        // Apply the selected change
+        let mut stack = CommandStack::new();
+        for command in filtered_commands {
+            stack
+                .execute(&mut project, command)
+                .expect("command applies");
+        }
+
+        // Verify change was applied
+        assert_eq!(
+            project.activity(first).expect("exists").original_duration,
+            4
+        );
+        assert_eq!(project.relationships.len(), 0); // Not selected
+
+        // Undo should restore to original state
+        stack.undo(&mut project).expect("undo works");
+        assert_eq!(
+            project.activity(first).expect("exists").original_duration,
+            original_duration
+        );
+        assert_eq!(project.relationships.len(), original_relationships);
+        assert_eq!(
+            project.activity(first).expect("exists").percent_complete,
+            original_progress
+        );
     }
 }

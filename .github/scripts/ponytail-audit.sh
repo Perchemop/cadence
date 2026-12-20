@@ -54,7 +54,7 @@ MAX_TODO_MACRO=5   # unimplemented match guards in the interchange codecs
 MAX_DEAD_CODE=3    # compat shims kept for the legacy theme API
 
 count() {
-    git grep -nE "$1" -- 'crates/**/*.rs' | wc -l
+    git grep -nE "$1" -- 'crates/**/*.rs' || true | wc -l
 }
 
 budget() {

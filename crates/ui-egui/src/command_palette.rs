@@ -1166,14 +1166,20 @@ impl CadenceApp {
         match toggle {
             "theme:dark" => {
                 self.variant = ThemeVariant::Dark;
+                self.settings.global.theme = cadence_core::settings::ThemePreference::Dark;
+                let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                 self.set_status("Switched to dark theme");
             }
             "theme:light" => {
                 self.variant = ThemeVariant::Light;
+                self.settings.global.theme = cadence_core::settings::ThemePreference::Light;
+                let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                 self.set_status("Switched to light theme");
             }
             "theme:high-contrast" => {
                 self.variant = ThemeVariant::HighContrast;
+                self.settings.global.high_contrast = true;
+                let _ = cadence_core::settings::save_global_settings(&self.settings.global);
                 self.set_status("Switched to high-contrast theme");
             }
             _ => {

@@ -45,10 +45,11 @@ use time::Date;
 
 use crate::{
     default_start_date, format_date, format_money, parse_date, parse_money, InterchangeError,
+    LossReport,
 };
 
 /// The columns Cadence writes, in order.
-const HEADER: [&str; 14] = [
+const HEADER: [&str; 15] = [
     "ID",
     "Name",
     "Duration",
@@ -63,6 +64,7 @@ const HEADER: [&str; 14] = [
     "Actual cost",
     "Scheduled start",
     "Scheduled finish",
+    "Remaining duration",
 ];
 
 /// One activity parsed from a CSV row.
@@ -77,6 +79,7 @@ struct Row {
     budget: Option<i64>,
     cost: Option<i64>,
     scheduled_start: Option<Date>,
+    remaining_duration: Option<u32>,
     resources: Vec<String>,
     predecessors: Vec<(u64, LinkType, i64)>,
 }
@@ -87,7 +90,11 @@ struct Row {
 ///
 /// Returns [`InterchangeError`] when the file has no header row, lacks the
 /// `ID` or `Name` column, or a row carries a value the format does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` indicates data that could not be represented in
+/// the CSV format: WBS codes, named calendars, resource cost rates, per-assignment
+/// units, and baselines.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let rows = parse_csv(text);
     let Some(header) = rows.first() else {
         return Err(InterchangeError::MissingField("CSV header row".to_string()));
@@ -111,6 +118,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
     let budget_column = column("Budget at completion");
     let cost_column = column("Actual cost");
     let scheduled_start_column = column("Scheduled start");
+    let remaining_duration_column = column("Remaining duration");
 
     let mut activities = Vec::new();
     for (line, record) in rows.iter().enumerate().skip(1) {
@@ -167,6 +175,8 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         let actual_start = text(actual_start_column).and_then(parse_date);
         let actual_finish = text(actual_finish_column).and_then(parse_date);
         let scheduled_start = text(scheduled_start_column).and_then(parse_date);
+        let remaining_duration =
+            text(remaining_duration_column).and_then(|value| value.parse::<u32>().ok());
 
         let resources = text(resources_column)
             .map(|value| split_escaped(value, ';'))
@@ -193,6 +203,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
             budget,
             cost,
             scheduled_start,
+            remaining_duration,
             resources,
             predecessors,
         });
@@ -224,6 +235,7 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         activity.actual_cost = row.cost;
         activity.actual_start = row.actual_start;
         activity.actual_finish = row.actual_finish;
+        activity.remaining_duration = row.remaining_duration;
         project.activities.push(activity);
     }
 
@@ -278,7 +290,22 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(project)
+    // CSV format does not support: WBS codes, named calendars, per-assignment units, resource cost rates, baselines
+    let loss_report = LossReport {
+        wbs_codes: true,
+        named_calendars: true,
+        resource_cost_rates: true,
+        assignment_units: true, // CSV has no per-assignment units column
+        baselines: true,
+        notes: vec![
+            "CSV format has no WBS or named calendar concept".to_string(),
+            "CSV carries no resource cost rate".to_string(),
+            "CSV has no per-assignment units column".to_string(),
+            "CSV has no baseline section".to_string(),
+        ],
+    };
+
+    Ok((project, loss_report))
 }
 
 /// Export a project as a CSV activity table.
@@ -338,6 +365,10 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
             result
                 .map(|result| result.scheduled_finish.to_string())
                 .unwrap_or_default(),
+            activity
+                .remaining_duration
+                .map(|d| d.to_string())
+                .unwrap_or_default(),
         ]);
     }
 
@@ -379,7 +410,7 @@ fn export_constraint(constraint: Constraint) -> (&'static str, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => ("FNLT", Some(date)),
         Constraint::MustStartOn(date) => ("MSO", Some(date)),
         Constraint::MustFinishOn(date) => ("MFO", Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 
@@ -598,7 +629,7 @@ mod tests {
         project.activities[1].resources = vec![ResourceId(1)];
 
         let text = export(&project).expect("export");
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
 
         assert_eq!(loaded.activities.len(), 2);
         assert_eq!(loaded.activities[0].name, "Survey");
@@ -637,7 +668,7 @@ ID,Name,Duration,Constraint,Constraint date,Predecessors,Resources
 7,Design,2,SNET,2026-02-03,,Site crew
 8,Build,5,ASAP,,7FS+2;7SS-1,Site crew;Crane
 ";
-        let project = import(text).expect("import");
+        let (project, _) = import(text).expect("import");
 
         assert_eq!(project.activities.len(), 2);
         assert_eq!(project.activities[0].id, ActivityId(7));
@@ -769,8 +800,9 @@ ID,Name,Duration,Actual start,Actual finish
             lag: 1,
         });
 
-        let from_csv = import(&export(&project).expect("csv")).expect("csv import");
-        let from_xml = mspdi::import(&mspdi::export(&project).expect("xml")).expect("xml import");
+        let (from_csv, _) = import(&export(&project).expect("csv")).expect("csv import");
+        let (from_xml, _) =
+            mspdi::import(&mspdi::export(&project).expect("xml")).expect("xml import");
 
         // Compare activities field-by-field, ignoring wbs (CSV doesn't carry WBS).
         assert_eq!(from_csv.activities.len(), from_xml.activities.len());
@@ -823,7 +855,7 @@ ID,Name,Duration,Actual start,Actual finish
         assert!(text.contains("'@import"));
         assert!(text.contains("'-123.45"));
 
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
         assert_eq!(loaded.activities[0].name, "=SUM(A1:A2)");
         assert_eq!(loaded.activities[1].name, "+cmd");
         assert_eq!(loaded.activities[2].name, "-danger");

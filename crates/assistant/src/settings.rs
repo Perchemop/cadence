@@ -93,7 +93,7 @@ fn store_settings_at(path: &Path, config: &AssistantConfig) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::SecretKey;
+    use crate::config::{default_max_tokens, default_temperature, SecretKey};
     use std::collections::HashMap;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -120,6 +120,8 @@ mod tests {
             api_key: Some(SecretKey::new("sk-not-a-real-credential")),
             model: Some("test-model".to_owned()),
             base_url: Some("http://lm-studio.local:1234/v1".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         }
     }
 

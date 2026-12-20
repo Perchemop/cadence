@@ -60,13 +60,28 @@ impl<'de> Deserialize<'de> for SecretKey {
     }
 }
 
+/// Default temperature for generation (0.2 = mostly deterministic).
+pub(crate) fn default_temperature() -> f32 {
+    DEFAULT_TEMPERATURE
+}
+
+/// Default maximum tokens per response.
+pub(crate) fn default_max_tokens() -> u32 {
+    DEFAULT_MAX_TOKENS
+}
+
+/// Default temperature constant (public for external test harnesses).
+pub const DEFAULT_TEMPERATURE: f32 = 0.2;
+/// Default maximum tokens constant (public for external test harnesses).
+pub const DEFAULT_MAX_TOKENS: u32 = 2000;
+
 /// The optional assistant configuration.
 ///
 /// The default is **off**: `enabled` is `false`, so [`AssistantConfig::is_configured`]
 /// returns `false` regardless of the other fields. The UI must hide the
 /// assistant feature until the user explicitly enables it and configures a
 /// provider, a model and — for hosted providers — an API key.
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct AssistantConfig {
     /// Whether the assistant feature is active at all.
     pub enabled: bool,
@@ -88,6 +103,26 @@ pub struct AssistantConfig {
     /// endpoint — required for OpenAI-compatible servers.
     #[serde(default)]
     pub base_url: Option<String>,
+    /// Temperature for generation (0.0 = deterministic, 1.0 = creative).
+    #[serde(default = "default_temperature")]
+    pub temperature: f32,
+    /// Maximum tokens per response.
+    #[serde(default = "default_max_tokens")]
+    pub max_tokens: u32,
+}
+
+impl Default for AssistantConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider_name: None,
+            api_key: None,
+            model: None,
+            base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
+        }
+    }
 }
 
 /// A trimmed, non-empty view of an optional setting.

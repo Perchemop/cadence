@@ -271,7 +271,7 @@ proptest! {
         let project = build(&shape);
 
         let text = json::export(&project);
-        let loaded = json::import(&text).expect("the exported JSON re-imports");
+        let (loaded, _) = json::import(&text).expect("the exported JSON re-imports");
 
         prop_assert_eq!(&loaded.name, &project.name);
         prop_assert_eq!(loaded.start_date, project.start_date);
@@ -309,7 +309,7 @@ proptest! {
         let project = build(&shape);
 
         let text = mspdi::export(&project).expect("export");
-        let loaded = mspdi::import(&text).expect("the exported XML re-imports");
+        let (loaded, _) = mspdi::import(&text).expect("the exported XML re-imports");
 
         prop_assert_eq!(&loaded.name, &project.name);
         prop_assert_eq!(loaded.start_date, project.start_date);
@@ -357,7 +357,7 @@ proptest! {
         let project = build(&shape);
 
         let text = csv::export(&project).expect("export");
-        let loaded = csv::import(&text).expect("the exported CSV re-imports");
+        let (loaded, _) = csv::import(&text).expect("the exported CSV re-imports");
 
         assert_progress_and_costs_survived(&project, &loaded);
         assert_plan_survived(&project, &loaded);
@@ -386,7 +386,7 @@ proptest! {
         let project = build(&shape);
 
         let text = mpx::export(&project).expect("export");
-        let loaded = mpx::import(&text).expect("the exported MPX re-imports");
+        let (loaded, _) = mpx::import(&text).expect("the exported MPX re-imports");
 
         prop_assert_eq!(&loaded.resources, &project.resources);
         assert_plan_survived(&project, &loaded);
@@ -465,7 +465,7 @@ proptest! {
         project.wbs = tree;
         project.calendars = calendars;
 
-        let loaded = json::import(&json::export(&project)).expect("round trip");
+        let (loaded, _) = json::import(&json::export(&project)).expect("round trip");
 
         prop_assert_eq!(wbs_shape(&loaded.wbs), wbs_shape(&project.wbs));
         prop_assert_eq!(loaded.calendars.calendars(), project.calendars.calendars());

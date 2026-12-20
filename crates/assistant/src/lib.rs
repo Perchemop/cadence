@@ -32,6 +32,7 @@ mod settings;
 
 pub use command_map::map_proposal_to_commands;
 pub use config::{AssistantConfig, SecretKey};
+pub use config::{DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE};
 pub use http::HttpProvider;
 pub use prompt::{build_proposal_prompt, parse_proposal_response, ACTIVITY_SNAPSHOT_CAP};
 pub use proposal::{Proposal, ProposalError, ProposedChange};
@@ -61,6 +62,7 @@ pub fn is_assistant_enabled(config: &AssistantConfig) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{default_max_tokens, default_temperature};
     use cadence_core::model::{
         Activity, ActivityId, LinkType, Project, Relationship, RelationshipId,
     };
@@ -99,6 +101,8 @@ mod tests {
             api_key: Some(SecretKey::new("not-a-real-credential")),
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(full.is_configured());
 
@@ -123,6 +127,8 @@ mod tests {
             api_key: None,
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(ollama.is_configured());
 
@@ -142,6 +148,8 @@ mod tests {
             api_key: None,
             model: Some("test-model".to_owned()),
             base_url: Some("http://lm-studio.local:1234/v1".to_owned()),
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(config.is_configured());
     }
@@ -156,6 +164,8 @@ mod tests {
             api_key: None,
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(ollama.is_configured());
     }
@@ -168,6 +178,8 @@ mod tests {
             api_key: Some(SecretKey::new("not-a-real-credential")),
             model: None,
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         assert!(!no_model.is_configured());
 
@@ -209,6 +221,8 @@ mod tests {
             api_key: Some(SecretKey::new("not-a-real-credential")),
             model: Some("test-model".to_owned()),
             base_url: None,
+            temperature: default_temperature(),
+            max_tokens: default_max_tokens(),
         };
         let json = serde_json::to_string(&config).expect("serialise");
         assert!(!json.contains("not-a-real-credential"));

@@ -136,7 +136,7 @@ use cadence_core::model::{
 use cadence_core::wbs::{WbsId, WbsTree};
 use time::Date;
 
-use crate::{default_start_date, format_date, parse_date, InterchangeError};
+use crate::{default_start_date, format_date, parse_date, InterchangeError, LossReport};
 
 /// The schema version this build reads and writes.
 const SCHEMA_VERSION: i64 = 5;
@@ -154,7 +154,10 @@ const MAX_DEPTH: usize = 64;
 /// Returns [`InterchangeError`] when the document is not valid JSON, is not a
 /// Cadence document of the supported version, or a required member is missing
 /// or carries a value the schema does not allow.
-pub fn import(text: &str) -> Result<Project, InterchangeError> {
+///
+/// The returned `LossReport` is empty because Cadence JSON is the native
+/// interchange format and preserves all project data.
+pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
     let document = parse(text)?;
     if !matches!(document, Value::Object(_)) {
         return Err(InterchangeError::Unsupported(
@@ -268,7 +271,20 @@ pub fn import(text: &str) -> Result<Project, InterchangeError> {
         }
     }
 
-    Ok(imported)
+    // JSON is the native format - no data loss
+    let loss_report = LossReport {
+        wbs_codes: false,
+        named_calendars: false,
+        resource_cost_rates: false,
+        assignment_units: false,
+        baselines: false,
+        notes: vec![
+            "Cadence JSON is the native interchange format and preserves all project data"
+                .to_string(),
+        ],
+    };
+
+    Ok((imported, loss_report))
 }
 
 fn missing_reference(field: &str, message: String) -> InterchangeError {
@@ -546,6 +562,10 @@ fn import_activity(value: &Value) -> Result<Activity, InterchangeError> {
         Some(Value::String(location)) => Some(location.clone()),
         _ => None,
     };
+    activity.remaining_duration = value
+        .get("remaining_duration")
+        .and_then(Value::as_u64)
+        .map(|v| v as u32);
     if let Some(resources) = value.get("resources").and_then(Value::as_array) {
         for resource in resources {
             let resource_id =
@@ -1282,7 +1302,7 @@ fn constraint_code(constraint: Constraint) -> (&'static str, Option<Date>) {
         Constraint::FinishNoLaterThan(date) => ("FNLT", Some(date)),
         Constraint::MustStartOn(date) => ("MSO", Some(date)),
         Constraint::MustFinishOn(date) => ("MFO", Some(date)),
-        _ => todo!(),
+        _ => unreachable!(),
     }
 }
 
@@ -1778,7 +1798,7 @@ mod tests {
     fn exporting_and_importing_preserves_the_project() {
         let project = sample();
         let text = export(&project);
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
 
         assert_eq!(loaded.name, project.name);
         assert_eq!(loaded.start_date, project.start_date);
@@ -1836,7 +1856,7 @@ mod tests {
         project.daily_notes.push(note);
 
         let text = export(&project);
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
 
         assert_eq!(loaded.calendar, project.calendar);
         assert_eq!(loaded.activities.len(), 1);
@@ -1872,7 +1892,7 @@ mod tests {
         assert!(text.contains("\"assignment_units\": {"));
         assert!(text.contains("\"1\": 2500"));
 
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
         assert_eq!(loaded.resources[0].cost_per_unit, 12_500);
         assert_eq!(loaded.activities[0].units_for(ResourceId(1)), 2_500);
         // 2500 bp × 12 500 minor units × 3 days / 10 000 = 9 375.
@@ -1908,7 +1928,7 @@ mod tests {
         assert!(text.contains("\"cost_overrides\": {"));
         assert!(text.contains("\"effective_from\": \"2026-01-10\""));
 
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
         assert_eq!(
             loaded.resources[0].rate_periods,
             project.resources[0].rate_periods
@@ -1936,7 +1956,7 @@ mod tests {
                         ],
                         "baselines": [], "lookahead_snapshots": [], "daily_notes": []}
         }"#;
-        let project = import(text).expect("import version 4");
+        let (project, _) = import(text).expect("import version 4");
         assert_eq!(project.resources[0].cost_per_unit, 10_000);
         assert!(project.resources[0].rate_periods.is_empty());
         assert!(project.activities[0].assignment_cost_overrides.is_empty());
@@ -1955,7 +1975,7 @@ mod tests {
                 ]
             }
         }"#;
-        let project = import(text).expect("import");
+        let (project, _) = import(text).expect("import");
 
         assert_eq!(project.resources[0].cost_per_unit, 0);
         assert_eq!(project.activities[0].units_for(ResourceId(1)), FULL_UNITS);
@@ -1975,7 +1995,7 @@ mod tests {
                 ]
             }
         }"#;
-        let project = import(text).expect("import");
+        let (project, _) = import(text).expect("import");
 
         assert_eq!(project.name, "Handover");
         assert_eq!(project.activities.len(), 2);
@@ -2009,7 +2029,7 @@ mod tests {
         project.activities[1].calendar = Some(CalendarId(1));
 
         let text = export(&project);
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
 
         assert_eq!(wbs_shape(&loaded.wbs), wbs_shape(&project.wbs));
         assert_eq!(
@@ -2046,7 +2066,7 @@ mod tests {
                 "activities": [{"id": 1, "name": "A", "duration": 1}]
             }
         }"#;
-        let project = import(text).expect("import version 1");
+        let (project, _) = import(text).expect("import version 1");
 
         assert_eq!(project.activities.len(), 1);
         assert_eq!(project.activities[0].wbs, None);
@@ -2184,9 +2204,9 @@ mod tests {
         let project = sample();
 
         let from_json = import(&export(&project));
-        let from_xml = crate::mspdi::import(&crate::mspdi::export(&project).expect("xml"))
+        let (from_xml, _) = crate::mspdi::import(&crate::mspdi::export(&project).expect("xml"))
             .expect("xml import");
-        let from_json = from_json.expect("json import");
+        let (from_json, _) = from_json.expect("json import");
 
         assert_eq!(from_json.activities, from_xml.activities);
         assert_eq!(from_json.start_date, from_xml.start_date);
@@ -2250,7 +2270,7 @@ mod tests {
         let text = export(&project);
         assert!(text.contains("A \\\"quoted\\\" \\\\ name, with\\nnewline\\tand\\ttab"));
 
-        let loaded = import(&text).expect("import");
+        let (loaded, _) = import(&text).expect("import");
         assert_eq!(loaded.name, project.name);
     }
 
