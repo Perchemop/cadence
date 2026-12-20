@@ -91,6 +91,8 @@ checksums and a CycloneDX bill of materials.
 | I want to… | Go to |
 |---|---|
 | Use the commands, formats and keyboard map | [`docs/usage.md`](docs/usage.md) |
+| Understand how Cadence schedules (CPM, float, constraints) | [`docs/scheduling-method.md`](docs/scheduling-method.md) |
+| Know what each file format preserves (and what it loses) | [`docs/file-format.md`](docs/file-format.md) |
 | Know what Cadence can do today | [`docs/parity.md`](docs/parity.md) |
 | Understand the design | [`docs/architecture.md`](docs/architecture.md) |
 | See what is planned and how ready it is | [`ROADMAP.md`](ROADMAP.md) |

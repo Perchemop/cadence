@@ -92,13 +92,14 @@ network, no account and no AI provider.
 - **Gap:** Windows and macOS artefacts have not been proven on real machines
   (the Linux ARM64 artefact has).
 
-### 10. Documentation — **incomplete**
+### 10. Documentation — **closed (v0.30.0)**
 
 - README, CONTRIBUTING, SECURITY, ACCESSIBILITY and `docs/usage.md` exist.
-- **Gap:** no *scheduling method* document (how Cadence schedules, its
-  conventions, its rounding rules) and no single file-format reference
-  naming the preserved and lossy fields per format. Both are prerequisites for
-  a user trusting an exchanged programme.
+- **Shipped v0.30.0:** the scheduling-method document
+  ([`docs/scheduling-method.md`](scheduling-method.md), every rule pinned to
+  the engine test that enforces it) and the single file-format reference
+  ([`docs/file-format.md`](file-format.md), schema v1..v13 with a CI drift
+  check, per-format preserved and lossy fields, round-trip guarantees).
 
 ### 11. Quality — **continuous**
 
@@ -140,8 +141,8 @@ Suggested by gate value, not by owner expansion priority:
 
 1. Interchange loss report at the point of use (gate 5) — **done v0.29.0** (LossReport on all import functions).
 2. Backup, recovery and corrupt-file handling (gate 6) — **done v0.29.0**.
-3. Scheduling method document and file-format reference (gate 10).
-4. Known-schedule worked examples for the CPM engine (gate 2).
+3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
+4. Known-schedule worked examples for the CPM engine (gate 2) — **next**.
 5. Performance budget with a measurement (gate 7).
 6. Resource and EVM worked examples, then resource curves (gate 4).
 7. Real programme end to end (gate 12), with the manual screen-reader passes
