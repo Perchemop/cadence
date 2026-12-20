@@ -2669,6 +2669,9 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN location;
                      ALTER TABLE activities DROP COLUMN remaining_duration;
                      ALTER TABLE wbs_nodes DROP COLUMN external_code;
+                     ALTER TABLE resources DROP COLUMN cost_per_unit;
+                     ALTER TABLE activity_resources DROP COLUMN units;
+                     ALTER TABLE activity_resources DROP COLUMN cost_override;
                      DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 1;",
                 )
@@ -3058,7 +3061,7 @@ mod tests {
             let version: i64 = connection
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .expect("read version");
-            assert_eq!(version, 12);
+            assert_eq!(version, SCHEMA_VERSION);
         }
 
         save_project(&project, &path).expect("save after migration");
