@@ -304,9 +304,10 @@ fn snlt_milestone_and_fnet_finish_override_the_passes() {
     assert_activity(&schedule, a, jan(5), jan(7), jan(6), jan(8), 1, 0, false);
     // B: wd2 -> wd3; late wd5 -> wd6; total float 3 (was 2).
     assert_activity(&schedule, b, jan(6), jan(7), jan(9), jan(12), 3, 0, false);
-    // C: wd3 -> wd6; late wd4 -> wd7; total float 1 (was 0: the FNET on E
-    // pushed C's late dates one working day later).
-    assert_activity(&schedule, c, jan(7), jan(12), jan(8), jan(15), 1, 0, false);
+    // C: wd3 -> wd6; late wd4 -> wd7 (LF = min(LS_E - 2 = wd7, LF_F - 3
+    // = wd8) = wd7 = Jan 13); total float 1 (was 0: the FNET on E pushed
+    // C's late dates one working day later).
+    assert_activity(&schedule, c, jan(7), jan(12), jan(8), jan(13), 1, 0, false);
     // D: wd5 -> wd6; late wd8 -> wd9; total float 3 (was 2).
     assert_activity(&schedule, d, jan(9), jan(12), jan(14), jan(15), 3, 1, false);
     // E: the FNET(Jan 17) rounds forward to wd11, so E starts Jan 15 and
