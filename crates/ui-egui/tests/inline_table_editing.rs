@@ -8,7 +8,7 @@
 use cadence_core::model::{Activity, ActivityId, Project};
 use cadence_ui_egui::{design, theme::ThemeVariant, CadenceApp, SortKey};
 use egui::accesskit::Role;
-use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::kittest::Queryable as _;
 use time::{Date, Month};
 
 /// Build a minimal project with a few activities for testing.
@@ -60,14 +60,16 @@ fn get_edit_buffer(app: &CadenceApp) -> String {
 /// Type text into the currently focused text edit.
 /// kittest 0.35 exposes `type_text` on `Node`, not on `Harness`.
 fn type_text(harness: &mut egui_kittest::Harness<'_>, text: &str) {
+    // The editor opens prefilled with the cell value: select all so the
+    // typed text replaces it, matching how a user overwrites a cell. The
+    // select-all runs before binding the node: the node borrow must not
+    // span harness mutations.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.step();
     let input = harness
         .get_all_by_role(Role::TextInput)
         .find(|node| node.is_focused())
         .expect("a focused text input while editing");
-    // The editor opens prefilled with the cell value: select all so the
-    // typed text replaces it, matching how a user overwrites a cell.
-    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-    harness.step();
     input.type_text(text);
     harness.step();
 }
