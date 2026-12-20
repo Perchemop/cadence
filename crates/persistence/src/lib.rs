@@ -240,6 +240,10 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     validate(project)?;
     let path = path.as_ref();
 
+    // Backup decision must be made before the connection below creates the
+    // file, otherwise every save would look like an overwrite.
+    let existed = path.exists();
+
     let mut connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
@@ -266,8 +270,9 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     )?;
     transaction.commit()?;
 
-    // Create atomic backup after successful commit
-    if path.exists() {
+    // Create atomic backup after successful commit, but only when we are
+    // overwriting an existing file (the first save has nothing to back up).
+    if existed {
         let backup_path = path.with_extension("bak");
         // Write to temp file first, then rename for atomicity
         let temp_backup = backup_path.with_extension("bak.tmp");
@@ -323,8 +328,26 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
             detail: e.to_string(),
         })?;
 
-    // Check for required Cadence tables
-    validate_cadence_tables(&connection, &path_str)?;
+    // Reject files from a newer build before anything else. A file that is
+    // not even a database fails here too, which maps to CorruptFile.
+    let file_version: i64 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(|e| PersistenceError::CorruptFile {
+            path: path_str.clone(),
+            detail: e.to_string(),
+        })?;
+    if file_version > SCHEMA_VERSION {
+        return Err(PersistenceError::UnsupportedVersion {
+            found: file_version,
+            supported: SCHEMA_VERSION,
+        });
+    }
+
+    // Old-version files legitimately lack tables the current schema has
+    // (the migrations create them), so only fully validate current files.
+    if file_version == SCHEMA_VERSION {
+        validate_cadence_tables(&connection, &path_str)?;
+    }
 
     // Now open with read-write for migration and loading
     let connection = Connection::open(path)?;
@@ -819,10 +842,12 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         }
         10 => {
             // Version 11 adds time-phased resource rate tables and
-            // per-assignment cost overrides (see `V11_MIGRATION`).
+            // per-assignment cost overrides (see `V11_MIGRATION`). Leave the
+            // version stamp at 11 so the follow-up chain below applies the
+            // version-12 and version-13 steps as well.
             let transaction = connection.unchecked_transaction()?;
             transaction.execute_batch(V11_MIGRATION)?;
-            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            transaction.pragma_update(None, "user_version", 11)?;
             transaction.commit()?;
             Ok(())
         }
@@ -855,12 +880,18 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         // Arms for versions 1–9 migrate straight through to version 10, which
         // predates the rate-table additions. Apply the version-11 step to every
         // file that just landed there so all paths reach the current schema.
-    let migrated: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let mut migrated: i64 =
+        connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    // Arms for versions 1-9 migrate straight through to version 10, which
+    // predates the rate-table additions. Apply the version-11 step to every
+    // file that just landed there, then step through 12 and 13 in order so
+    // no intermediate schema change is skipped.
     if migrated == 10 {
         let transaction = connection.unchecked_transaction()?;
         transaction.execute_batch(V11_MIGRATION)?;
-        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.pragma_update(None, "user_version", 11)?;
         transaction.commit()?;
+        migrated = 11;
     }
     if migrated == 11 {
         let transaction = connection.unchecked_transaction()?;
@@ -869,6 +900,7 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
              PRAGMA user_version = 12;",
         )?;
         transaction.commit()?;
+        migrated = 12;
     }
     if migrated == 12 {
         let transaction = connection.unchecked_transaction()?;
@@ -2495,6 +2527,7 @@ mod tests {
             .execute_batch(
                 "ALTER TABLE activity_resources DROP COLUMN cost_override;
                  DROP TABLE resource_rate_periods;
+                 ALTER TABLE activities DROP COLUMN remaining_duration;
                  PRAGMA user_version = 10;",
             )
             .expect("downgrade to v10");
@@ -2632,6 +2665,7 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN promised;
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
                      ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
                      ALTER TABLE activity_resources DROP COLUMN cost_override;
@@ -2700,6 +2734,7 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN promised;
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
                      DROP TABLE baseline_snapshots;
                      DROP TABLE baselines;
                      DROP TABLE activity_resources;
@@ -2938,6 +2973,7 @@ mod tests {
                  ALTER TABLE activities DROP COLUMN promised;
                  ALTER TABLE activities DROP COLUMN delay_reason;
                  ALTER TABLE activities DROP COLUMN location;
+                 ALTER TABLE activities DROP COLUMN remaining_duration;
                  ALTER TABLE resources DROP COLUMN cost_per_unit;
                  ALTER TABLE activity_resources DROP COLUMN units;
                  ALTER TABLE activity_resources DROP COLUMN cost_override;
@@ -2968,6 +3004,7 @@ mod tests {
                      ALTER TABLE activity_resources DROP COLUMN units;
                      ALTER TABLE activity_resources DROP COLUMN cost_override;
                      DROP TABLE IF EXISTS resource_rate_periods;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
                      PRAGMA user_version = 9;",
                 )
                 .expect("downgrade schema");
