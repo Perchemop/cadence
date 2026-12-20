@@ -161,7 +161,9 @@ fn inline_edit_name_escape_cancels() {
 
     // Verify edit was cancelled (buffer restored, editing mode exited)
     assert!(!is_editing_cell(&app.borrow(), 0, SortKey::Name));
-    assert_eq!(get_edit_buffer(&app.borrow()), "Survey"); // Original value restored
+    // Row 0 is the first activity under the default Name sort: "Build".
+    // Escape cancels without committing and restores the original value.
+    assert_eq!(get_edit_buffer(&app.borrow()), "Build");
     assert!(edit_validation(&app.borrow()).is_none());
 }
 
@@ -249,7 +251,8 @@ fn inline_edit_duration_escape_cancels() {
     harness.step();
 
     assert!(!is_editing_cell(&app.borrow(), 0, SortKey::Duration));
-    assert_eq!(get_edit_buffer(&app.borrow()), "2"); // Original value
+    // Row 0 is "Build" under the default Name sort, duration 3.
+    assert_eq!(get_edit_buffer(&app.borrow()), "3");
     assert!(edit_validation(&app.borrow()).is_none());
 }
 
