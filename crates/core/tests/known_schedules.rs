@@ -290,8 +290,10 @@ fn snlt_milestone_and_fnet_finish_override_the_passes() {
     // The milestone is unlinked: it is a pure deadline marker on the
     // programme, which is how planners use SNLT milestones.
     let g = add_activity(&mut project, 7, "Authority approval", 0);
-    project.activities[g_index(&project, g)].constraint = Constraint::StartNoLaterThan(jan(10));
-    project.activities[g_index(&project, e)].constraint = Constraint::FinishNoEarlierThan(jan(17));
+    let g_position = g_index(&project, g);
+    project.activities[g_position].constraint = Constraint::StartNoLaterThan(jan(10));
+    let e_position = g_index(&project, e);
+    project.activities[e_position].constraint = Constraint::FinishNoEarlierThan(jan(17));
 
     let schedule = schedule(&project).expect("constrained programme schedules");
 
