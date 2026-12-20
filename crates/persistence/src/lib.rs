@@ -244,6 +244,27 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     // file, otherwise every save would look like an overwrite.
     let existed = path.exists();
 
+    // Backup decision happens before the write below; take the backup here
+    // so it preserves the previous contents (the first save has nothing to
+    // back up).
+    if existed {
+        let backup_path = path.with_extension("bak");
+        // Write to temp file first, then rename for atomicity
+        let temp_backup = backup_path.with_extension("bak.tmp");
+        std::fs::copy(path, &temp_backup).map_err(|e| {
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::other(e),
+            )))
+        })?;
+        std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
+            // Clean up temp file on rename failure
+            let _ = std::fs::remove_file(&temp_backup);
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::other(e),
+            )))
+        })?;
+    }
+
     let mut connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
@@ -269,26 +290,6 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         ],
     )?;
     transaction.commit()?;
-
-    // Create atomic backup after successful commit, but only when we are
-    // overwriting an existing file (the first save has nothing to back up).
-    if existed {
-        let backup_path = path.with_extension("bak");
-        // Write to temp file first, then rename for atomicity
-        let temp_backup = backup_path.with_extension("bak.tmp");
-        std::fs::copy(path, &temp_backup).map_err(|e| {
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
-                std::io::Error::other(e),
-            )))
-        })?;
-        std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
-            // Clean up temp file on rename failure
-            let _ = std::fs::remove_file(&temp_backup);
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
-                std::io::Error::other(e),
-            )))
-        })?;
-    }
     Ok(())
 }
 
@@ -2527,6 +2528,7 @@ mod tests {
             .execute_batch(
                 "ALTER TABLE activity_resources DROP COLUMN cost_override;
                  DROP TABLE resource_rate_periods;
+                 ALTER TABLE wbs_nodes DROP COLUMN external_code;
                  ALTER TABLE activities DROP COLUMN remaining_duration;
                  PRAGMA user_version = 10;",
             )
@@ -2666,9 +2668,7 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
                      ALTER TABLE activities DROP COLUMN remaining_duration;
-                     ALTER TABLE resources DROP COLUMN cost_per_unit;
-                     ALTER TABLE activity_resources DROP COLUMN units;
-                     ALTER TABLE activity_resources DROP COLUMN cost_override;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
                      DROP TABLE IF EXISTS resource_rate_periods;
                      PRAGMA user_version = 1;",
                 )
@@ -2681,8 +2681,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
@@ -2735,6 +2735,7 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
                      ALTER TABLE activities DROP COLUMN remaining_duration;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
                      DROP TABLE baseline_snapshots;
                      DROP TABLE baselines;
                      DROP TABLE activity_resources;
@@ -2750,8 +2751,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
@@ -2974,6 +2975,7 @@ mod tests {
                  ALTER TABLE activities DROP COLUMN delay_reason;
                  ALTER TABLE activities DROP COLUMN location;
                  ALTER TABLE activities DROP COLUMN remaining_duration;
+                 ALTER TABLE wbs_nodes DROP COLUMN external_code;
                  ALTER TABLE resources DROP COLUMN cost_per_unit;
                  ALTER TABLE activity_resources DROP COLUMN units;
                  ALTER TABLE activity_resources DROP COLUMN cost_override;
@@ -3004,6 +3006,7 @@ mod tests {
                      ALTER TABLE activity_resources DROP COLUMN units;
                      ALTER TABLE activity_resources DROP COLUMN cost_override;
                      DROP TABLE IF EXISTS resource_rate_periods;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
                      ALTER TABLE activities DROP COLUMN remaining_duration;
                      PRAGMA user_version = 9;",
                 )
@@ -3016,8 +3019,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
