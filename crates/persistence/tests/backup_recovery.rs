@@ -11,18 +11,41 @@ fn sample_project() -> cadence_core::model::Project {
     // Add some activities
     let mut stack = cadence_commands::CommandStack::new();
     let a1 = project.next_activity_id();
-    stack.execute(&mut project, Box::new(cadence_commands::CreateActivity::new(a1, "Activity 1", 5))).unwrap();
+    stack
+        .execute(
+            &mut project,
+            Box::new(cadence_commands::CreateActivity::new(a1, "Activity 1", 5)),
+        )
+        .unwrap();
     let a2 = project.next_activity_id();
-    stack.execute(&mut project, Box::new(cadence_commands::CreateActivity::new(a2, "Activity 2", 3))).unwrap();
+    stack
+        .execute(
+            &mut project,
+            Box::new(cadence_commands::CreateActivity::new(a2, "Activity 2", 3)),
+        )
+        .unwrap();
     let a3 = project.next_activity_id();
-    stack.execute(&mut project, Box::new(cadence_commands::CreateActivity::new(a3, "Activity 3", 4))).unwrap();
+    stack
+        .execute(
+            &mut project,
+            Box::new(cadence_commands::CreateActivity::new(a3, "Activity 3", 4)),
+        )
+        .unwrap();
 
     // Add a relationship
     let rel = project.next_relationship_id();
-    stack.execute(
-        &mut project,
-        Box::new(cadence_commands::CreateRelationship::new(rel, a1, a2, cadence_core::model::LinkType::Fs, 0)),
-    ).unwrap();
+    stack
+        .execute(
+            &mut project,
+            Box::new(cadence_commands::CreateRelationship::new(
+                rel,
+                a1,
+                a2,
+                cadence_core::model::LinkType::Fs,
+                0,
+            )),
+        )
+        .unwrap();
 
     project
 }
@@ -71,7 +94,7 @@ fn backup_contains_valid_cadence_project() {
 
     // Verify all expected tables are present
     assert!(loaded_backup.activities.len() >= 3);
-    assert!(loaded_backup.relationships.len() >= 1);
+    assert!(!loaded_backup.relationships.is_empty());
     assert_eq!(loaded_backup.name, "Integration Test Project");
 }
 
@@ -211,5 +234,8 @@ fn recover_preserves_all_project_data() {
     assert_eq!(restored.activities.len(), project.activities.len());
     assert_eq!(restored.relationships.len(), project.relationships.len());
     assert_eq!(restored.activities[0].name, project.activities[0].name);
-    assert_eq!(restored.activities[0].original_duration, project.activities[0].original_duration);
+    assert_eq!(
+        restored.activities[0].original_duration,
+        project.activities[0].original_duration
+    );
 }

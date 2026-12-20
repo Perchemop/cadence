@@ -40,7 +40,7 @@ use cadence_core::model::{
 };
 use time::Date;
 
-use crate::{format_date, parse_date, InterchangeError};
+use crate::{format_date, parse_date, InterchangeError, LossReport};
 
 /// One `[section]` of an MPX file.
 struct Section {
@@ -135,7 +135,7 @@ pub fn import(text: &str) -> Result<(Project, LossReport), InterchangeError> {
             activity.constraint = import_constraint(tasks, record)?;
             if let Some(rd_text) = tasks.value(record, "remainingduration") {
                 if rd_text != "NA" {
-                    activity.remaining_duration = parse_days(rd_text).ok();
+                    activity.remaining_duration = parse_days(rd_text);
                 }
             }
             project.activities.push(activity);
@@ -316,7 +316,8 @@ pub fn export(project: &Project) -> Result<String, InterchangeError> {
     output.push('\n');
 
     output.push_str("[tasks]\n");
-    output.push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\tRemainingDuration\n");
+    output
+        .push_str("ID\tName\tDuration\tMilestone\tConstraint\tConstraintDate\tRemainingDuration\n");
     for activity in &project.activities {
         let (code, date) = export_constraint(activity.constraint);
         let remaining = activity
@@ -598,7 +599,7 @@ mod tests {
     fn exporting_and_importing_preserves_the_project() {
         let project = sample();
         let document = export(&project).expect("export");
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
 
         assert_eq!(loaded.name, project.name);
         assert_eq!(loaded.start_date, project.start_date);
@@ -660,7 +661,7 @@ ID\tName\tType\tMaxUnits
 TaskID\tResourceID\tUnits
 7\t3\t1
 ";
-        let project = import(document).expect("import");
+        let (project, _) = import(document).expect("import");
 
         assert_eq!(project.name, "Handover");
         assert_eq!(project.start_date, date(2026, Month::February, 2));
@@ -697,7 +698,7 @@ TaskID\tResourceID\tUnits
         let document = export(&project).expect("export");
         assert!(document.contains("1\t1\t0.25"));
 
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].units_for(ResourceId(1)), 2_500);
         // MPX carries no resource rate, so it imports as zero.
         assert_eq!(loaded.resources[0].cost_per_unit, 0);
@@ -739,7 +740,7 @@ TaskID\tResourceID\tUnits
             .push(Activity::new(ActivityId(1), "Line\nbreak\ttab", 1));
 
         let document = export(&project).expect("export");
-        let loaded = import(&document).expect("import");
+        let (loaded, _) = import(&document).expect("import");
         assert_eq!(loaded.activities[0].name, "Line break tab");
     }
 

@@ -424,6 +424,7 @@ impl AssistantProvider for HttpProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{default_max_tokens, default_temperature};
 
     const KEY: &str = "not-a-real-credential";
     const PROMPT: &str = "Draft one activity for POURING-CONCRETE-L3.";

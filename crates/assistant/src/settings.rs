@@ -93,7 +93,7 @@ fn store_settings_at(path: &Path, config: &AssistantConfig) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::SecretKey;
+    use crate::config::{default_max_tokens, default_temperature, SecretKey};
     use std::collections::HashMap;
     use std::time::{SystemTime, UNIX_EPOCH};
 

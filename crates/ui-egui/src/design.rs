@@ -11,10 +11,10 @@ pub use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, contrast_ratio, dark_tokens,
     hc_tokens, init_theme_registry as init_registry, light_tokens, meets_wcag, relative_luminance,
     theme_registry as tokens_theme_registry, validate_contrast, wcag_min_ratio, ColorTokens,
-    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, HighContrastTheme, LightTheme, MotionSet,
-    Palette as LegacyPalette, RadiusSet, RadiusToken, SpacingToken, Theme as DesignTheme, Theme,
-    ThemeMode, ThemeRegistry, TypographyScale, ACCENT, ACCENT_ON, BASE_UNIT, DARK_COLORS,
-    FOCUS_RING, HC_COLORS, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
+    DarkTheme, Density, DesignTokenSet, ElevationSet, FontWeight, HighContrastTheme, LightTheme,
+    MotionSet, Palette as LegacyPalette, RadiusSet, RadiusToken, SpacingToken,
+    Theme as DesignTheme, Theme, ThemeMode, ThemeRegistry, TypographyScale, ACCENT, ACCENT_ON,
+    BASE_UNIT, DARK_COLORS, FOCUS_RING, HC_COLORS, LIGHT_COLORS, SEMANTIC_CONTRAST_PAIRS,
 };
 
 use crate::theme::{
@@ -214,14 +214,43 @@ pub fn apply_theme_by_name(ctx: &Context, name: &str) {
 }
 
 /// Get the current theme mode from the global registry.
-    /// Get the current theme.
-    pub fn current(&self) -> &dyn Theme {
-        match self.current {
-            ThemeMode::Light => &*self.light,
-            ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => &*self.high_contrast,
-            ThemeMode::System => &*self.dark, // Default to dark for system
-        }
+pub fn current_theme_mode() -> ThemeMode {
+    theme_registry().lock().unwrap().mode()
+}
+
+/// Set the current theme mode in the global registry.
+pub fn set_theme_mode(mode: ThemeMode) {
+    tokens_theme_registry().lock().unwrap().set_mode(mode)
+}
+
+/// Initialize the global theme registry (legacy entry point).
+pub fn init_theme_registry() {
+    init_registry();
+}
+
+/// Get the global theme registry (legacy entry point).
+pub fn theme_registry() -> &'static Mutex<ThemeRegistry> {
+    tokens_theme_registry()
+}
+
+/// Theme colors returned by the Theme trait.
+#[derive(Debug, Clone, Copy)]
+pub struct ThemeColors {
+    pub accent: Color32,
+    pub surface_raised: Color32,
+    pub status_critical: Color32,
+    pub status_normal: Color32,
+}
+
+/// Light theme implementation (wraps design_tokens::LightTheme).
+#[derive(Default)]
+pub struct LightThemeImpl {
+    inner: LightTheme,
+}
+
+impl Theme for LightThemeImpl {
+    fn colors(&self) -> &ColorTokens {
+        self.inner.colors()
     }
 
     fn typography(&self) -> &TypographyScale {
@@ -329,7 +358,6 @@ impl ThemeRegistryCompat {
     }
 
     /// Get the current theme.
-    /// Get the current theme.
     pub fn current(&self) -> &dyn Theme {
         match self.current {
             ThemeMode::Light => &*self.light,
@@ -356,13 +384,12 @@ impl ThemeRegistryCompat {
 
     /// Get mutable access to the current theme.
     /// Get mutable access to the current theme.
-    /// Get the current theme.
-    pub fn current(&self) -> &dyn Theme {
+    fn current_mut(&mut self) -> &mut dyn Theme {
         match self.current {
-            ThemeMode::Light => &*self.light,
-            ThemeMode::Dark => &*self.dark,
-            ThemeMode::HighContrast => &*self.high_contrast,
-            ThemeMode::System => &*self.dark, // Default to dark for system
+            ThemeMode::Light => &mut *self.light,
+            ThemeMode::Dark => &mut *self.dark,
+            ThemeMode::HighContrast => &mut *self.high_contrast,
+            ThemeMode::System => &mut *self.dark, // Default to dark for system
         }
     }
 }

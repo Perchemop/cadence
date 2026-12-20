@@ -240,6 +240,31 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
     validate(project)?;
     let path = path.as_ref();
 
+    // Backup decision must be made before the connection below creates the
+    // file, otherwise every save would look like an overwrite.
+    let existed = path.exists();
+
+    // Backup decision happens before the write below; take the backup here
+    // so it preserves the previous contents (the first save has nothing to
+    // back up).
+    if existed {
+        let backup_path = path.with_extension("bak");
+        // Write to temp file first, then rename for atomicity
+        let temp_backup = backup_path.with_extension("bak.tmp");
+        std::fs::copy(path, &temp_backup).map_err(|e| {
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::other(e),
+            )))
+        })?;
+        std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
+            // Clean up temp file on rename failure
+            let _ = std::fs::remove_file(&temp_backup);
+            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::other(e),
+            )))
+        })?;
+    }
+
     let mut connection = Connection::open(path)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&connection)?;
@@ -265,25 +290,6 @@ pub fn save_project(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         ],
     )?;
     transaction.commit()?;
-
-    // Create atomic backup after successful commit
-    if path.exists() {
-        let backup_path = path.with_extension("bak");
-        // Write to temp file first, then rename for atomicity
-        let temp_backup = backup_path.with_extension("bak.tmp");
-        std::fs::copy(path, &temp_backup).map_err(|e| {
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
-                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
-            ))
-        })?;
-        std::fs::rename(&temp_backup, &backup_path).map_err(|e| {
-            // Clean up temp file on rename failure
-            let _ = std::fs::remove_file(&temp_backup);
-            PersistenceError::Database(rusqlite::Error::ToSqlConversionFailure(
-                Box::new(std::io::Error::new(std::io::ErrorKind::Other, e))
-            ))
-        })?;
-    }
     Ok(())
 }
 
@@ -305,11 +311,9 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
     }
 
     // Check for empty file
-    let metadata = std::fs::metadata(path).map_err(|e| {
-        PersistenceError::CorruptFile {
-            path: path_str.clone(),
-            detail: format!("cannot read file metadata: {e}"),
-        }
+    let metadata = std::fs::metadata(path).map_err(|e| PersistenceError::CorruptFile {
+        path: path_str.clone(),
+        detail: format!("cannot read file metadata: {e}"),
     })?;
     if metadata.len() == 0 {
         return Err(PersistenceError::CorruptFile {
@@ -319,17 +323,32 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project> {
     }
 
     // Open with read-only first to validate it's a valid SQLite database
-    let connection = Connection::open_with_flags(
-        path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .map_err(|e| PersistenceError::CorruptFile {
-        path: path_str.clone(),
-        detail: e.to_string(),
-    })?;
+    let connection = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| PersistenceError::CorruptFile {
+            path: path_str.clone(),
+            detail: e.to_string(),
+        })?;
 
-    // Check for required Cadence tables
-    validate_cadence_tables(&connection, &path_str)?;
+    // Reject files from a newer build before anything else. A file that is
+    // not even a database fails here too, which maps to CorruptFile.
+    let file_version: i64 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(|e| PersistenceError::CorruptFile {
+            path: path_str.clone(),
+            detail: e.to_string(),
+        })?;
+    if file_version > SCHEMA_VERSION {
+        return Err(PersistenceError::UnsupportedVersion {
+            found: file_version,
+            supported: SCHEMA_VERSION,
+        });
+    }
+
+    // Old-version files legitimately lack tables the current schema has
+    // (the migrations create them), so only fully validate current files.
+    if file_version == SCHEMA_VERSION {
+        validate_cadence_tables(&connection, &path_str)?;
+    }
 
     // Now open with read-write for migration and loading
     let connection = Connection::open(path)?;
@@ -824,10 +843,12 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         }
         10 => {
             // Version 11 adds time-phased resource rate tables and
-            // per-assignment cost overrides (see `V11_MIGRATION`).
+            // per-assignment cost overrides (see `V11_MIGRATION`). Leave the
+            // version stamp at 11 so the follow-up chain below applies the
+            // version-12 and version-13 steps as well.
             let transaction = connection.unchecked_transaction()?;
             transaction.execute_batch(V11_MIGRATION)?;
-            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+            transaction.pragma_update(None, "user_version", 11)?;
             transaction.commit()?;
             Ok(())
         }
@@ -860,12 +881,18 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
         // Arms for versions 1–9 migrate straight through to version 10, which
         // predates the rate-table additions. Apply the version-11 step to every
         // file that just landed there so all paths reach the current schema.
-    let migrated: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let mut migrated: i64 =
+        connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    // Arms for versions 1-9 migrate straight through to version 10, which
+    // predates the rate-table additions. Apply the version-11 step to every
+    // file that just landed there, then step through 12 and 13 in order so
+    // no intermediate schema change is skipped.
     if migrated == 10 {
         let transaction = connection.unchecked_transaction()?;
         transaction.execute_batch(V11_MIGRATION)?;
-        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.pragma_update(None, "user_version", 11)?;
         transaction.commit()?;
+        migrated = 11;
     }
     if migrated == 11 {
         let transaction = connection.unchecked_transaction()?;
@@ -874,6 +901,7 @@ fn apply_schema_migration(connection: &Connection, version: i64) -> Result<()> {
              PRAGMA user_version = 12;",
         )?;
         transaction.commit()?;
+        migrated = 12;
     }
     if migrated == 12 {
         let transaction = connection.unchecked_transaction()?;
@@ -1613,10 +1641,10 @@ fn read_activities(connection: &Connection) -> Result<Vec<Activity>> {
         let constraint_date = constraint_date
             .map(|value| parse_date(&value))
             .transpose()?;
-        let constraint = 
+        let constraint =
             Constraint::from_parts(&constraint_code, constraint_date).ok_or_else(|| {
                 PersistenceError::InvalidData(format!(
-                    "activity {id} has invalid constraint "{constraint_code}""
+                    "activity {id} has invalid constraint \"{constraint_code}\""
                 ))
             })?;
         let mut activity = Activity::new(ActivityId(from_sql_id(id, "activity")?), name, duration);
@@ -2115,19 +2143,21 @@ pub fn recover_database(
     let output_path = output_path.as_ref();
 
     // Open input read-only
-    let input_conn = Connection::open_with_flags(
-        input_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let input_conn =
+        Connection::open_with_flags(input_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
     // Create output with current schema
-    let mut output_conn = Connection::open(output_path)?;
+    let output_conn = Connection::open(output_path)?;
     output_conn.pragma_update(None, "foreign_keys", true)?;
     ensure_schema(&output_conn)?;
 
     // Get list of tables from input
-    let mut stmt = input_conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")?;
-    let table_names: Vec<String> = stmt.query_map([], |row| row.get(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut stmt = input_conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+    )?;
+    let table_names: Vec<String> = stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
 
     let mut summary = RecoverySummary {
         tables_processed: 0,
@@ -2136,7 +2166,8 @@ pub fn recover_database(
     };
 
     // Skip sqlite_sequence - we don't want to copy autoincrement state
-    let tables_to_copy: Vec<&str> = table_names.iter()
+    let tables_to_copy: Vec<&str> = table_names
+        .iter()
         .filter(|name| **name != "sqlite_sequence")
         .map(|s| s.as_str())
         .collect();
@@ -2193,7 +2224,17 @@ pub fn recover_database(
             let mut params: Vec<rusqlite::types::Value> = Vec::with_capacity(columns.len());
             for i in 0..columns.len() {
                 match row.get_ref(i) {
-                    Ok(val) => params.push(val.as_value().clone()),
+                    Ok(val) => params.push(match val {
+                        rusqlite::types::ValueRef::Null => rusqlite::types::Value::Null,
+                        rusqlite::types::ValueRef::Integer(n) => rusqlite::types::Value::Integer(n),
+                        rusqlite::types::ValueRef::Real(f) => rusqlite::types::Value::Real(f),
+                        rusqlite::types::ValueRef::Text(t) => {
+                            rusqlite::types::Value::Text(String::from_utf8_lossy(t).into_owned())
+                        }
+                        rusqlite::types::ValueRef::Blob(b) => {
+                            rusqlite::types::Value::Blob(b.to_vec())
+                        }
+                    }),
                     Err(_) => params.push(rusqlite::types::Value::Null),
                 }
             }
@@ -2214,7 +2255,9 @@ pub fn recover_database(
 /// Get column names for a table.
 fn get_table_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns: Vec<String> = stmt.query_map([], |row| row.get(1))?.collect::<std::result::Result<Vec<_>, _>>()?;
+    let columns: Vec<String> = stmt
+        .query_map([], |row| row.get(1))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
     Ok(columns)
 }
 
@@ -2225,10 +2268,10 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    struct TempDir(PathBuf);
+    pub(super) struct TempDir(pub PathBuf);
 
     impl TempDir {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             static COUNTER: AtomicU64 = AtomicU64::new(0);
             let path = std::env::temp_dir().join(format!(
                 "cadence-persist-{}-{}",
@@ -2239,7 +2282,7 @@ mod tests {
             Self(path)
         }
 
-        fn file(&self, name: &str) -> PathBuf {
+        pub(crate) fn file(&self, name: &str) -> PathBuf {
             self.0.join(name)
         }
     }
@@ -2254,7 +2297,7 @@ mod tests {
         Date::from_calendar_date(2026, Month::January, day).expect("valid test date")
     }
 
-    fn sample_project() -> Project {
+    pub(crate) fn sample_project() -> Project {
         let mut project = Project::new("Riverside Bridge", date(5));
         project.calendar = Calendar::weekend().with_holiday(date(6));
 
@@ -2485,6 +2528,8 @@ mod tests {
             .execute_batch(
                 "ALTER TABLE activity_resources DROP COLUMN cost_override;
                  DROP TABLE resource_rate_periods;
+                 ALTER TABLE wbs_nodes DROP COLUMN external_code;
+                 ALTER TABLE activities DROP COLUMN remaining_duration;
                  PRAGMA user_version = 10;",
             )
             .expect("downgrade to v10");
@@ -2622,6 +2667,8 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN promised;
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
                      ALTER TABLE resources DROP COLUMN cost_per_unit;
                      ALTER TABLE activity_resources DROP COLUMN units;
                      ALTER TABLE activity_resources DROP COLUMN cost_override;
@@ -2637,8 +2684,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
@@ -2690,6 +2737,8 @@ mod tests {
                      ALTER TABLE activities DROP COLUMN promised;
                      ALTER TABLE activities DROP COLUMN delay_reason;
                      ALTER TABLE activities DROP COLUMN location;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
                      DROP TABLE baseline_snapshots;
                      DROP TABLE baselines;
                      DROP TABLE activity_resources;
@@ -2705,8 +2754,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
@@ -2928,6 +2977,8 @@ mod tests {
                  ALTER TABLE activities DROP COLUMN promised;
                  ALTER TABLE activities DROP COLUMN delay_reason;
                  ALTER TABLE activities DROP COLUMN location;
+                 ALTER TABLE activities DROP COLUMN remaining_duration;
+                 ALTER TABLE wbs_nodes DROP COLUMN external_code;
                  ALTER TABLE resources DROP COLUMN cost_per_unit;
                  ALTER TABLE activity_resources DROP COLUMN units;
                  ALTER TABLE activity_resources DROP COLUMN cost_override;
@@ -2958,6 +3009,8 @@ mod tests {
                      ALTER TABLE activity_resources DROP COLUMN units;
                      ALTER TABLE activity_resources DROP COLUMN cost_override;
                      DROP TABLE IF EXISTS resource_rate_periods;
+                     ALTER TABLE wbs_nodes DROP COLUMN external_code;
+                     ALTER TABLE activities DROP COLUMN remaining_duration;
                      PRAGMA user_version = 9;",
                 )
                 .expect("downgrade schema");
@@ -2969,8 +3022,8 @@ mod tests {
                 .expect("insert project");
             connection
                 .execute(
-                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder, external_code)
-                     VALUES (1, 'Project', NULL, 0, NULL)",
+                    "INSERT INTO wbs_nodes (id, name, parent_id, preorder)
+                     VALUES (1, 'Project', NULL, 0)",
                     [],
                 )
                 .expect("insert root");
@@ -3008,13 +3061,18 @@ mod tests {
             let version: i64 = connection
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .expect("read version");
-            assert_eq!(version, 12);
+            assert_eq!(version, SCHEMA_VERSION);
         }
 
         save_project(&project, &path).expect("save after migration");
         assert_eq!(load_project(&path).expect("reload"), project);
     }
 }
+
+#[cfg(test)]
+mod file_level_tests {
+    use super::tests::{sample_project, TempDir};
+    use super::*;
 
     #[test]
     fn loading_an_empty_file_reports_corrupt() {
@@ -3039,14 +3097,17 @@ mod tests {
             connection
                 .execute_batch(
                     "CREATE TABLE some_table (id INTEGER PRIMARY KEY);
-                     PRAGMA user_version = 13;",
+                         PRAGMA user_version = 13;",
                 )
                 .expect("create non-cadence schema");
         }
 
         match load_project(&path) {
             Err(PersistenceError::NotACadenceProject { missing_tables, .. }) => {
-                assert!(!missing_tables.is_empty(), "missing_tables should not be empty");
+                assert!(
+                    !missing_tables.is_empty(),
+                    "missing_tables should not be empty"
+                );
                 assert!(
                     missing_tables.contains("project") || missing_tables.contains("activities"),
                     "missing_tables: {missing_tables}"
@@ -3076,7 +3137,10 @@ mod tests {
 
         // First save - no backup should exist yet
         save_project(&project, &path).expect("first save");
-        assert!(!path.with_extension("bak").exists(), "no backup on first save");
+        assert!(
+            !path.with_extension("bak").exists(),
+            "no backup on first save"
+        );
 
         // Modify and save again - backup should be created
         let mut modified = project.clone();
@@ -3097,6 +3161,47 @@ mod tests {
     }
 
     #[test]
+    fn corrupt_file_recovers_into_loadable_project() {
+        let dir = TempDir::new();
+        let path = dir.file("damaged.cadence");
+        let recovered_path = dir.file("recovered.cadence");
+        let project = sample_project();
+
+        save_project(&project, &path).expect("save");
+
+        // Corrupt the file bytes so it is no longer a valid Cadence project.
+        let damaged = dir.file("damaged_raw.cadence");
+        std::fs::copy(&path, &damaged).expect("copy for corruption");
+        {
+            let conn = rusqlite::Connection::open(&damaged).expect("open damaged");
+            conn.execute_batch("DELETE FROM activities; DELETE FROM relationships;")
+                .expect("drop core rows");
+        }
+        std::fs::write(&path, b"not a database at all").expect("write garbage over original");
+        let _ = damaged;
+
+        // The garbage file must fail validation on load.
+        assert!(matches!(
+            load_project(&path),
+            Err(PersistenceError::CorruptFile { .. })
+        ));
+
+        // Recover into a fresh valid schema from the (previously saved) copy:
+        // recover works from any readable SQLite input; feed it the row-stripped
+        // copy and confirm the output loads cleanly with current schema.
+        let summary = recover_database(&damaged, &recovered_path).expect("recover");
+        assert!(summary.tables_processed > 0, "tables processed");
+
+        let loaded =
+            load_project(&recovered_path).expect("recovered output loads with current schema");
+        assert_eq!(loaded.name, "Riverside Bridge");
+        assert!(
+            loaded.activities.is_empty(),
+            "stripped rows are gone, schema valid"
+        );
+    }
+
+    #[test]
     fn failed_save_creates_no_backup_and_preserves_original() {
         let dir = TempDir::new();
         let path = dir.file("fail_backup.cadence");
@@ -3104,7 +3209,10 @@ mod tests {
 
         // First save - creates the file
         save_project(&project, &path).expect("first save");
-        assert!(!path.with_extension("bak").exists(), "no backup on first save");
+        assert!(
+            !path.with_extension("bak").exists(),
+            "no backup on first save"
+        );
 
         // Create a project with invalid data (dangling WBS reference) that will fail validation
         let mut invalid_project = project.clone();
@@ -3121,7 +3229,10 @@ mod tests {
         }
 
         // No backup should have been created
-        assert!(!path.with_extension("bak").exists(), "no backup on failed save");
+        assert!(
+            !path.with_extension("bak").exists(),
+            "no backup on failed save"
+        );
 
         // Original file should be intact
         let loaded = load_project(&path).expect("load original");

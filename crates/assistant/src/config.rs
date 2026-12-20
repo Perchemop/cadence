@@ -61,14 +61,19 @@ impl<'de> Deserialize<'de> for SecretKey {
 }
 
 /// Default temperature for generation (0.2 = mostly deterministic).
-fn default_temperature() -> f32 {
-    0.2
+pub(crate) fn default_temperature() -> f32 {
+    DEFAULT_TEMPERATURE
 }
 
 /// Default maximum tokens per response.
-fn default_max_tokens() -> u32 {
-    2000
+pub(crate) fn default_max_tokens() -> u32 {
+    DEFAULT_MAX_TOKENS
 }
+
+/// Default temperature constant (public for external test harnesses).
+pub const DEFAULT_TEMPERATURE: f32 = 0.2;
+/// Default maximum tokens constant (public for external test harnesses).
+pub const DEFAULT_MAX_TOKENS: u32 = 2000;
 
 /// The optional assistant configuration.
 ///

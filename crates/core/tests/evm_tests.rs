@@ -56,6 +56,7 @@ fn evm_metrics_no_baseline_zero_pv_ev() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 0); // planned_fraction = 0
 
@@ -105,6 +106,7 @@ fn evm_metrics_cpi_undefined_ac_zero() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 5000);
 
@@ -150,6 +152,7 @@ fn evm_metrics_tcpi_none_when_bac_equals_ac() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 8000);
 
@@ -192,6 +195,7 @@ fn evm_metrics_over_budget_positive_vac() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 5000);
 
@@ -241,6 +245,7 @@ fn evm_metrics_under_budget_negative_vac() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 5000);
 
@@ -286,6 +291,7 @@ fn evm_metrics_serde_roundtrip() {
         promised: false,
         delay_reason: None,
         location: None,
+        remaining_duration: None,
     };
     let metrics = EvmMetrics::for_activity(&activity, 6000);
 
@@ -328,6 +334,7 @@ fn evm_metrics_project_level_aggregation() {
             promised: false,
             delay_reason: None,
             location: None,
+            remaining_duration: None,
         },
         Activity {
             id: ActivityId(2),
@@ -357,6 +364,7 @@ fn evm_metrics_project_level_aggregation() {
             promised: false,
             delay_reason: None,
             location: None,
+            remaining_duration: None,
         },
     ];
     let planned_fraction = 5000; // project at 50% planned
