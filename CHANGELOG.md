@@ -13,6 +13,18 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [0.30.0] - 2026-12-20
+
+### Added
+- **Documentation gate (Gate 10)**: `docs/scheduling-method.md` - forward/backward pass, link types, calendars, float, critical path vs driving chain, constraints and non-goals, each rule naming the engine test that pins it; `docs/file-format.md` - schema version table (v1..v13) with CI drift check, per-format preserved/lossy fields and round-trip guarantees.
+- Doc drift test (`crates/persistence/tests/doc_drift.rs`) binding both documents to the implementation.
+
+### Changed
+- README, ROADMAP, gap analysis and next-steps refreshed to match shipped state.
+
+### Fixed
+- Corrupted match block in `crates/interchange/src/json.rs` repaired with rustfmt sweep and a missing recovery round-trip test (PR #254).
+
 ## [0.29.0] — 2026-12-19
 
 ### Added
