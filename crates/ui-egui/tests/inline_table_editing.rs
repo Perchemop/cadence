@@ -64,30 +64,36 @@ fn type_text(harness: &mut egui_kittest::Harness<'_>, text: &str) {
         .get_all_by_role(Role::TextInput)
         .find(|node| node.is_focused())
         .expect("a focused text input while editing");
+    // The editor opens prefilled with the cell value: select all so the
+    // typed text replaces it, matching how a user overwrites a cell.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.step();
     input.type_text(text);
     harness.step();
 }
 
-/// Double-click the first GridCell whose label matches; returns false if none.
-/// kittest 0.35 has no Harness::double_click; two quick primary clicks on the
-/// node achieve the same interaction. The node is dropped before stepping so
-/// the harness borrow is free again.
-fn activate_first_cell<F>(harness: &mut egui_kittest::Harness<'_>, matches: F) -> bool
-where
-    F: Fn(&str) -> bool,
-{
-    let cell = harness.get_all_by_role(Role::GridCell).find(|n| {
-        n.accesskit_node()
-            .label()
-            .is_some_and(|l| matches(l.as_str()))
-    });
-    let Some(cell) = cell else {
-        return false;
-    };
-    cell.click();
-    cell.click();
-    harness.step();
-    true
+/// Open the first cell (row 0) of `column` for inline editing via the public
+/// test seam, then step the harness so the editor renders focused. Returns
+/// true if the editor is open.
+fn activate_first_cell(
+    app: &std::rc::Rc<std::cell::RefCell<CadenceApp>>,
+    harness: &mut egui_kittest::Harness<'_>,
+    column: SortKey,
+) -> bool {
+    app.borrow_mut().start_table_edit_for_tests(0, column);
+    // egui applies focus requests at the end of the pass that renders the
+    // editor, so the focused flag only shows up in the a11y tree one pass
+    // later. Step a few times until the editor reports focus.
+    for _ in 0..4 {
+        harness.step();
+        if harness
+            .get_all_by_role(Role::TextInput)
+            .any(|node| node.is_focused())
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Press a key.
@@ -114,13 +120,9 @@ fn inline_edit_name_valid() {
     // Find the first activity name cell (row 0, Name column)
     // Click to start editing
     // Note: The table rows are 0-indexed in the sorted view
-    let activated = activate_first_cell(&mut harness, |l| {
-        l == "Survey" || l == "Build" || l == "Finish"
-    });
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Name);
 
     assert!(activated, "Should find name cells");
-
-    // Double-click the first name cell to edit
 
     // Verify we're in edit mode
     assert!(is_editing_cell(&app.borrow(), 0, SortKey::Name));
@@ -142,9 +144,7 @@ fn inline_edit_name_escape_cancels() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| {
-        l == "Survey" || l == "Build" || l == "Finish"
-    });
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Name);
 
     assert!(activated, "expected an editable name cell");
 
@@ -169,7 +169,7 @@ fn inline_edit_duration_valid() {
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
     // Find duration cells (showing "2", "3", "1")
-    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Duration);
 
     assert!(activated, "Should find duration cells");
 
@@ -193,7 +193,7 @@ fn inline_edit_duration_invalid_zero() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Duration);
 
     assert!(activated, "expected an editable duration cell");
 
@@ -216,7 +216,7 @@ fn inline_edit_duration_invalid_format() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Duration);
 
     assert!(activated, "expected an editable duration cell");
 
@@ -237,7 +237,7 @@ fn inline_edit_duration_escape_cancels() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Duration);
 
     assert!(activated, "expected an editable duration cell");
 
@@ -257,7 +257,7 @@ fn inline_edit_start_date_valid() {
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
     // Find Start column cells (may be empty or have dates)
-    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Start);
 
     assert!(activated, "expected an editable start cell");
 
@@ -276,7 +276,7 @@ fn inline_edit_start_date_invalid_format() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Start);
 
     assert!(activated, "expected an editable start cell");
 
@@ -297,7 +297,7 @@ fn inline_edit_start_date_empty_allowed() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Start);
 
     assert!(activated, "expected an editable start cell");
 
@@ -316,7 +316,7 @@ fn inline_edit_finish_date_valid() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Finish);
 
     assert!(activated, "expected an editable finish cell");
 
@@ -334,7 +334,7 @@ fn inline_edit_finish_date_invalid_format() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.is_empty() || l.contains("-"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Finish);
 
     assert!(activated, "expected an editable finish cell");
 
@@ -355,7 +355,7 @@ fn inline_edit_progress_valid() {
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
     // Find progress cells (showing "0%")
-    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Progress);
 
     if activated {
         assert!(is_editing_cell(&app.borrow(), 0, SortKey::Progress));
@@ -376,7 +376,7 @@ fn inline_edit_progress_invalid_over_100() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Progress);
 
     if activated {
         type_text(&mut harness, "150");
@@ -396,7 +396,7 @@ fn inline_edit_progress_invalid_negative() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Progress);
 
     if activated {
         type_text(&mut harness, "-10");
@@ -416,7 +416,7 @@ fn inline_edit_progress_invalid_format() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Progress);
 
     if activated {
         type_text(&mut harness, "abc");
@@ -436,7 +436,7 @@ fn inline_edit_progress_escape_cancels() {
     let app = build_app();
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
-    let activated = activate_first_cell(&mut harness, |l| l.contains("%"));
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Progress);
 
     if activated {
         type_text(&mut harness, "75");
@@ -456,9 +456,7 @@ fn inline_edit_tab_navigation() {
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
     // Find first editable cell (Name column)
-    let activated = activate_first_cell(&mut harness, |l| {
-        l == "Survey" || l == "Build" || l == "Finish"
-    });
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Name);
 
     if activated {
         assert!(is_editing_cell(&app.borrow(), 0, SortKey::Name));
@@ -482,7 +480,7 @@ fn inline_edit_shift_tab_navigation() {
     let mut harness = build_harness(&app, ThemeVariant::Light);
 
     // Find Duration cell (second editable column)
-    let activated = activate_first_cell(&mut harness, |l| l == "2" || l == "3" || l == "1");
+    let activated = activate_first_cell(&app, &mut harness, SortKey::Duration);
 
     if activated {
         assert!(is_editing_cell(&app.borrow(), 0, SortKey::Duration));

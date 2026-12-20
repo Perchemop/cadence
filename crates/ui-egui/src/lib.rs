@@ -890,6 +890,42 @@ impl CadenceApp {
         self.select_resource(id);
     }
 
+    /// Open a table cell for inline editing programmatically, prefilling the
+    /// buffer with the cell's current value. Public seam for headless tests:
+    /// kittest cannot reliably deliver the double-click that opens a cell
+    /// editor, so tests open the editor here and then drive the editing
+    /// session itself (typing, commit keys) through real widget events.
+    pub fn start_table_edit_for_tests(&mut self, row: usize, column: SortKey) {
+        self.refresh_sorted();
+        self.table_editing_cell = Some((row, column));
+        self.table_edit_validation = None;
+        if let Some(activity) = self.sorted_cache.get(row) {
+            self.table_edit_buffer = match column {
+                SortKey::Name => activity.name.clone(),
+                SortKey::Duration => activity.original_duration.to_string(),
+                SortKey::RemainingDuration => activity
+                    .remaining_duration
+                    .map(|d| d.to_string())
+                    .unwrap_or_default(),
+                SortKey::Start => activity
+                    .actual_start
+                    .map(|d| d.to_string())
+                    .unwrap_or_default(),
+                SortKey::Finish => activity
+                    .actual_finish
+                    .map(|d| d.to_string())
+                    .unwrap_or_default(),
+                SortKey::Progress => activity
+                    .percent_complete
+                    .map(|p| (p / 100).to_string())
+                    .unwrap_or_else(|| "0".to_string()),
+                _ => String::new(),
+            };
+        } else {
+            self.table_editing_cell = None;
+        }
+    }
+
     pub fn set_view_mode(&mut self, mode: ViewMode) {
         self.view_mode = mode;
     }
@@ -1433,9 +1469,11 @@ impl CadenceApp {
                 }
             }
         } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            // Escape cancels without committing: returning false lets the
+            // per-column caller restore the buffer to the original value.
             self.table_editing_cell = None;
             self.table_edit_validation = None;
-            true
+            false
         } else {
             false
         }
@@ -4914,13 +4952,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Name));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -5002,13 +5041,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Duration));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -5061,13 +5101,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::RemainingDuration));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -5127,13 +5168,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Start));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -5204,13 +5246,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Finish));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -5281,13 +5324,14 @@ impl CadenceApp {
                                                     let is_editing = self.table_editing_cell
                                                         == Some((index, SortKey::Progress));
                                                     if is_editing {
-                                                        let _response = ui.add_sized(
+                                                        let response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::TextEdit::singleline(
                                                                 &mut self.table_edit_buffer,
                                                             )
                                                             .desired_width(widths[col]),
                                                         );
+                                                        response.request_focus();
                                                         // Show validation error if any
                                                         if let Some(ref error) = self.table_edit_validation {
                                                             ui.colored_label(ui.visuals().error_fg_color, error);
