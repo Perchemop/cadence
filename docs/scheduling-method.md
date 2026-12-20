@@ -8,6 +8,14 @@ to know exactly what the engine does before they trust a programme.
 rule changes, the test must change with it. Tests live in the `#[cfg(test)]`
 module at the end of `crates/core/src/engine.rs` unless noted otherwise.
 
+The rules are also exercised end to end by the known-schedule worked examples
+in `crates/core/tests/known_schedules.rs` (v0.31.0, gate 2): three
+hand-checked reference programmes — a two-chain CPM network with an SS+lag,
+an FF link and a lead; a constraint programme with an SNLT milestone and an
+FNET finish; and a calendar-exception programme with two holidays. Every
+expected date and float value there carries a step-by-step hand-computation
+comment, and the examples are named below wherever they pin a rule.
+
 ## What the engine is
 
 The engine is a pure function, `schedule(project) -> Result<Schedule,
@@ -48,6 +56,10 @@ An empty project schedules trivially to its start date
 - The project start date is normalised forward to the next working day when it
   falls on a weekend (`project_start_on_weekend_moves_to_next_working_day`).
 - Project holidays shift work out (`holidays_are_respected_by_the_engine`).
+- The worked examples assert these conventions against hand-checked calendar
+  dates: inclusive durations, the next-working-day FS start and the critical
+  set in `aace_style_two_chain_cpm_with_ss_ff_and_lead`; holiday shifts with
+  calendar dates in `calendar_exceptions_push_work_across_two_holidays`.
 
 ## Forward pass
 
@@ -72,6 +84,11 @@ working day after the predecessor finishes". Each bound is pinned by a test:
 - SF: `sf_link_uses_predecessor_start`
 - Negative lag as a lead: `negative_lag_becomes_a_lead`
 
+The worked example `aace_style_two_chain_cpm_with_ss_ff_and_lead` combines
+SS+lag, FS+lead and FF+lag in one six-activity network and asserts the
+hand-computed early and late dates of every activity, so the link arithmetic
+rules are pinned together against calendar dates.
+
 When the lower bounds would be violated by an explicit constraint (below), the
 constraint wins where it is a pin, and the forward result is the maximum of
 network and constraint dates.
@@ -92,6 +109,10 @@ network and constraint dates.
   (`activity_calendar_can_start_before_default_calendar_origin`).
 - Calendar arithmetic saturates rather than panicking at extreme dates
   (`resource_analysis_survives_the_maximum_date`).
+- The calendar-exception worked example
+  `calendar_exceptions_push_work_across_two_holidays`
+  (`crates/core/tests/known_schedules.rs`) walks a two-holiday week day by
+  day and asserts the expected calendar dates.
 
 ## Backward pass, total float, free float
 
@@ -108,6 +129,10 @@ calendar for cross-calendar links.
 - The link-aware slack uses the same link arithmetic as the forward pass
   (FS subtracts the extra `+ 1`), so free float never promises a delay the
   network would not allow (`total_and_free_float_are_computed`).
+- The worked example `aace_style_two_chain_cpm_with_ss_ff_and_lead` asserts
+  hand-computed total and free float for all six activities of a network that
+  mixes SS+lag, FF and a lead, including the distinct total-versus-free-float
+  case on the SS-fed chain (`crates/core/tests/known_schedules.rs`).
 
 ## Critical path and the driving chain
 
@@ -172,6 +197,13 @@ D29):
   `must_start_on_a_weekend_rounds_forward_in_both_passes`.
 - MFO on a weekend rounds backward in both passes:
   `must_finish_on_a_weekend_rounds_back_in_both_passes`.
+
+The worked example `snlt_milestone_and_fnet_finish_override_the_passes`
+(`crates/core/tests/known_schedules.rs`) pins the D10 rounding on both bound
+kinds at once: an SNLT milestone whose Saturday bound rounds backward to the
+previous working day, and an FNET finish whose Saturday bound rounds forward
+to the next working day, with hand-computed early and late dates showing the
+constraints overriding the forward pass and reshaping float.
 
 **ALAP never delays anything else.** Precedence wins over the ALAP
 preference:
