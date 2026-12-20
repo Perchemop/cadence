@@ -52,15 +52,6 @@ fn build_harness(
     harness
 }
 
-/// Click (activate) a cell to start editing - double click or Enter.
-fn activate_cell_edit(harness: &mut egui_kittest::Harness<'_>, cell: &egui_kittest::Node<'_>) {
-    // Double click to enter edit mode. kittest 0.35 has no Harness::double_click;
-    // two quick primary clicks on the node achieve the same interaction.
-    cell.click();
-    cell.click();
-    harness.step();
-}
-
 /// Get the inline-edit buffer from the app state.
 fn get_edit_buffer(app: &CadenceApp) -> String {
     app.edit_buffer()
