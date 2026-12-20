@@ -13,6 +13,15 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [0.31.0] - 2026-12-20
+
+### Added
+- **Scheduling correctness: known-schedule worked examples (Gate 2)**: `crates/core/tests/known_schedules.rs` - three hand-checked reference programmes, every expected value derived in comments so the arithmetic is reviewable without running code: (1) an AACE-style 6-activity CPM network with one SS+lag link, one FF link and one negative-lag lead, asserting early/late dates, total and free float for every activity and naming the critical path; (2) a constraint programme where an SNLT milestone and an FNET finish override the forward pass, pinning the D10/D29 rounding rules; (3) a calendar-exception programme with a 5-day week and two holidays, durations in working days.
+- `docs/scheduling-method.md` rules now pin the worked example that demonstrates them (same pattern as the v0.30.0 engine-test pinning).
+
+### Changed
+- Gate 2 closed in ROADMAP, gap analysis and next-steps.
+
 ## [0.30.0] - 2026-12-20
 
 ### Added
