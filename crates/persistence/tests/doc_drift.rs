@@ -25,7 +25,8 @@ fn documented_schema_version(doc: &str) -> Option<String> {
     let tail = &rest[start..];
     let end = tail.find('.')?;
     let value = tail[..end].trim();
-    (!value.is_empty() && value.chars().all(|c| c.is_ascii_digit())).then(|| value.to_string())
+    (!value.is_empty() && value.chars().all(|c| c.is_ascii_digit()))
+        .then(|| value.to_string())
 }
 
 #[test]
