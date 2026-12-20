@@ -64,11 +64,9 @@ fn add_relationship(
     ));
 }
 
-/// Assert the full CPM record for one activity: early dates, late dates,
-/// total float, free float and the critical flag.
-fn assert_activity(
-    schedule: &Schedule,
-    id: ActivityId,
+/// The full CPM record expected for one activity: early dates, late
+/// dates, total float, free float and the critical flag.
+struct Expected {
     early_start: Date,
     early_finish: Date,
     late_start: Date,
@@ -76,10 +74,22 @@ fn assert_activity(
     total_float: i64,
     free_float: i64,
     critical: bool,
-) {
+}
+
+/// Assert the full CPM record for one activity against `expected`.
+fn assert_activity(schedule: &Schedule, id: ActivityId, expected: &Expected) {
     let activity = schedule
         .activity(id)
         .unwrap_or_else(|| panic!("activity {id:?} is scheduled"));
+    let Expected {
+        early_start,
+        early_finish,
+        late_start,
+        late_finish,
+        total_float,
+        free_float,
+        critical,
+    } = *expected;
     assert_eq!(activity.early_start, early_start, "early start of {id:?}");
     assert_eq!(
         activity.early_finish, early_finish,
@@ -199,32 +209,94 @@ fn aace_style_two_chain_cpm_with_ss_ff_and_lead() {
     // A: wd1 -> wd3; late wd1 -> wd3; float 0.
     // Free float: FS(A->C,-1) leaves wd(EF_A=wd3, ES_C=wd3) - 0 = 0;
     // SS(A->B,+1) leaves wd(ES_A=wd1, ES_B=wd2) - 1 = 0.
-    assert_activity(&schedule, a, jan(5), jan(7), jan(5), jan(7), 0, 0, true);
+    assert_activity(
+        &schedule,
+        a,
+        &Expected {
+            early_start: jan(5),
+            early_finish: jan(7),
+            late_start: jan(5),
+            late_finish: jan(7),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // B: wd2 -> wd3; late wd4 -> wd5; total float wd(Jan6, Jan8) = 2.
     // Free float: FS(B->D,+1) leaves wd(EF_B=wd3, ES_D=wd5) - 2 = 0, so B
     // can slip two days in total but any slip pushes D's early dates.
-    assert_activity(&schedule, b, jan(6), jan(7), jan(8), jan(9), 2, 0, false);
+    assert_activity(
+        &schedule,
+        b,
+        &Expected {
+            early_start: jan(6),
+            early_finish: jan(7),
+            late_start: jan(8),
+            late_finish: jan(9),
+            total_float: 2,
+            free_float: 0,
+            critical: false,
+        },
+    );
     // C: wd3 -> wd6; late wd3 -> wd6; float 0.
     // Free float: FS(C->E,+1) leaves wd(EF_C=wd6, ES_E=wd8) - 2 = 0;
     // FF(C->F,+3) leaves wd(EF_C=wd6, EF_F=wd9) - 3 = 0.
-    assert_activity(&schedule, c, jan(7), jan(12), jan(7), jan(12), 0, 0, true);
+    assert_activity(
+        &schedule,
+        c,
+        &Expected {
+            early_start: jan(7),
+            early_finish: jan(12),
+            late_start: jan(7),
+            late_finish: jan(12),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // D: wd5 -> wd6; late wd7 -> wd8; total float wd(Jan9, Jan13) = 2.
     // Free float: FS(D->F,0) leaves wd(EF_D=wd6, ES_F=wd8) - 1 = 1.
-    assert_activity(&schedule, d, jan(9), jan(12), jan(13), jan(14), 2, 1, false);
+    assert_activity(
+        &schedule,
+        d,
+        &Expected {
+            early_start: jan(9),
+            early_finish: jan(12),
+            late_start: jan(13),
+            late_finish: jan(14),
+            total_float: 2,
+            free_float: 1,
+            critical: false,
+        },
+    );
     // E: wd8 -> wd10; late wd8 -> wd10; float 0; terminal so free = total.
-    assert_activity(&schedule, e, jan(14), jan(16), jan(14), jan(16), 0, 0, true);
+    assert_activity(
+        &schedule,
+        e,
+        &Expected {
+            early_start: jan(14),
+            early_finish: jan(16),
+            late_start: jan(14),
+            late_finish: jan(16),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // F: wd8 -> wd9; late wd9 -> wd10; total float wd(Jan14, Jan15) = 1;
     // terminal so free float equals total float.
     assert_activity(
         &schedule,
         f,
-        jan(14),
-        jan(15),
-        jan(15),
-        jan(16),
-        1,
-        1,
-        false,
+        &Expected {
+            early_start: jan(14),
+            early_finish: jan(15),
+            late_start: jan(15),
+            late_finish: jan(16),
+            total_float: 1,
+            free_float: 1,
+            critical: false,
+        },
     );
 
     assert_eq!(schedule.critical_path, vec![a, c, e]);
@@ -301,33 +373,95 @@ fn snlt_milestone_and_fnet_finish_override_the_passes() {
     assert_eq!(schedule.project_finish, jan(19));
 
     // A: wd1 -> wd3; late wd2 -> wd4; total float 1 (was 0 in example 1).
-    assert_activity(&schedule, a, jan(5), jan(7), jan(6), jan(8), 1, 0, false);
+    assert_activity(
+        &schedule,
+        a,
+        &Expected {
+            early_start: jan(5),
+            early_finish: jan(7),
+            late_start: jan(6),
+            late_finish: jan(8),
+            total_float: 1,
+            free_float: 0,
+            critical: false,
+        },
+    );
     // B: wd2 -> wd3; late wd5 -> wd6; total float 3 (was 2).
-    assert_activity(&schedule, b, jan(6), jan(7), jan(9), jan(12), 3, 0, false);
+    assert_activity(
+        &schedule,
+        b,
+        &Expected {
+            early_start: jan(6),
+            early_finish: jan(7),
+            late_start: jan(9),
+            late_finish: jan(12),
+            total_float: 3,
+            free_float: 0,
+            critical: false,
+        },
+    );
     // C: wd3 -> wd6; late wd4 -> wd7 (LF = min(LS_E - 2 = wd7, LF_F - 3
     // = wd8) = wd7 = Jan 13); total float 1 (was 0: the FNET on E pushed
     // C's late dates one working day later).
-    assert_activity(&schedule, c, jan(7), jan(12), jan(8), jan(13), 1, 0, false);
+    assert_activity(
+        &schedule,
+        c,
+        &Expected {
+            early_start: jan(7),
+            early_finish: jan(12),
+            late_start: jan(8),
+            late_finish: jan(13),
+            total_float: 1,
+            free_float: 0,
+            critical: false,
+        },
+    );
     // D: wd5 -> wd6; late wd8 -> wd9; total float 3 (was 2).
-    assert_activity(&schedule, d, jan(9), jan(12), jan(14), jan(15), 3, 1, false);
+    assert_activity(
+        &schedule,
+        d,
+        &Expected {
+            early_start: jan(9),
+            early_finish: jan(12),
+            late_start: jan(14),
+            late_finish: jan(15),
+            total_float: 3,
+            free_float: 1,
+            critical: false,
+        },
+    );
     // E: the FNET(Jan 17) rounds forward to wd11, so E starts Jan 15 and
     // finishes Jan 19; late dates coincide; float 0. The scheduled dates
     // (ASAP reporting) show the override directly.
     let e_result = schedule.activity(e).expect("E is scheduled");
     assert_eq!(e_result.scheduled_start, jan(15));
     assert_eq!(e_result.scheduled_finish, jan(19));
-    assert_activity(&schedule, e, jan(15), jan(19), jan(15), jan(19), 0, 0, true);
+    assert_activity(
+        &schedule,
+        e,
+        &Expected {
+            early_start: jan(15),
+            early_finish: jan(19),
+            late_start: jan(15),
+            late_finish: jan(19),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // F: wd8 -> wd9; late wd10 -> wd11; total float 2 (was 1).
     assert_activity(
         &schedule,
         f,
-        jan(14),
-        jan(15),
-        jan(16),
-        jan(19),
-        2,
-        2,
-        false,
+        &Expected {
+            early_start: jan(14),
+            early_finish: jan(15),
+            late_start: jan(16),
+            late_finish: jan(19),
+            total_float: 2,
+            free_float: 2,
+            critical: false,
+        },
     );
     // G: the milestone sits at the origin; SNLT(Jan 10) rounds backward to
     // Jan 9 and caps the late dates, leaving 4 days of float. The scheduled
@@ -335,7 +469,19 @@ fn snlt_milestone_and_fnet_finish_override_the_passes() {
     let g_result = schedule.activity(g).expect("G is scheduled");
     assert_eq!(g_result.scheduled_start, jan(5));
     assert_eq!(g_result.scheduled_finish, jan(5));
-    assert_activity(&schedule, g, jan(5), jan(5), jan(9), jan(9), 4, 4, false);
+    assert_activity(
+        &schedule,
+        g,
+        &Expected {
+            early_start: jan(5),
+            early_finish: jan(5),
+            late_start: jan(9),
+            late_finish: jan(9),
+            total_float: 4,
+            free_float: 4,
+            critical: false,
+        },
+    );
 
     assert_eq!(schedule.critical_path, vec![e]);
 }
@@ -420,12 +566,48 @@ fn calendar_exceptions_push_work_across_two_holidays() {
     assert_eq!(schedule.project_finish, jan(15));
 
     // A: wd1 -> wd2 (Jan 5 -> Jan 6); the holidays start the next day.
-    assert_activity(&schedule, a, jan(5), jan(6), jan(5), jan(6), 0, 0, true);
+    assert_activity(
+        &schedule,
+        a,
+        &Expected {
+            early_start: jan(5),
+            early_finish: jan(6),
+            late_start: jan(5),
+            late_finish: jan(6),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // B: starts Jan 9, the first working day after the holiday block, and
     // runs 3 working days: Jan 9, Jan 12, Jan 13.
-    assert_activity(&schedule, b, jan(9), jan(13), jan(9), jan(13), 0, 0, true);
+    assert_activity(
+        &schedule,
+        b,
+        &Expected {
+            early_start: jan(9),
+            early_finish: jan(13),
+            late_start: jan(9),
+            late_finish: jan(13),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
     // C: Jan 14 -> Jan 15, two clean working days after B.
-    assert_activity(&schedule, c, jan(14), jan(15), jan(14), jan(15), 0, 0, true);
+    assert_activity(
+        &schedule,
+        c,
+        &Expected {
+            early_start: jan(14),
+            early_finish: jan(15),
+            late_start: jan(14),
+            late_finish: jan(15),
+            total_float: 0,
+            free_float: 0,
+            critical: true,
+        },
+    );
 
     assert_eq!(schedule.critical_path, vec![a, b, c]);
 }
