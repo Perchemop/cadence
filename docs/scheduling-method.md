@@ -253,6 +253,35 @@ minimum starts behave like a SNET that is never violated: they raise the
 forward pass and leave the backward pass on the real schedule (documented on
 `schedule_with_minimum_starts` in `crates/core/src/engine.rs`).
 
+## Earned value
+
+Earned-value analysis is a separate analysis from the schedule:
+`evm_metrics(project, baseline, status_date)` reads recorded actuals against a
+captured baseline at the status date and returns PV/EV/AC plus the derived
+indices. The schedule itself forecasts nothing (see the non-goals below).
+
+The reconciled worked example lives in `crates/core/tests/known_evm.rs`
+(v0.32.0, gate 4): a cost-loaded four-activity programme with a captured
+baseline and real progress at a mid-programme status date, reconciling
+BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC for the whole programme against hand-computed numbers. Three tests pin the rules:
+
+- `cost_loaded_programme_reconciles_against_hand_computation` — every metric
+  reconciles against hand computation. PV is prorated against the baseline
+  calendar in working days, EV = BAC x percent_complete, EAC = BAC / CPI
+  (with a BAC fallback), TCPI = (BAC - EV) / (BAC - AC), VAC = BAC - EAC.
+- `cost_loaded_programme_baseline_pv_matches_per_activity_proration` —
+  per-activity planned value is prorated against the baseline calendar: each
+  activity accrues only its share of working days elapsed since its own
+  baseline start, and PV reaches the full BAC once the baseline has fully
+  elapsed.
+- `zero_cost_and_complete_activity_pin_none_conventions` — the
+  zero-denominator conventions: CPI is None when AC = 0 and SPI is None when
+  PV = 0; EAC falls back to BAC rather than dividing by an undefined CPI.
+
+Every asserted metric carries a step-by-step hand-computation comment beside
+its assertion, mirroring the known-schedule pattern. Spec:
+[`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
+
 ## What the engine does not do (non-goals)
 
 - **No resource leveling in the schedule.** `schedule()` never delays an

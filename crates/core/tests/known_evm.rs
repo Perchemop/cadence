@@ -240,7 +240,13 @@ fn zero_cost_and_complete_activity_pin_none_conventions() {
     // CPI/SPI as None (zero denominators) and EAC falls back to BAC.
     let zero_cost = activity(10, "E", 0, 0, 0, 0);
     let e_metrics = EvmMetrics::for_activity(&zero_cost, 0);
-    assert_eq!(e_metrics.cost_performance_index, None, "AC == 0 -> CPI None");
-    assert_eq!(e_metrics.schedule_performance_index, None, "PV == 0 -> SPI None");
+    assert_eq!(
+        e_metrics.cost_performance_index, None,
+        "AC == 0 -> CPI None"
+    );
+    assert_eq!(
+        e_metrics.schedule_performance_index, None,
+        "PV == 0 -> SPI None"
+    );
     assert_eq!(e_metrics.estimate_at_completion, Some(0.0));
 }
