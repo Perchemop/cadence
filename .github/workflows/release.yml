@@ -251,7 +251,7 @@ jobs:
           # --- Content from CHANGELOG.md (single source of truth per §6.4) ---
           printf '## Added / Changed / Fixed\n\n' >> "$BODY"
           awk -v ver="$VER" '
-            $0 ~ ("^## \[" ver "\]") { inblock=1; next }
+            $0 ~ ("^## \\[" ver "\\]") { inblock=1; next }
             inblock && /^## \[/ { inblock=0 }
             inblock { print }
           ' CHANGELOG.md | sed -e 's/^### /## /' >> "$BODY"
