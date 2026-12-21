@@ -78,9 +78,15 @@ fn activity(id: u64, name: &str, duration: u32, bac: i64, ac: i64, percent: i64)
 fn cost_loaded_programme() -> (Project, Baseline) {
     let mut project = Project::new();
     project.origin = Some(origin());
-    project.activities.push(activity(1, "A", 5, 50_000, 50_000, 10_000));
-    project.activities.push(activity(2, "B", 10, 80_000, 48_000, 6_000));
-    project.activities.push(activity(3, "C", 10, 70_000, 21_000, 3_000));
+    project
+        .activities
+        .push(activity(1, "A", 5, 50_000, 50_000, 10_000));
+    project
+        .activities
+        .push(activity(2, "B", 10, 80_000, 48_000, 6_000));
+    project
+        .activities
+        .push(activity(3, "C", 10, 70_000, 21_000, 3_000));
     project.activities.push(activity(4, "D", 5, 40_000, 0, 0));
     project.relationships.push(Relationship::new(
         RelationshipId(1),
@@ -104,13 +110,7 @@ fn cost_loaded_programme() -> (Project, Baseline) {
         0,
     ));
     let schedule = schedule(&project).expect("programme schedules");
-    let baseline = capture_baseline(
-        &project,
-        &schedule,
-        BaselineId(1),
-        "Baseline 1",
-        origin(),
-    );
+    let baseline = capture_baseline(&project, &schedule, BaselineId(1), "Baseline 1", origin());
     (project, baseline)
 }
 
