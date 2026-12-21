@@ -192,7 +192,9 @@ fn zero_cost_and_complete_activity_pin_none_conventions() {
     let mut project = Project::new();
     project.origin = Some(origin());
     project.activities.push(activity(10, "E", 0, 0, 0, 0));
-    project.activities.push(activity(11, "F", 3, 30_000, 30_000, 10_000));
+    project
+        .activities
+        .push(activity(11, "F", 3, 30_000, 30_000, 10_000));
     let schedule = schedule(&project).expect("programme schedules");
     let baseline = capture_baseline(&project, &schedule, BaselineId(1), "B1", origin());
 
@@ -230,7 +232,13 @@ fn zero_cost_and_complete_activity_pin_none_conventions() {
     // Per-activity None conventions, checked directly on E:
     let zero_cost = activity(10, "E", 0, 0, 0, 0);
     let e_metrics = cadence_core::model::EvmMetrics::for_activity(&zero_cost, 0);
-    assert_eq!(e_metrics.cost_performance_index, None, "AC == 0 -> CPI None");
-    assert_eq!(e_metrics.schedule_performance_index, None, "PV == 0 -> SPI None");
+    assert_eq!(
+        e_metrics.cost_performance_index, None,
+        "AC == 0 -> CPI None"
+    );
+    assert_eq!(
+        e_metrics.schedule_performance_index, None,
+        "PV == 0 -> SPI None"
+    );
     assert_eq!(e_metrics.estimate_at_completion, Some(0.0));
 }
