@@ -1,4 +1,4 @@
-# Ranked Worklist — Maintained per release (§11); updated 2026-12-18 (post-v0.25.0)
+# Ranked Worklist — Maintained per release (§11); updated 2026-12-21 (post-v0.32.0)
 
 **Frame (D44, 2026-12-16).** The owner decided to finish Cadence as a
 standalone offline construction scheduling application first. Work is
