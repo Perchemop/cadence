@@ -117,9 +117,24 @@ fn cost_loaded_programme() -> (Project, Baseline) {
 fn cost_loaded_programme_reconciles_against_hand_computation() {
     let (project, baseline) = cost_loaded_programme();
 
-    // Status date: Wednesday 21 January 2026.
+    // TEMP DIAGNOSTIC: print the real baseline dates and per-activity PV.
+    for snapshot in &baseline.snapshots {
+        let activity = project.activity(snapshot.activity_id).expect("activity");
+        println!(
+            "DIAG activity {:?} {:?} baseline_start={:?} baseline_finish={:?} duration={} bac={} ac={} pct={}",
+            snapshot.activity_id,
+            activity.name,
+            snapshot.baseline_start,
+            snapshot.baseline_finish,
+            snapshot.baseline_duration,
+            activity.budget_at_completion.unwrap_or(0),
+            activity.actual_cost.unwrap_or(0),
+            activity.percent_complete.unwrap_or(0),
+        );
+    }
     let status = jan(21);
     let metrics = evm_metrics(&project, Some(&baseline), status);
+    println!("DIAG status={status:?} BAC={} PV={} EV={} AC={}", metrics.budget_at_completion, metrics.planned_value, metrics.earned_value, metrics.actual_cost);
 
     // --- Hand computation -------------------------------------------------
     //
