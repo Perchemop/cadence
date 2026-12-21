@@ -51,13 +51,20 @@ network, no account and no AI provider.
 - Baselines are stored as snapshots and the GUI overlays them.
 - **Test exists:** `baseline_snapshots_are_immutable_after_progress_updates` in `crates/core/src/engine.rs:3491` asserts that progress updates cannot mutate stored baselines.
 
-### 4. Resources and earned value — **evidence partial**
+### 4. Resources and earned value — **EVM half closed (v0.32.0), resource curves open**
 
 - EVM metrics (PV, EV, AC, SV, CV, SPI, CPI, EAC, BAC, TCPI, VAC) exist with
   unit tests.
-- **Gap:** no *worked example* reconciling a cost-loaded programme against
-  hand-computed numbers. Resource curves (time-phased usage by resource) are
-  also missing; only a flat usage table ships.
+- **Shipped v0.32.0:** the EVM worked example reconciling a cost-loaded
+  programme against hand-computed numbers
+  (`crates/core/tests/known_evm.rs`) — a four-activity FS chain with a
+  captured baseline and real progress at a mid-programme status date, every
+  metric (BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC) derived in a
+  step-by-step comment, plus the zero-denominator `None` conventions.
+  `docs/scheduling-method.md` names the example that pins each formula. Spec:
+  [`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
+- **Gap:** resource curves (time-phased usage by resource) are still missing;
+  only a flat usage table ships.
 
 ### 5. Interchange trust — **partial, documented loss**
 
@@ -122,6 +129,10 @@ network, no account and no AI provider.
 
 ## Current slice
 
+**v0.32.0 — gate 4 EVM worked example.** Closes the EVM half of gate 4
+(resources and earned value); resource curves remain open. Spec:
+[`docs/specs/v0.32.0-evm-worked-example.spec.md`](docs/specs/v0.32.0-evm-worked-example.spec.md).
+
 **v0.31.0 — gate 2 known-schedule worked examples.** Closes gate 2
 (scheduling correctness). Spec:
 [`docs/specs/v0.31.0-known-schedules.spec.md`](docs/specs/v0.31.0-known-schedules.spec.md).
@@ -151,6 +162,6 @@ Suggested by gate value, not by owner expansion priority:
 3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
 4. Known-schedule worked examples for the CPM engine (gate 2) — **done v0.31.0** (`crates/core/tests/known_schedules.rs`).
 5. Performance budget with a measurement (gate 7).
-6. Resource and EVM worked examples, then resource curves (gate 4).
+6. Resource and EVM worked examples, then resource curves (gate 4) — **EVM half done v0.32.0** (`crates/core/tests/known_evm.rs`); resource curves still open.
 7. Real programme end to end (gate 12), with the manual screen-reader passes
    and the real-machine packaging proofs folded in.
