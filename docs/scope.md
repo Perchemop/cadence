@@ -42,7 +42,7 @@
 Cadence is finished when a planner can build, baseline, update, analyse, exchange
 and report a defensible construction programme **without another application**.
 Not when the planned features exist. The completion gates are in
-[`docs/future-expansion.md`](docs/future-expansion.md) (D44).
+[`docs/future-expansion.md`](future-expansion.md) (D44).
 
 ## Product boundary
 
