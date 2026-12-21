@@ -13,6 +13,15 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [0.32.0] - 2026-12-21
+
+### Added
+- **Earned value: worked example reconciled against hand computation (Gate 4, EVM half)**: `crates/core/tests/known_evm.rs` - three hand-checked programmes, every expected value derived in comments so the arithmetic is reviewable without running code: (1) a cost-loaded four-activity FS chain reconciling BAC, PV, EV, AC, CV, SV, CPI, SPI, EAC, TCPI and VAC against a mid-programme status date, pinning the planned-value proration window (inclusive of the status date), EV = BAC x percent_complete, EAC = BAC/CPI with BAC fallback, TCPI = (BAC-EV)/(BAC-AC) and VAC = BAC - EAC; (2) per-activity baseline PV proration against the baseline calendar; (3) the `None` conventions - CPI `None` when AC is zero, SPI `None` when PV is zero, EAC falling back to BAC.
+- `docs/scheduling-method.md` gains an "Earned value" companion section naming `known_evm.rs` as the reconciled worked example; the existing non-goal wording is intact (the schedule itself still forecasts nothing).
+
+### Changed
+- Gate 4 EVM half closed in ROADMAP, gap analysis and next-steps (resource curves remain open).
+
 ## [0.31.0] - 2026-12-20
 
 ### Added
