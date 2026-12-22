@@ -39,14 +39,14 @@ and report a defensible construction programme **without another application**.
 Not when the planned features exist.
 
 The thirteen completion gates are in
-[`docs/future-expansion.md`](docs/future-expansion.md):
+[`docs/future-expansion.md`](future-expansion.md):
 
 Scheduling correctness, baseline integrity, progress workflow, resources and
 earned value, interchange trust, project integrity, performance, accessibility,
 packaging, documentation, quality, real use, and standalone value.
 
 The gate-by-gate worklist, with the verified gap in each, is in
-[`docs/next-steps.md`](docs/next-steps.md). The gate table with per-gate status
+[`docs/next-steps.md`](next-steps.md). The gate table with per-gate status
 is in [`ROADMAP.md`](../ROADMAP.md).
 
 ## Current slice
@@ -55,7 +55,7 @@ is in [`ROADMAP.md`](../ROADMAP.md).
 workflow gate's most visible gaps: settings that never persist across a
 restart, inline editing on two of six columns, and silent drops of invalid
 edits. Spec:
-[`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](docs/specs/v0.25.0-persistence-inline-edit.spec.md).
+[`docs/specs/v0.25.0-persistence-inline-edit.spec.md`](specs/v0.25.0-persistence-inline-edit.spec.md).
 
 ## Deferred by the 2026-12-16 decision
 
@@ -75,4 +75,4 @@ and everything downstream of it. These wait for the completion gates.
 
 The audits found a strong core and a clear list of what remains. The remaining
 work is sequenced by completion gate, not by feature count. The authoritative
-plan is [`docs/next-steps.md`](docs/next-steps.md).
+plan is [`docs/next-steps.md`](next-steps.md).

@@ -1272,3 +1272,42 @@ The one-time signing setup hit two facts worth recording:
   2. **ponytail** — runs `scripts/ponytail-audit.sh` enforcing budgets: `#[allow(dead_code)]` max 3, `todo!()/unimplemented!()` max 5, zero-tolerance for TODO/FIXME markers and dbg! macros.
 - **Token metrics injection.** The `release_tokens` input is recorded in `docs/tokens.json` via `scripts/token-ledger.py` and included in release notes as `tokens_this_release` and `overall_tokens_since_commencement`.
 - **Dispatch.** To release tag `vX.Y.Z`: `gh workflow run pre-release-gate.yml -f tag=vX.Y.Z -f release_tokens=<count>`; wait for both jobs to pass; then merge and tag.
+
+## D46 — Defensible-programme positioning: competitive analysis and revised expansion order (2026-12-21)
+
+**Owner directive.** A FOSS/low-cost landscape review (ProjectLibre, GanttProject,
+OpenProject, LibrePlan, KeraPlan, Ingantt) found that the generic scheduler
+surface (Gantt, WBS, CPM, calendars, resources, baselines, earned value) is
+already covered by mature free tools. Cadence must not compete there.
+
+**Decision.** Cadence's moat is a *defensible construction programme*: logic,
+baseline, forecast, evidence and delay consequence kept separate and traceable
+in one offline file. The product test for every future slice is: *"If a feature
+only makes Cadence more like Microsoft Project, it is maintenance. If it makes a
+date, delay, variation or progress claim more defensible, it is strategy."*
+
+**Missing table stakes to build (after the core trust gates):** Primavera P6
+XER/PMXML import; .mpp reading or a clear loss report; explainable resource
+levelling; schedule health checks (open ends, hard constraints, negative float,
+missing logic, out-of-sequence progress, float erosion); deterministic/Monte
+Carlo risk ranges (P50/P80); multiple baselines with variance reporting;
+MCP/CLI parity with approval gates; published correctness benchmarks against
+known CPM/calendar/resource/EVM examples.
+
+**Revised expansion order (supersedes the D44 expansion ordering, not its
+standalone-first frame):** (1) finish core trust gates; (2) XER/PMXML import
+and schedule health checks; (3) C1 evidence links; (4) C4 RFI/variation impact
+fragnets and extension-of-time evidence (raised: strongest construction-specific
+moat); (5) C2 location mapping; (6) C5 site diary actuals; (7) C6 procurement
+and delivery risk; (8) resource levelling and risk analysis; (9) C3 lookahead
+snapshots and 4D export; (10) C7 logistics sequencing, C8 tender support, then
+connectors and the Rubric bundle.
+
+**Stop or deprioritise:** generic boards/wiki/chat/portfolio management; AI
+schedule generation without planner-approved logic; estimating/accounting/
+payroll/ERP replacement; real-time multi-user cloud editing; freight
+optimisation inside the core.
+
+**Interchange note.** MSPDI/MPX remain; XER/PMXML import is the top
+interchange gap. Until XER lands, import paths must state their loss clearly
+(gate 5 discipline).

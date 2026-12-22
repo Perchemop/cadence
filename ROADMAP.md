@@ -11,7 +11,7 @@ where CI cannot see it).
 
 ### Current slice
 
-**v0.31.0 — gate 2 known-schedule worked examples.** 🚧 **IN PROGRESS 2026-12-20** — test + docs slice (no production code changes): [`crates/core/tests/known_schedules.rs`](../crates/core/tests/known_schedules.rs) carries three hand-checked reference programmes (AACE-style two-chain CPM with SS+lag, FF and a lead; SNLT milestone + FNET finish pinning the D10 rounding; two-holiday calendar exceptions), every expected value with a step-by-step hand-computation comment. [`docs/scheduling-method.md`](docs/scheduling-method.md) pins each affected rule to the example. Gate bookkeeping: `docs/next-steps.md` gate 2 closed, `docs/gaps.md` scheduling-correctness resolved.
+**v0.32.0 — gate 4 EVM worked example.** ✅ **EVM HALF CLOSED 2026-12-21** (resource curves still open) — test + docs slice (no production code changes): [`crates/core/tests/known_evm.rs`](crates/core/tests/known_evm.rs) reconciles a cost-loaded four-activity FS chain — captured baseline, real progress at a mid-programme status date — against hand computation for BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC for the whole programme, with the per-activity PV proration and the zero-denominator `None` conventions pinned alongside, every expected value with a step-by-step hand-computation comment; [`docs/scheduling-method.md`](docs/scheduling-method.md) names the example that pins each formula. Gate bookkeeping: `docs/next-steps.md` gate 4 EVM half closed (resource curves still open), `docs/gaps.md` resources/earned-value row updated. Spec: [`docs/specs/v0.32.0-evm-worked-example.spec.md`](docs/specs/v0.32.0-evm-worked-example.spec.md). Note: v0.31.0 (gate 2 known-schedule worked examples, `crates/core/tests/known_schedules.rs`) shipped previously; see CHANGELOG.
 
 **v0.30.0 — scheduling-method document and file-format reference (gate 10).** ✅ **DOCS COMPLETE 2026-12-19** — [`docs/scheduling-method.md`](docs/scheduling-method.md), [`docs/file-format.md`](docs/file-format.md); schema-version drift check `doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs`.
 
@@ -457,13 +457,22 @@ block it, not as current scope. Full text:
       v8) and production tracking (the **Production** view, `Ctrl+9`).
       Research:
       [`docs/research/aphex-integration.md`](docs/research/aphex-integration.md).
-- [ ] **Post-gate expansion queue** (owner order, D44): C1 external references
-      and evidence links → C2 location/zone/element mapping → C3 programme
-      visualisation and 4D export → C4 RFI/variation/defect impact → C5 site
-      diary actuals → C6 procurement and delivery risk → C7 steel/crane/logistics
-      sequencing → C8 tender programme support → C9 quote support → C10 freight
-      load planning (separate module) → C11 enterprise connectors → Rubric
-      integration bundle. Selection is by user demand and maintenance capacity,
+- [ ] **Post-gate expansion queue** (owner order, D46, supersedes the D44 ordering):
+      (1) finish the core trust gates; (2) Primavera P6 XER/PMXML import and
+      schedule health checks (open ends, hard constraints, negative float,
+      missing logic, out-of-sequence progress, float erosion); (3) C1 external
+      references and evidence links; (4) C4 RFI/variation/defect impact
+      fragnets and extension-of-time evidence (raised: the strongest
+      construction-specific moat); (5) C2 location/zone/element mapping;
+      (6) C5 site diary actuals; (7) C6 procurement and delivery risk;
+      (8) resource levelling and risk analysis; (9) C3 programme visualisation
+      and 4D export / lookahead snapshots; (10) C7 steel/crane/logistics
+      sequencing, C8 tender programme support, C9 quote support, then C10
+      freight load planning (separate module), C11 enterprise connectors and
+      the Rubric integration bundle. The moat test for every item: *if it only
+      makes Cadence more like Microsoft Project it is maintenance; if it makes
+      a date, delay, variation or progress claim more defensible it is
+      strategy* (D46). Selection is by user demand and maintenance capacity,
       not by that list.
 
 ### Design audit backlog (PR #90, 2026-11-03 — re-verified 2026-11-12)
