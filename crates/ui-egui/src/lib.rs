@@ -6974,10 +6974,11 @@ impl CadenceApp {
                         )
                         .labelled_by(diary_window_label.id);
                     });
-                    ui.label("Note");
+                    let diary_note_label = ui.label("Note");
                     ui.add(
                         egui::TextEdit::multiline(&mut self.diary_content_buffer).desired_rows(3),
-                    );
+                    )
+                    .labelled_by(diary_note_label.id);
                     if ui.button("Add note").clicked() {
                         let date = diary_date;
                         let activity = if self.diary_activity_buffer.trim().is_empty() {
