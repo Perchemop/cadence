@@ -138,6 +138,18 @@ fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::H
         // no *immediate* repaint is requested, which the fixture shell never
         // needs.
         .with_max_steps(8)
+        // egui_kittest 0.38 lays out one bootstrap frame the moment the harness
+        // is built, using the context's current fonts, and now panics on a
+        // missing glyph (silent tofu in egui 0.35). The shell's Phosphor PUA
+        // icon has no glyph in the harness's default faces, so that first frame
+        // would panic before the tests ever run. Install Cadence's bundled
+        // fonts + theme on the harness context before the first pass via
+        // `with_context_setup` (0.35 had no such seam; the fonts went on after
+        // the build, which was harmless when a missing glyph was only tofu).
+        .with_context_setup(move |ctx| {
+            design::install_fonts(ctx);
+            design::apply(ctx, variant);
+        })
         .build_ui(|ui| app.render(ui));
     // Fonts and theme must be on the harness's own context, which the builder
     // has already used for its bootstrap frame; the `run` below re-lays out.

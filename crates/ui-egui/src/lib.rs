@@ -685,6 +685,11 @@ pub struct CadenceApp {
     calendar_weekdays: [bool; 7],
     calendar_holidays_buffer: String,
     gantt_print_path: Option<PathBuf>,
+    /// Screenshot delivered by the egui 0.38 `ScreenshotCallback`, waiting to
+    /// be written to the PDF the user chose. The callback captures a clone of
+    /// this `Arc<Mutex<..>>` and deposits the frame here; the render loop
+    /// drains it. `None` until a capture arrives.
+    gantt_capture: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>,
     crash_log: String,
     crash_notes: String,
     show_crash_dialog: bool,
@@ -1065,6 +1070,7 @@ impl CadenceApp {
             calendar_weekdays: [true, true, true, true, true, false, false],
             calendar_holidays_buffer: String::new(),
             gantt_print_path: None,
+            gantt_capture: std::sync::Arc::new(std::sync::Mutex::new(None)),
             crash_log,
             crash_notes: String::new(),
             show_crash_dialog,
@@ -3587,23 +3593,18 @@ impl CadenceApp {
             }
         }
 
-        // Consume a captured Gantt screenshot, if one was requested, and write
-        // the resulting PDF to the path chosen by the user.
+        // egui 0.38 delivers the screenshot through a `ScreenshotCallback`
+        // instead of a queued `Event::Screenshot`. The callback (installed at
+        // the request site) deposits the captured frame into `gantt_capture`;
+        // drain it here and write the PDF to the path the user chose.
         if let Some(path) = self.gantt_print_path.clone() {
-            let screenshot = ctx.input(|input| {
-                input.events.iter().find_map(|event| {
-                    if let egui::Event::Screenshot { image, .. } = event {
-                        Some(image.clone())
-                    } else {
-                        None
-                    }
-                })
-            });
+            let screenshot = self.gantt_capture.lock().unwrap().take();
             if let Some(image) = screenshot {
-                let width = image.size[0] as u32;
-                let height = image.size[1] as u32;
+                let resolution = image.resolution();
+                let width = resolution[0] as u32;
+                let height = resolution[1] as u32;
                 let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
-                for pixel in &image.pixels {
+                for pixel in image.pixels() {
                     rgb.push(pixel.r());
                     rgb.push(pixel.g());
                     rgb.push(pixel.b());
@@ -3700,9 +3701,16 @@ impl CadenceApp {
                                 .save_file()
                             {
                                 self.gantt_print_path = Some(path);
+                                // egui 0.38: hand the captured frame to a
+                                // ScreenshotCallback that deposits it into
+                                // gantt_capture; the render loop writes the PDF.
+                                let capture = std::sync::Arc::clone(&self.gantt_capture);
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
-                                    egui::UserData::default(),
+                                    egui::ScreenshotCallback::new(move |image| {
+                                        *capture.lock().unwrap() = Some(image);
+                                    }),
                                 ));
+                                ctx.request_repaint();
                             }
                         }
                         ui.separator();
@@ -4879,7 +4887,7 @@ impl CadenceApp {
                                         );
                                         let row_response = ui.interact(
                                             row_rect,
-                                            egui::Id::new(("activity_row", activity.id)),
+                                            egui::Id::unique(("activity_row", activity.id)),
                                             Sense::click(),
                                         );
                                         let row_clicked = row_response.clicked();
@@ -5191,7 +5199,17 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt("activity-start"),
+                                                                .id_salt("activity-start")
+                                                                // egui_extras 0.38 hardcodes a
+                                                                // tear-off-calendar emoji (U+1F4C6)
+                                                                // on the button; Cadence's
+                                                                // Inter + Phosphor stack has no
+                                                                // such glyph and egui 0.38 now
+                                                                // panics on a missing glyph (it
+                                                                // was silent tofu in 0.36). Drop
+                                                                // the icon; the button already
+                                                                // shows the date.
+                                                                .show_icon(false),
                                                             )
                                                             .changed()
                                                         {
@@ -5269,7 +5287,13 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt("activity-finish"),
+                                                                .id_salt("activity-finish")
+                                                                // See the `activity-start`
+                                                                // picker: suppress the emoji
+                                                                // calendar icon egui_extras 0.38
+                                                                // draws, which is not in Cadence's
+                                                                // font stack.
+                                                                .show_icon(false),
                                                             )
                                                             .changed()
                                                         {
@@ -6950,10 +6974,11 @@ impl CadenceApp {
                         )
                         .labelled_by(diary_window_label.id);
                     });
-                    ui.label("Note");
+                    let diary_note_label = ui.label("Note");
                     ui.add(
                         egui::TextEdit::multiline(&mut self.diary_content_buffer).desired_rows(3),
-                    );
+                    )
+                    .labelled_by(diary_note_label.id);
                     if ui.button("Add note").clicked() {
                         let date = diary_date;
                         let activity = if self.diary_activity_buffer.trim().is_empty() {
@@ -8374,7 +8399,7 @@ opening {}?",
         let mut undo_requested = false;
         let mut dismiss_id: Option<String> = None;
 
-        egui::Area::new(egui::Id::new("toast_stack"))
+        egui::Area::new(egui::Id::unique("toast_stack"))
             .anchor(egui::Align2::RIGHT_TOP, egui::Vec2::new(-12.0, 12.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -8518,7 +8543,11 @@ fn date_field(
             .or_else(|| to_jiff(today()))
         {
             if ui
-                .add(DatePickerButton::new(&mut picked).id_salt(label))
+                .add(
+                    DatePickerButton::new(&mut picked)
+                        .id_salt(label)
+                        .show_icon(false),
+                )
                 .labelled_by(label_response.id)
                 .changed()
             {
@@ -9114,9 +9143,8 @@ fn render_gantt(
             Vec2::new(timeline_width, total_height),
             Sense::click_and_drag(),
         );
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, summary.as_str())
-        });
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, summary.as_str()));
         let mut painter = ui.painter_at(rect);
         let clip = ui.clip_rect().intersect(rect);
         painter.set_clip_rect(clip);
@@ -9793,7 +9821,7 @@ fn render_gantt(
                 );
                 let row_response = ui.interact(
                     bar_row,
-                    egui::Id::new(("gantt_row", activity.id)),
+                    egui::Id::unique(("gantt_row", activity.id)),
                     Sense::click(),
                 );
                 if row_response.clicked() && !response.drag_started() {
@@ -10430,6 +10458,17 @@ mod evidence_render_tests {
             // its first glyph, so the previous implicit setting is recorded
             // rather than assumed.
             .with_pixels_per_point(1.0)
+            // egui 0.38 lays out one bootstrap frame the moment the harness is
+            // built, using whatever fonts are on the context. egui_kittest 0.38
+            // also turns a missing glyph into a hard panic (it was silent tofu
+            // before), and the shell's Phosphor PUA icon has no glyph in the
+            // harness's default faces, so that first frame would panic. Install
+            // Cadence's bundled fonts + theme on the context before the first
+            // pass via `with_context_setup` (the documented seam for this).
+            .with_context_setup(move |ctx| {
+                design::install_fonts(ctx);
+                design::apply(ctx, variant);
+            })
             .build_ui(|ui| app.render(ui));
         design::install_fonts(&harness.ctx);
         design::apply(&harness.ctx, variant);
@@ -10601,6 +10640,16 @@ mod evidence_render_tests {
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 400.0))
             .with_pixels_per_point(1.0)
+            // egui 0.38 lays out one bootstrap frame on build and panics on a
+            // missing glyph (see `harness_for`). Install the bundled faces on
+            // the context before that first pass when this probe uses them, so
+            // the bootstrap frame does not render them with the default faces.
+            .with_context_setup(move |ctx| {
+                if bundled_fonts {
+                    design::install_fonts(ctx);
+                    design::apply(ctx, variant);
+                }
+            })
             .build_ui(|ui| {
                 ui.label("Survey Build Finish — the quick brown fox 0123456789");
                 ui.label(egui::RichText::new("Inter 11px body").small());

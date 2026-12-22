@@ -45,6 +45,15 @@ fn build_harness(
     let mut harness = egui_kittest::Harness::builder()
         .with_size(egui::Vec2::new(1200.0, 800.0))
         .with_max_steps(16)
+        // egui_kittest 0.38 lays out one bootstrap frame on build with the
+        // context's current fonts and now panics on a missing glyph (silent
+        // tofu in egui 0.35). The shell's Phosphor PUA icon has no glyph in the
+        // harness's default faces, so install Cadence's fonts + theme before
+        // that first pass via `with_context_setup`.
+        .with_context_setup(move |ctx| {
+            design::install_fonts(ctx);
+            design::apply(ctx, variant);
+        })
         .build_ui(move |ui| render_app.borrow_mut().render(ui));
     design::install_fonts(&harness.ctx);
     design::apply(&harness.ctx, variant);

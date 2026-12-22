@@ -1096,8 +1096,10 @@ pub trait Theme {
         // Links
         v.hyperlink_color = colors.accent;
 
-        // Striped tables
-        v.striped = true;
+        // Striped tables and grids (egui 0.38 moved the old top-level
+        // `Visuals::striped` flag into the per-widget `grid`/`table` styles).
+        v.grid.striped = true;
+        v.table.striped = true;
 
         // Window shadow (level2 elevation)
         let (offset_y, blur, spread, color) = elevation.level2;
