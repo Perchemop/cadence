@@ -10437,6 +10437,17 @@ mod evidence_render_tests {
             // its first glyph, so the previous implicit setting is recorded
             // rather than assumed.
             .with_pixels_per_point(1.0)
+            // egui 0.38 lays out one bootstrap frame the moment the harness is
+            // built, using whatever fonts are on the context. egui_kittest 0.38
+            // also turns a missing glyph into a hard panic (it was silent tofu
+            // before), and the shell's Phosphor PUA icon has no glyph in the
+            // harness's default faces, so that first frame would panic. Install
+            // Cadence's bundled fonts + theme on the context before the first
+            // pass via `with_context_setup` (the documented seam for this).
+            .with_context_setup(move |ctx| {
+                design::install_fonts(ctx);
+                design::apply(ctx, variant);
+            })
             .build_ui(|ui| app.render(ui));
         design::install_fonts(&harness.ctx);
         design::apply(&harness.ctx, variant);
@@ -10608,6 +10619,16 @@ mod evidence_render_tests {
         let mut harness = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 400.0))
             .with_pixels_per_point(1.0)
+            // egui 0.38 lays out one bootstrap frame on build and panics on a
+            // missing glyph (see `harness_for`). Install the bundled faces on
+            // the context before that first pass when this probe uses them, so
+            // the bootstrap frame does not render them with the default faces.
+            .with_context_setup(move |ctx| {
+                if bundled_fonts {
+                    design::install_fonts(ctx);
+                    design::apply(ctx, variant);
+                }
+            })
             .build_ui(|ui| {
                 ui.label("Survey Build Finish — the quick brown fox 0123456789");
                 ui.label(egui::RichText::new("Inter 11px body").small());
