@@ -76,6 +76,46 @@ over-attribution caveat recorded.
 ### Tests
 - Unit tests for `LossReport` construction and `summarize()` output across all four formats.
 
+## [0.28.0] — 2026-12-19
+
+Backfilled 2026-12-21 from git history and the ROADMAP "interchange loss
+reporting" entry (which the ROADMAP labels v0.27.0; no `v0.27.0` tag exists —
+the work shipped under the `v0.28.0` tag).
+
+### Added
+- **Interchange loss reporting at point of use (Gate 5: Interchange Trust)**: MPX,
+  MSPDI, JSON and CSV import functions now return a `LossReport` alongside the
+  parsed `Project`, so callers see exactly what data each source format cannot
+  preserve. The CLI prints the loss summary to stderr on every import.
+- `LossReport` API: `has_losses()`, `LossSummary::empty()`,
+  `LossSummary::flag(name)` and `LossSummary::summary()` for listing.
+
+### Changed
+- Import signatures: `import(&str) -> Result<Project>` becomes
+  `Result<(Project, LossReport)>` across all four formats.
+
+### Tests
+- Unit tests for `LossReport` construction, the empty check, flag detection and
+  summary listing across all four formats.
+
+## [0.24.0] — 2026-12-15
+
+Backfilled 2026-12-21 from git history and the ROADMAP WBS-4 entry (the ROADMAP
+lists this WBS persistence work under v0.23.0; it was tagged `v0.24.0`).
+
+### Added
+- **WBS persistence and UI display**: persistence schema v12 adds the WBS
+  `external_code` column (migration v11 to v12); the Table view shows a WBS
+  column and the Inspector WBS combo shows `code · name`.
+- **MSPDI OutlineNumber generation** following the Microsoft Project convention
+  (project summary task is implicit OutlineNumber "1", top-level tasks "1.1",
+  "1.2", ...), matching the import hierarchy reconstruction.
+
+### Tests
+- `wbs_codes_and_hierarchy_round_trip_through_mspdi` verifies WBS codes,
+  OutlineNumber and OutlineLevel survive import to export to import with
+  byte-identical WBS strings.
+
 ## [0.23.0] — 2026-12-15
 
 ### Added
@@ -123,6 +163,25 @@ over-attribution caveat recorded.
 ### Fixed
 - **Lossless design-token serde** — colours now serialize as `#RRGGBBAA` (reads the older 6-digit form) and elevation shadows are included instead of skipped, so a serde roundtrip of the token set is exact; previously alpha was dropped (a semi-transparent scrim came back opaque) and shadows were lost.
 - **Project drops `Eq`** — the new settings fields hold `f32` values, making `Project: Eq` unsatisfiable; the derive was removed with an explanatory comment and the workspace bumped 0.18.3 → 0.19.0 for the breaking field additions (D41).
+
+## [0.18.3] — 2026-11-25
+
+Backfilled 2026-12-21 from git history.
+
+### Changed
+- Workspace version bump to 0.18.3 (the only commit in this tag; a release
+  bookkeeping cut following v0.18.2).
+
+## [0.18.2] — 2026-11-25
+
+Backfilled 2026-12-21 from git history (the GitHub release body for this tag is
+empty because of the release-notes awk bug fixed in PR #273).
+
+### Added
+- **EVM extended-metric tests**: test coverage for EAC/BAC/TCPI/VAC on top of
+  the v0.16.0 extended metrics.
+- **Assistant review panel RP-3** seams and test.
+- **lavapipe CI job** for software-GL rendering in CI.
 
 ## [0.18.1] — 2026-11-24
 
@@ -194,6 +253,14 @@ over-attribution caveat recorded.
 - Import/export dialogs are wired end-to-end (File ▸ Import…/Export…), backed
   by `cadence-interchange` (json/mspdi/mpx/csv in; json/mspdi/csv out).
 
+## [0.16.2] — 2026-11-20
+
+Backfilled 2026-12-21 from git history.
+
+### Added
+- **Gantt visualisation and menu discoverability**: Gantt rendering
+  improvements and menu affordances so features are easier to find.
+
 ## [0.16.1] — 2026-11-20
 
 ### Fixed
@@ -229,6 +296,31 @@ over-attribution caveat recorded.
 ### Fixed
 - Zero-denominator conventions for TCPI (BAC == AC) and EAC fallback (CPI undefined)
 - Test assertions for standard calendar working days (6 days for 1111110, 7 days for 1111111)
+
+## [0.16.0] — 2026-11-20
+
+Backfilled 2026-12-21 from the GitHub release body for this tag (predates the
+release-notes awk bug, so its body is intact).
+
+### Added
+- **EVM extended metrics**: EAC (estimate at completion), TCPI (to-complete
+  performance index) and VAC (variance at completion) computed from the existing
+  BAC/EV/AC inputs.
+- **MSPDI import** now supports WBS codes (Task/WBS element) and named calendars;
+  MSPDI export includes WBS codes.
+- New `CalendarSet` import from MSPDI `<Project><Calendars>` with weekly pattern
+  and holidays.
+
+### Changed
+- Extended `EvmMetrics` with three new result fields; updated project-level EVM
+  metrics aggregation in `engine.rs`; updated the MSPDI documentation comment to
+  include WBS and Calendars elements.
+
+### Fixed
+- Zero-denominator conventions for TCPI (BAC == AC) and EAC fallback (CPI
+  undefined).
+- Test assertions for standard-calendar working days (6 days for `1111110`,
+  7 days for `1111111`).
 
 ## [0.15.0] — 2026-11-19
 
@@ -705,6 +797,32 @@ over-attribution caveat recorded.
   `SetAssignmentUnits` and `SetResourceCostRate` commands; GUI editing in the
   **Resources** view (`DECISIONS.md` D11, D25).
 
+## [0.8.0] — 2026-10-31
+
+Backfilled 2026-12-21 from the GitHub release body for this tag (a "What's
+Changed" PR list; summarised below).
+
+### Added
+- **Programme audit**: core schedule-quality checks, a `cadence audit` CLI with
+  a machine-readable document, a GUI Audit view (Ctrl+6), a critical-path test
+  and length index, and forensic comparison of two programmes and baselines.
+- **Lookahead planning**: rolling-window extraction over the schedule (core)
+  and a GUI view (Ctrl+7); field planning with owner, promise and delay reason
+  (schema v5); published snapshots (capture, compare, persist).
+- **Daily diary / huddle briefing**: domain model, commands, persistence and a
+  GUI view (Ctrl+8); location clash detection (activity location, clash finder,
+  schema v8) surfaced in the Lookahead view.
+- **Machine-readable CLI**: `--json` schedule output with error documents and
+  typed exit codes; print Gantt view; crash reporting with a preview and
+  pre-filled GitHub issue; opt-in GitHub Releases update check.
+- **Design system foundation**: Inter typography, token theme, Gantt polish;
+  Table/Gantt performance pass and workbench shell; Activity table column
+  chooser with MS Project / P6 layout behaviour.
+- **Resources**: resource unit and cost support.
+- **CI**: packaging plan, crate API semver gate, weekly mutation tests,
+  accessibility audit (keyboard paths and AccessKit labels), personal-data scan
+  gate.
+
 ## [0.9.0] — 2026-11-02
 
 ### Added
@@ -1009,3 +1127,26 @@ Project health (opensource.guide review — see D18 and
 - GitHub Actions CI (fmt, clippy `-D warnings`, full tests)
 - Project documentation: brief, scope, inspiration record, traceability,
   decisions, progress, parity tracker
+
+## [0.1.0] — 2026-10-24
+
+Backfilled 2026-12-21 from the GitHub release body for this tag.
+
+### Added
+- CPM engine: forward/backward pass, total/free float, critical set, cycle
+  detection with diagnostics; FS/SS/FF/SF relationships with signed lag.
+- Working-day calendars (multi-calendar, holidays) and WBS hierarchy.
+- Constraints: ASAP/ALAP/SNET/SNLT/FNET/FNLT.
+- Resources: dictionary, assignments, usage histograms, over-allocation
+  detection, greedy leveling.
+- Baselines, variance, EVM (PV/EV/AC/SV/CV/SPI/CPI), progress updating.
+- Gantt + table GUI with design tokens and light/dark themes.
+- Reports: Markdown and PDF (dependency-free writer, paginated).
+- Interchange: Microsoft Project XML, MPX, CSV and JSON (import + export).
+- SQLite project files with versioned schema and in-place migrations.
+- CI on Linux/Windows/macOS; this release ships binaries for all three.
+
+### Known limitations
+- Leveling is a greedy heuristic, not an optimiser.
+- Each resource assignment consumes exactly one unit per working day.
+- Recorded actual dates never feed the schedule (variance stays honest).
