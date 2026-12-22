@@ -3600,10 +3600,11 @@ impl CadenceApp {
         if let Some(path) = self.gantt_print_path.clone() {
             let screenshot = self.gantt_capture.lock().unwrap().take();
             if let Some(image) = screenshot {
-                let width = image.size[0] as u32;
-                let height = image.size[1] as u32;
+                let resolution = image.resolution();
+                let width = resolution[0] as u32;
+                let height = resolution[1] as u32;
                 let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
-                for pixel in &image.pixels {
+                for pixel in image.pixels() {
                     rgb.push(pixel.r());
                     rgb.push(pixel.g());
                     rgb.push(pixel.b());
@@ -9122,7 +9123,7 @@ fn render_gantt(
             Sense::click_and_drag(),
         );
         response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Other, true, summary.as_str())
+            egui::WidgetInfo::labeled(egui::Role::Unknown, true, summary.as_str())
         });
         let mut painter = ui.painter_at(rect);
         let clip = ui.clip_rect().intersect(rect);
