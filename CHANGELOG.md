@@ -13,7 +13,7 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
-## [Unreleased]
+## [0.33.0] - 2026-12-22
 
 ### Changed
 - **egui/eframe UI stack migrated 0.36 -> 0.38** (PR #276, supersedes dependabot #265/#266/#268/#269): `egui`, `eframe`, `egui_extras` and `egui_kittest` to 0.38, `egui-phosphor` to 0.15, `jiff` to 1.0; the dead mutable `egui-gantt` git dependency removed. Source updates for the 0.38 API: `Id::new` -> `Id::unique` (4 sites); the queued screenshot event replaced by `ScreenshotCallback` (shared `gantt_capture` field); deprecated `Visuals::striped` -> `Visuals::grid`/`Visuals::table` `.striped`; egui_kittest 0.38 bootstrap-frame missing-glyph panic -> Cadence fonts installed via `with_context_setup` at all four harness sites; egui_extras 0.38 `DatePickerButton` tear-off-calendar emoji (U+1F4C6) is not in the Inter + Phosphor stack -> `show_icon(false)`; egui_kittest 0.38 automatic accessible-name check -> the Diary "Note" field is tied to its label with `Response::labelled_by`. No production scheduling behaviour changes; the app renders identically apart from the date-picker icon.
