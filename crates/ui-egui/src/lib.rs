@@ -5199,7 +5199,17 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt("activity-start"),
+                                                                .id_salt("activity-start")
+                                                                // egui_extras 0.38 hardcodes a
+                                                                // tear-off-calendar emoji (U+1F4C6)
+                                                                // on the button; Cadence's
+                                                                // Inter + Phosphor stack has no
+                                                                // such glyph and egui 0.38 now
+                                                                // panics on a missing glyph (it
+                                                                // was silent tofu in 0.36). Drop
+                                                                // the icon; the button already
+                                                                // shows the date.
+                                                                .show_icon(false),
                                                             )
                                                             .changed()
                                                         {
@@ -5277,7 +5287,13 @@ impl CadenceApp {
                                                                     .and_then(to_jiff)
                                                                     .unwrap_or_else(|| to_jiff(time::OffsetDateTime::now_utc().date()).unwrap()),
                                                                 )
-                                                                .id_salt("activity-finish"),
+                                                                .id_salt("activity-finish")
+                                                                // See the `activity-start`
+                                                                // picker: suppress the emoji
+                                                                // calendar icon egui_extras 0.38
+                                                                // draws, which is not in Cadence's
+                                                                // font stack.
+                                                                .show_icon(false),
                                                             )
                                                             .changed()
                                                         {
@@ -8526,7 +8542,11 @@ fn date_field(
             .or_else(|| to_jiff(today()))
         {
             if ui
-                .add(DatePickerButton::new(&mut picked).id_salt(label))
+                .add(
+                    DatePickerButton::new(&mut picked)
+                        .id_salt(label)
+                        .show_icon(false),
+                )
                 .labelled_by(label_response.id)
                 .changed()
             {
