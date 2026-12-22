@@ -457,13 +457,22 @@ block it, not as current scope. Full text:
       v8) and production tracking (the **Production** view, `Ctrl+9`).
       Research:
       [`docs/research/aphex-integration.md`](docs/research/aphex-integration.md).
-- [ ] **Post-gate expansion queue** (owner order, D44): C1 external references
-      and evidence links → C2 location/zone/element mapping → C3 programme
-      visualisation and 4D export → C4 RFI/variation/defect impact → C5 site
-      diary actuals → C6 procurement and delivery risk → C7 steel/crane/logistics
-      sequencing → C8 tender programme support → C9 quote support → C10 freight
-      load planning (separate module) → C11 enterprise connectors → Rubric
-      integration bundle. Selection is by user demand and maintenance capacity,
+- [ ] **Post-gate expansion queue** (owner order, D46, supersedes the D44 ordering):
+      (1) finish the core trust gates; (2) Primavera P6 XER/PMXML import and
+      schedule health checks (open ends, hard constraints, negative float,
+      missing logic, out-of-sequence progress, float erosion); (3) C1 external
+      references and evidence links; (4) C4 RFI/variation/defect impact
+      fragnets and extension-of-time evidence (raised: the strongest
+      construction-specific moat); (5) C2 location/zone/element mapping;
+      (6) C5 site diary actuals; (7) C6 procurement and delivery risk;
+      (8) resource levelling and risk analysis; (9) C3 programme visualisation
+      and 4D export / lookahead snapshots; (10) C7 steel/crane/logistics
+      sequencing, C8 tender programme support, C9 quote support, then C10
+      freight load planning (separate module), C11 enterprise connectors and
+      the Rubric integration bundle. The moat test for every item: *if it only
+      makes Cadence more like Microsoft Project it is maintenance; if it makes
+      a date, delay, variation or progress claim more defensible it is
+      strategy* (D46). Selection is by user demand and maintenance capacity,
       not by that list.
 
 ### Design audit backlog (PR #90, 2026-11-03 — re-verified 2026-11-12)
