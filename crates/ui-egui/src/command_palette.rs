@@ -695,7 +695,7 @@ impl CommandPaletteState {
         );
 
         // Use a layer for the modal overlay
-        let layer_id = Id::new("command_palette").with(1000); // High z-index
+        let layer_id = Id::unique("command_palette").with(1000); // High z-index
 
         egui::Area::new(layer_id)
             .order(egui::Order::Foreground)

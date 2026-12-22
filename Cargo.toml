@@ -38,12 +38,10 @@ serde_json = "1"
 rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
 proptest = "1"
-eframe = "0.36"
-egui = "0.36"
+eframe = "0.38"
+egui = "0.38"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 cadence-update-check = { path = "crates/update-check", version = "0.29.0" }
-# Add egui_gantt dependency for Gantt chart functionality
-egui-gantt = { git = "https://github.com/sandraschi/egui-gantt", rev = "main" }
 
 [profile.release]
 lto = "thin"

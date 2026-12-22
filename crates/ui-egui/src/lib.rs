@@ -685,6 +685,11 @@ pub struct CadenceApp {
     calendar_weekdays: [bool; 7],
     calendar_holidays_buffer: String,
     gantt_print_path: Option<PathBuf>,
+    /// Screenshot delivered by the egui 0.38 `ScreenshotCallback`, waiting to
+    /// be written to the PDF the user chose. The callback captures a clone of
+    /// this `Arc<Mutex<..>>` and deposits the frame here; the render loop
+    /// drains it. `None` until a capture arrives.
+    gantt_capture: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<egui::ColorImage>>>>,
     crash_log: String,
     crash_notes: String,
     show_crash_dialog: bool,
@@ -1065,6 +1070,7 @@ impl CadenceApp {
             calendar_weekdays: [true, true, true, true, true, false, false],
             calendar_holidays_buffer: String::new(),
             gantt_print_path: None,
+            gantt_capture: std::sync::Arc::new(std::sync::Mutex::new(None)),
             crash_log,
             crash_notes: String::new(),
             show_crash_dialog,
@@ -3587,18 +3593,12 @@ impl CadenceApp {
             }
         }
 
-        // Consume a captured Gantt screenshot, if one was requested, and write
-        // the resulting PDF to the path chosen by the user.
+        // egui 0.38 delivers the screenshot through a `ScreenshotCallback`
+        // instead of a queued `Event::Screenshot`. The callback (installed at
+        // the request site) deposits the captured frame into `gantt_capture`;
+        // drain it here and write the PDF to the path the user chose.
         if let Some(path) = self.gantt_print_path.clone() {
-            let screenshot = ctx.input(|input| {
-                input.events.iter().find_map(|event| {
-                    if let egui::Event::Screenshot { image, .. } = event {
-                        Some(image.clone())
-                    } else {
-                        None
-                    }
-                })
-            });
+            let screenshot = self.gantt_capture.lock().unwrap().take();
             if let Some(image) = screenshot {
                 let width = image.size[0] as u32;
                 let height = image.size[1] as u32;
@@ -3700,9 +3700,16 @@ impl CadenceApp {
                                 .save_file()
                             {
                                 self.gantt_print_path = Some(path);
+                                // egui 0.38: hand the captured frame to a
+                                // ScreenshotCallback that deposits it into
+                                // gantt_capture; the render loop writes the PDF.
+                                let capture = std::sync::Arc::clone(&self.gantt_capture);
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
-                                    egui::UserData::default(),
+                                    egui::ScreenshotCallback::new(move |image| {
+                                        *capture.lock().unwrap() = Some(image);
+                                    }),
                                 ));
+                                ctx.request_repaint();
                             }
                         }
                         ui.separator();
@@ -4879,7 +4886,7 @@ impl CadenceApp {
                                         );
                                         let row_response = ui.interact(
                                             row_rect,
-                                            egui::Id::new(("activity_row", activity.id)),
+                                            egui::Id::unique(("activity_row", activity.id)),
                                             Sense::click(),
                                         );
                                         let row_clicked = row_response.clicked();
@@ -8374,7 +8381,7 @@ opening {}?",
         let mut undo_requested = false;
         let mut dismiss_id: Option<String> = None;
 
-        egui::Area::new(egui::Id::new("toast_stack"))
+        egui::Area::new(egui::Id::unique("toast_stack"))
             .anchor(egui::Align2::RIGHT_TOP, egui::Vec2::new(-12.0, 12.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -9793,7 +9800,7 @@ fn render_gantt(
                 );
                 let row_response = ui.interact(
                     bar_row,
-                    egui::Id::new(("gantt_row", activity.id)),
+                    egui::Id::unique(("gantt_row", activity.id)),
                     Sense::click(),
                 );
                 if row_response.clicked() && !response.drag_started() {
