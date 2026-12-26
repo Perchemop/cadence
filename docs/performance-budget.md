@@ -49,11 +49,18 @@ Recorded from CI runs that introduced each gate (measured-only rule, same
 convention as [`tokens.md`](tokens.md)):
 
 | Gate | Run | Measured |
-|---|---|---|
-| Save | (pending first green run of the v0.34.0 slice) | — |
-| Save + load round trip | (pending) | — |
-| Markdown report | (pending) | — |
-| PDF report | (pending) | — |
+|---|---|---:|
+| Save | [51930385514](https://github.com/Perchemop/cadence/actions/runs/51930385514) (perf-measure job, ubuntu-latest, 2026-12-26) | 1,340 ms |
+| Save + load round trip | 51930385514 (perf-measure job, ubuntu-latest, 2026-12-26) | 1,402 ms |
+| Markdown report | 51930385514 (perf-measure job, ubuntu-latest, 2026-12-26) | 540 ms |
+| PDF report | 51930385514 (perf-measure job, ubuntu-latest, 2026-12-26) | 538 ms |
+
+The four figures above were measured with the `perf-measure` CI job
+(workflow_dispatch only), which runs the persistence and report gates with
+`--nocapture` so the printed millisecond values land in the job log. All four
+come in well under their budgets (save 1,340 / 5,000 ms, round trip 1,402 /
+10,000 ms, markdown 540 / 5,000 ms, PDF 538 / 15,000 ms), confirming the
+budgets leave room for slower platforms without masking a regression.
 
 The three engine gates have run green on every push since the performance
 work landed; their first recorded multi-platform measurement is the
