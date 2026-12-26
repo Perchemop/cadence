@@ -236,6 +236,41 @@ jobs:
             echo "- tests: \`cargo test --workspace\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Performance measurement job (guide gate 7): runs only the performance
+  # budget gates with --nocapture so their measured millisecond figures land
+  # in the job log. Triggered manually via workflow_dispatch so it never adds
+  # time to the normal PR/push verify path; the numbers it prints are the ones
+  # recorded in docs/performance-budget.md (measured-only rule).
+  perf-measure:
+    name: Perf measure
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.95"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Run performance gates (nocapture)
+        run: |
+          cargo test -p cadence-core --test performance -- --nocapture
+          cargo test -p cadence-persistence --test performance -- --nocapture
+
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Cadence performance measure"
+            echo "- gates: cadence-core + cadence-persistence performance tests"
+            echo "- measured ms are printed above; record them in docs/performance-budget.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Evidence pipeline (guide II.30.8): render the ignored screenshot tests
   # with software Vulkan (lavapipe) and upload the PNGs as a build artefact.
   # The artefact is never committed. This job is provisional and is therefore
