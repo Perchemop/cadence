@@ -81,13 +81,22 @@ network, no account and no AI provider.
   CLI, and corrupt-file tests; a corrupt SQLite file produces a clear message,
   not a panic.
 
-### 7. Performance — **no budget**
+### 7. Performance — **budgets stated (v0.34.0), measurement gates extended**
 
 - The hot paths are already careful (cached sorted activity list keyed on
   `edit_version`, borrowed schedule in table and Gantt, virtualised rows).
-- **Gap:** there is no stated budget and no test. "Large programmes remain
-  responsive on modest hardware" needs a number (activities, relationships)
-  and a measurement.
+- **Stated v0.34.0:** `docs/performance-budget.md` records every budget
+  with its fixture, rationale and enforcing test. Seven CI-enforced gates:
+  three engine gates (schedule 10,000 activities < 1 s, resource analysis
+  10,000 committed days < 2 s, leveling 100 parallel activities < 3 s),
+  plus save < 5 s, save+load round trip < 10 s, Markdown report < 5 s and
+  PDF report < 15 s over the same 10,000-activity fixture
+  (`crates/persistence/tests/performance.rs`,
+  `crates/core/tests/performance.rs`). Budgets catch algorithmic
+  regressions, not runner speed. Spec:
+  [`docs/specs/v0.34.0-performance-budget.spec.md`](specs/v0.34.0-performance-budget.spec.md).
+- **Remaining:** first-run measurements for the four new gates are
+  recorded in the budget doc from the CI run that introduces them.
 
 ### 8. Accessibility — **code-level pass done, hands-on pending**
 
@@ -162,7 +171,7 @@ Suggested by gate value, not by owner expansion priority:
 2. Backup, recovery and corrupt-file handling (gate 6) — **done v0.29.0**.
 3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
 4. Known-schedule worked examples for the CPM engine (gate 2) — **done v0.31.0** (`crates/core/tests/known_schedules.rs`).
-5. Performance budget with a measurement (gate 7).
+5. Performance budget with a measurement (gate 7) — **done v0.34.0** (`docs/performance-budget.md`; four new timing gates in `crates/persistence/tests/performance.rs` and `crates/core/tests/performance.rs`).
 6. Resource and EVM worked examples, then resource curves (gate 4) — **EVM half done v0.32.0** (`crates/core/tests/known_evm.rs`); resource curves still open.
 7. Real programme end to end (gate 12), with the manual screen-reader passes
    and the real-machine packaging proofs folded in.

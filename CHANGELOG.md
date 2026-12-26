@@ -13,6 +13,11 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [0.34.0] - Unreleased
+
+### Added
+- **Stated performance budget with measurements (Gate 7)**: `docs/performance-budget.md` records every budget with its fixture, rationale and enforcing test. Four new CI-enforced timing gates over the same 10,000-activity FS-chain fixture as the engine gates: save < 5 s (`save_ten_thousand_activities_stays_fast`), save+load round trip < 10 s (`load_round_trip_ten_thousand_activities_stays_fast`), Markdown report < 5 s (`markdown_report_ten_thousand_activities_stays_fast`), PDF report < 15 s (`pdf_report_ten_thousand_activities_stays_fast`). Budgets catch algorithmic regressions, not runner speed. Gate bookkeeping: `docs/next-steps.md` gate 7 and `docs/gaps.md` Performance row updated. Spec: `docs/specs/v0.34.0-performance-budget.spec.md`.
+
 ## [0.33.0] - 2026-12-22
 
 ### Changed
