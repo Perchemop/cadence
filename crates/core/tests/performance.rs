@@ -70,7 +70,10 @@ fn pdf_report_ten_thousand_activities_stays_fast() {
     let started = Instant::now();
     let pdf = project_report_pdf(&project, status_date);
     let elapsed = started.elapsed();
-    eprintln!("pdf_report_ten_thousand_activities: {} ms", elapsed.as_millis());
+    eprintln!(
+        "pdf_report_ten_thousand_activities: {} ms",
+        elapsed.as_millis()
+    );
 
     assert!(!pdf.is_empty(), "PDF is empty");
     // The PDF writer is the slowest leg of the report path, so its budget
