@@ -1,6 +1,6 @@
 # Next Steps: Completion-Gate Sequencing
 
-**Status:** current as of 2026-12-21 (post-v0.32.0). This replaces the earlier
+**Status:** current as of 2026-12-26 (post-v0.33.0, gate 7 in progress). This replaces the earlier
 audit-driven plan, which sequenced by feature breadth and put AI document
 understanding and EPS portfolio management first.
 

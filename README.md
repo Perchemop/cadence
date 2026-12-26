@@ -107,14 +107,17 @@ checksums and a CycloneDX bill of materials.
 
 ## Status
 
-Phases 0–4 are complete. Phase 5 is complete apart from manual,
+Cadence is a standalone offline construction scheduling application. The
+completion gates in [`docs/future-expansion.md`](docs/future-expansion.md) are
+worked through slice by slice; the latest released version is `v0.33.0` (the
+egui/eframe 0.36 -> 0.38 migration), and the performance-budget gate 7 slice
+is in progress for `v0.34.0`. Phase 5 is complete apart from manual,
 platform-specific screen-reader passes: the code-level accessibility audit and
 AccessKit wiring are done, and native print dialogs are implemented. The
 remaining checks and the verification evidence are recorded in
 [`docs/implementation-report.md`](docs/implementation-report.md) and
-[`ACCESSIBILITY.md`](ACCESSIBILITY.md). `v0.1.0` was the first functional
-release; [`ROADMAP.md`](ROADMAP.md) carries the living readiness percentages
-and the v0.2.0 infrastructure work.
+[`ACCESSIBILITY.md`](ACCESSIBILITY.md). [`ROADMAP.md`](ROADMAP.md) carries the
+living readiness percentages and the per-release history.
 
 ## Building and verifying
 
