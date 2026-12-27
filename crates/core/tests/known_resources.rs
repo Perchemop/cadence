@@ -278,7 +278,9 @@ fn resource_curve_reconciles_against_hand_computation() {
                 .entries
                 .iter()
                 .filter(|(_, assignments)| {
-                    assignments.iter().any(|assignment| assignment.activity_id == activity.id)
+                    assignments
+                        .iter()
+                        .any(|assignment| assignment.activity_id == activity.id)
                 })
                 .map(|(day, _)| *day)
                 .collect();
