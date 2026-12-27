@@ -877,7 +877,10 @@ mod tests {
         let report = project_report(&project, date(2026, Month::January, 9));
 
         assert!(report.contains("## Resource curve"), "{report}");
-        assert!(report.contains("### Crew A (capacity 1 per day)"), "{report}");
+        assert!(
+            report.contains("### Crew A (capacity 1 per day)"),
+            "{report}"
+        );
         // Jan 5 carries Survey (id 1) and Pour (id 3), two whole units.
         assert!(
             report.contains("| 2026-01-05 | 2.00 | 1 (1.00), 3 (1.00) | 0.00 |"),
