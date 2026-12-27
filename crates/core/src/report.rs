@@ -26,7 +26,9 @@ use std::fmt::Write as _;
 use time::Date;
 
 use crate::engine::{evm_metrics, resource_conflicts, resource_histogram, schedule, Schedule};
-use crate::model::{Activity, Project, ResourceId};
+use crate::model::{
+    saturate_i64, Activity, ActivityId, FULL_UNITS, Project, ResourceId,
+};
 use crate::pdf::{paginate, Pdf, TextLine};
 
 /// Generate a Markdown report for `project` as of `status_date`.
@@ -230,6 +232,215 @@ fn planned_activity_cost(project: &Project, activity: &Activity, computed: &Sche
         }
     }
     activity.resource_cost_phased(&project.resources, &working_days)
+}
+
+/// Time-phased resource usage for one resource: one entry per working day the
+/// resource is active, with the units committed and the flat cost bill for
+/// that day derived from the D25 basis-point rate table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceCurveDay {
+    /// The working day.
+    pub date: Date,
+    /// Units committed on the day, in basis points of a whole resource unit.
+    pub units_bp: u32,
+    /// Flat cost of the day's usage, in minor currency units: the day's
+    /// assigned units priced at the rate in effect on the day (the resource's
+    /// D25 rate-table entry, or an activity's per-assignment override).
+    pub cost: i64,
+    /// The activities contributing units on the day, with their units.
+    pub per_activity: Vec<(ActivityId, u32)>,
+}
+
+/// The whole time-phased curve of one resource over the programme window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceCurve {
+    /// Resource the curve describes.
+    pub resource_id: ResourceId,
+    /// Resource name, copied for display.
+    pub resource_name: String,
+    /// Stated capacity per working day, in whole units.
+    pub capacity: u32,
+    /// One entry per working day with usage, in date order.
+    pub days: Vec<ResourceCurveDay>,
+    /// Sum of the daily units, in basis points.
+    pub total_units_bp: u64,
+    /// Sum of the daily cost, in minor currency units.
+    pub total_cost: i64,
+}
+
+/// The time-phased resource curve of a scheduled project, with the
+/// reconciliations that tie the resources half to the EVM half.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceCurveReport {
+    /// One curve per resource that is used at all, in resource order.
+    pub curves: Vec<ResourceCurve>,
+    /// Total assigned units across all resources, computed independently from
+    /// the model (assignment units times scheduled working days).
+    pub assigned_units_bp: u64,
+    /// Sum of the daily curve units across all resources, in basis points.
+    pub curve_units_bp: u64,
+    /// Sum of the daily cost across all resources, in minor currency units.
+    pub total_cost: i64,
+}
+
+impl ResourceCurveReport {
+    /// True when the daily curve accounts for every assigned unit: the sum of
+    /// daily units equals the total assigned units.
+    #[must_use]
+    pub fn units_reconciled(&self) -> bool {
+        self.curve_units_bp == self.assigned_units_bp
+    }
+
+    /// The reconciliation note: units and the EVM actual-cost basis.
+    ///
+    /// The flat resource-costed bill is the actual-cost (EVM AC) basis for
+    /// resource-costed activities: earned value picks an activity's actual
+    /// cost from the recorded `actual_cost` field, and where that field is
+    /// unset the resource bill is the basis a planner reconciles against.
+    #[must_use]
+    pub fn reconciliation_note(&self) -> String {
+        let units = if self.units_reconciled() {
+            format!(
+                "Units reconcile: the daily curve accounts for all {} assigned \
+                 basis-point units.",
+                self.assigned_units_bp
+            )
+        } else {
+            format!(
+                "Units do not reconcile: the daily curve accounts for {} of {} \
+                 assigned basis-point units.",
+                self.curve_units_bp, self.assigned_units_bp
+            )
+        };
+        format!(
+            "{units} The flat resource-costed bill of {} is the actual-cost \
+             basis (EVM AC) for resource-costed activities without a recorded \
+             actual cost.",
+            money(self.total_cost)
+        )
+    }
+}
+
+/// Build the time-phased resource curve of a scheduled project.
+///
+/// Every (working day, resource) pair the histogram carries becomes one curve
+/// day with the units committed that day, the activities committing them, and
+/// the flat cost of the day's usage priced from the D25 rate table (`rate_on`)
+/// or a per-assignment cost override, mirroring the arithmetic of
+/// [`crate::model::Activity::resource_cost_phased`]. The units reconciliation
+/// recomputes total assigned units straight from the model, independently of
+/// the histogram, so a dropped day cannot pass unnoticed.
+#[must_use]
+pub fn resource_curve_report(project: &Project, computed: &Schedule) -> ResourceCurveReport {
+    let histogram = resource_histogram(project, computed);
+
+    // Per (day, resource) accumulation: units, per-activity units, and the
+    // exact cost products divided once per day.
+    let mut usage: BTreeMap<(Date, ResourceId), (u64, Vec<(ActivityId, u32)>, i128)> =
+        BTreeMap::new();
+    for (&date, assignments) in &histogram.entries {
+        for assignment in assignments {
+            let entry = usage
+                .entry((date, assignment.resource_id))
+                .or_insert_with(|| (0, Vec::new(), 0));
+            entry.0 = entry.0.saturating_add(u64::from(assignment.units));
+            if !entry.1.iter().any(|(id, _)| *id == assignment.activity_id) {
+                entry.1.push((assignment.activity_id, assignment.units));
+            }
+            if let Some(activity) = project.activity(assignment.activity_id) {
+                let rate = activity
+                    .cost_override_for(assignment.resource_id)
+                    .unwrap_or_else(|| {
+                        project
+                            .resource(assignment.resource_id)
+                            .map(|resource| resource.rate_on(date))
+                            .unwrap_or(0)
+                    });
+                entry.2 += i128::from(assignment.units) * i128::from(rate);
+            }
+        }
+    }
+
+    let mut curves = Vec::new();
+    let mut curve_units_bp = 0u64;
+    let mut total_cost = 0i64;
+    for resource in &project.resources {
+        let days: Vec<ResourceCurveDay> = usage
+            .iter()
+            .filter(|((_, resource_id), _)| *resource_id == resource.id)
+            .map(|((date, _), (units, per_activity, products))| ResourceCurveDay {
+                date: *date,
+                units_bp: u32::try_from(*units).unwrap_or(u32::MAX),
+                cost: saturate_i64(*products / i128::from(FULL_UNITS)),
+                per_activity: per_activity.clone(),
+            })
+            .collect();
+        if days.is_empty() {
+            continue;
+        }
+        let total_units_bp = days
+            .iter()
+            .map(|day| u64::from(day.units_bp))
+            .fold(0u64, u64::saturating_add);
+        let resource_cost = days
+            .iter()
+            .map(|day| day.cost)
+            .fold(0i64, i64::saturating_add);
+        curve_units_bp = curve_units_bp.saturating_add(total_units_bp);
+        total_cost = total_cost.saturating_add(resource_cost);
+        curves.push(ResourceCurve {
+            resource_id: resource.id,
+            resource_name: resource.name.clone(),
+            capacity: resource.capacity,
+            days,
+            total_units_bp,
+            total_cost: resource_cost,
+        });
+    }
+
+    // Independent recomputation of the assigned units straight from the model:
+    // per activity, per distinct resource, units times scheduled working days.
+    let mut assigned_units_bp = 0u64;
+    for activity in &project.activities {
+        let Some(result) = computed.activity(activity.id) else {
+            continue;
+        };
+        if activity.resources.is_empty() {
+            continue;
+        }
+        let calendar = match activity.calendar {
+            None => &project.calendar,
+            Some(id) => project.calendars.calendar(id).unwrap_or(&project.calendar),
+        };
+        let mut working_days = 0u64;
+        let mut day = result.scheduled_start;
+        while day <= result.scheduled_finish {
+            if calendar.is_working_day(day) {
+                working_days += 1;
+            }
+            let Some(next) = day.checked_add(time::Duration::days(1)) else {
+                break;
+            };
+            day = next;
+        }
+        let mut seen = Vec::new();
+        for &resource_id in &activity.resources {
+            if seen.contains(&resource_id) {
+                continue;
+            }
+            seen.push(resource_id);
+            assigned_units_bp = assigned_units_bp.saturating_add(
+                u64::from(activity.units_for(resource_id)).saturating_mul(working_days),
+            );
+        }
+    }
+
+    ResourceCurveReport {
+        curves,
+        assigned_units_bp,
+        curve_units_bp,
+        total_cost,
+    }
 }
 
 fn earned_value_section(project: &Project, status_date: Date, report: &mut String) {
@@ -582,5 +793,85 @@ mod tests {
         assert!(report.starts_with("# Bridge -- west span"));
         assert!(report.contains("Generated by Cadence --"));
         assert!(!report.contains('\u{2014}'));
+    }
+
+    #[test]
+    fn the_resource_curve_reconciles_units_against_assignments() {
+        // sample(): Survey and Pour run Jan 5-6, Excavate Jan 8-12, all on
+        // Crew A at FULL_UNITS. Assigned units, computed straight from the
+        // model: (2 + 2 + 3) working days times 10_000 bp = 70_000 bp. The
+        // curve must account for exactly those units.
+        let project = sample();
+        let computed = schedule(&project).expect("schedule succeeds");
+
+        let curve = resource_curve_report(&project, &computed);
+
+        assert_eq!(curve.assigned_units_bp, 70_000);
+        assert_eq!(curve.curve_units_bp, 70_000);
+        assert!(curve.units_reconciled(), "{}", curve.reconciliation_note());
+        assert_eq!(curve.curves.len(), 1);
+        let crew = &curve.curves[0];
+        assert_eq!(crew.resource_id, ResourceId(1));
+        assert_eq!(crew.capacity, 1);
+        // Five distinct working days with usage: Jan 5, 6, 8, 9, 12.
+        assert_eq!(crew.days.len(), 5);
+        assert_eq!(crew.total_units_bp, 70_000);
+    }
+
+    #[test]
+    fn the_resource_curve_prices_days_from_the_rate_table() {
+        // Crew bills 100/day flat, escalating to 200/day from January 7th.
+        // Survey+Pour on Jan 5-6 (2 units each day) bill at 100: each of those
+        // days costs 2 * 10_000 * 100 / 10_000 = 200 minor. Excavate on Jan
+        // 8, 9, 12 (1 unit each day) bills at 200: 200 minor per day. Curve
+        // total = 2*200 + 3*200 = 1000 minor, the same as the flat bill.
+        use crate::model::RatePeriod;
+
+        let mut project = sample();
+        let crew = project.resources.get_mut(0).expect("sample has a crew");
+        crew.cost_per_unit = 100;
+        crew.set_rate_periods(vec![RatePeriod {
+            effective_from: date(2026, Month::January, 7),
+            cost_per_unit: 200,
+        }])
+        .expect("valid table");
+        let computed = schedule(&project).expect("schedule succeeds");
+
+        let curve = resource_curve_report(&project, &computed);
+
+        assert!(curve.units_reconciled());
+        assert_eq!(curve.total_cost, 1_000);
+        let crew_curve = &curve.curves[0];
+        for day in &crew_curve.days {
+            assert_eq!(day.cost, 200, "day {}", day.date);
+        }
+        // The curve total ties to the EVM actual-cost basis: with no recorded
+        // actual costs, the reconciliation note names the bill as that basis.
+        let note = curve.reconciliation_note();
+        assert!(note.contains("Units reconcile"), "{note}");
+        assert!(note.contains("10.00"), "{note}");
+        assert!(note.contains("actual-cost basis (EVM AC)"), "{note}");
+    }
+
+    #[test]
+    fn an_overloaded_day_still_reconciles_units() {
+        // The overloaded sample carries 2 units on Jan 5-6 (7 committed days
+        // in the histogram, 5 distinct days). Units still reconcile because
+        // the curve accounts for committed units, not distinct days.
+        let project = sample();
+        let computed = schedule(&project).expect("schedule succeeds");
+        let conflicts = resource_conflicts(&project, &computed);
+        assert_eq!(conflicts.len(), 2, "Jan 5 and 6 are over capacity");
+
+        let curve = resource_curve_report(&project, &computed);
+        assert!(curve.units_reconciled());
+        // Jan 5 carries both Survey and Pour.
+        let day5 = &curve.curves[0]
+            .days
+            .iter()
+            .find(|day| day.date == date(2026, Month::January, 5))
+            .expect("Jan 5 has usage");
+        assert_eq!(day5.units_bp, 20_000);
+        assert_eq!(day5.per_activity.len(), 2);
     }
 }
