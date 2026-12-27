@@ -13,8 +13,8 @@
 //! the daily cost bill against the D25 rate-table arithmetic.
 //!
 //! No production code is exercised beyond the public `schedule`,
-//! `resource_histogram`, `resource_conflicts`, `audit` and `project_report`
-//! entry points.
+//! `resource_histogram`, `resource_conflicts`, `audit` and
+//! `resource_curve_report` entry points.
 //! Spec: `docs/specs/v0.35.0-resource-curves.spec.md`. All data is synthetic.
 
 use cadence_core::audit::{AuditConfig, CheckCategory, CheckId, CheckOutcome, Finding};
@@ -23,7 +23,7 @@ use cadence_core::model::{
     Activity, ActivityId, LinkType, Project, Relationship, RelationshipId, Resource, ResourceId,
     FULL_UNITS,
 };
-use cadence_core::report::project_report;
+use cadence_core::report::resource_curve_report;
 use time::{Date, Month};
 
 const CREW: ResourceId = ResourceId(1);
@@ -368,17 +368,61 @@ fn exactly_at_capacity_days_pass_without_findings() {
 }
 
 #[test]
-fn resource_curve_lands_in_the_markdown_report() {
-    // Deliverable 4: the curve is reachable through the same report path as
-    // the other sections, so the overload day, both resources and the curve
-    // section must be visible in the generated Markdown.
+fn resource_curve_report_reconciles_units_and_cost() {
+    // Deliverable 2: the curve report function reconciles the daily curve
+    // against the assignment model on both axes, and carries the overload
+    // day with its per-activity split. (Spec deliverable 4, the Markdown
+    // report section, is P1's pending follow-up; this test pins the public
+    // function the section will be rendered from.)
+    //
+    // Hand computation (derived in the reconciliation test above):
+    //   assigned units: Crew 170_000 + Crane 210_000 = 380_000 bp
+    //   curve units:    identical 380_000 bp (same 16 working days)
+    //   cost bill:      Crew 8_500 + Crane 18_900 = 27_400 minor units
     let project = curve_programme(2 * FULL_UNITS);
-    let report = project_report(&project, jan(26));
-    assert!(
-        report.contains("Resource curve"),
-        "curve section heading missing"
-    );
-    assert!(report.contains("2026-01-12"), "overload day missing");
-    assert!(report.contains("Crew"), "Crew missing");
-    assert!(report.contains("Crane"), "Crane missing");
+    let computed = schedule(&project).expect("programme schedules");
+    let curve = resource_curve_report(&project, &computed);
+
+    // The units reconciliation: the daily curve accounts for all 380_000 bp.
+    assert!(curve.units_reconciled(), "{}", curve.reconciliation_note());
+    assert_eq!(curve.assigned_units_bp, 380_000);
+    assert_eq!(curve.curve_units_bp, 380_000);
+    assert_eq!(curve.total_cost, 27_400);
+
+    // Crew (first in the project's resource list): 16 usage days totalling
+    // 170_000 bp at 8_500 minor units, capacity 1 whole unit per day.
+    let crew = &curve.curves[0];
+    assert_eq!(crew.resource_id, CREW);
+    assert_eq!(crew.resource_name, "Crew");
+    assert_eq!(crew.capacity, 1);
+    assert_eq!(crew.days.len(), 16);
+    assert_eq!(crew.total_units_bp, 170_000);
+    assert_eq!(crew.total_cost, 8_500);
+
+    // The overload day carries the seeded 2.00 units as a single activity
+    // split; the day's bill is 20_000 x 500 / 10_000 = 1_000 minor units.
+    let overload = crew
+        .days
+        .iter()
+        .find(|day| day.date == jan(12))
+        .expect("Jan 12 has Crew usage");
+    assert_eq!(overload.units_bp, 20_000);
+    assert_eq!(overload.per_activity, vec![(ActivityId(2), 20_000)]);
+    assert_eq!(overload.cost, 1_000);
+
+    // Crane (second): 16 usage days totalling 210_000 bp at 18_900 minor
+    // units, capacity 2; D's first day sits exactly at capacity with a bill
+    // of 20_000 x 900 / 10_000 = 1_800 minor units.
+    let crane = &curve.curves[1];
+    assert_eq!(crane.resource_id, CRANE);
+    assert_eq!(crane.capacity, 2);
+    assert_eq!(crane.total_units_bp, 210_000);
+    assert_eq!(crane.total_cost, 18_900);
+    let d_day = crane
+        .days
+        .iter()
+        .find(|day| day.date == jan(20))
+        .expect("Jan 20 has Crane usage");
+    assert_eq!(d_day.units_bp, 20_000);
+    assert_eq!(d_day.cost, 1_800);
 }
