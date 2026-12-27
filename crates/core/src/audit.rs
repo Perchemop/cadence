@@ -2340,7 +2340,7 @@ mod tests {
         // capacity, 10_000 bp over. Each activity is a finding.
         let mut project = project();
         let a = add_activity(&mut project, 1, "Dig", 2);
-        let b = add_activity(&mut project, 2, "Pour", 2);
+        add_activity(&mut project, 2, "Pour", 2);
         project.resources.push(Resource::new(ResourceId(1), "Crew"));
         project.activities[0].resources = vec![ResourceId(1)];
         project.activities[1].resources = vec![ResourceId(1)];

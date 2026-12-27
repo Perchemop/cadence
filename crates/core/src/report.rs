@@ -332,10 +332,10 @@ impl ResourceCurveReport {
 pub fn resource_curve_report(project: &Project, computed: &Schedule) -> ResourceCurveReport {
     let histogram = resource_histogram(project, computed);
 
-    // Per (day, resource) accumulation: units, per-activity units, and the
-    // exact cost products divided once per day.
-    let mut usage: BTreeMap<(Date, ResourceId), (u64, Vec<(ActivityId, u32)>, i128)> =
-        BTreeMap::new();
+    /// Per (day, resource) accumulation: units, per-activity units, and the
+    /// exact cost products divided once per day.
+    type DayUsage = (u64, Vec<(ActivityId, u32)>, i128);
+    let mut usage: BTreeMap<(Date, ResourceId), DayUsage> = BTreeMap::new();
     for (&date, assignments) in &histogram.entries {
         for assignment in assignments {
             let entry = usage
