@@ -3,6 +3,31 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-27 — v0.34.0 released (gate 7 performance budget)
+
+- **v0.34.0 shipped** 2026-12-27. Tag `v0.34.0` -> `86a8f94` (main tip after
+  PR #289 changelog-date merge). Publish path per precedent:
+  `pre-release-gate.yml` run `52065376052` green on `86a8f94` (dispatched with
+  tag `v0.34.0`, release_tokens `231907590`); tag created via the git refs
+  API; `release.yml` fired on the tag push and published the release
+  (published 2026-12-27T06:06Z).
+- **Slice content (gate 7):** stated performance budget with measurements -
+  `docs/performance-budget.md` records every budget with fixture, rationale
+  and enforcing test; four CI-enforced timing gates over the 10,000-activity
+  FS-chain fixture (save < 5 s, save+load round trip < 10 s, Markdown report
+  < 5 s, PDF report < 15 s); gate bookkeeping in `docs/next-steps.md` (gate 7)
+  and `docs/gaps.md` (Performance row). Spec:
+  `docs/specs/v0.34.0-performance-budget.spec.md` (PR #284). Supporting PRs:
+  #285 perf-measure CI job, #286 first-run measurements, #287 version bump,
+  #289 changelog date, #290 token ledger.
+- **Release assets:** `cadence-linux-x86_64.deb`,
+  `cadence-linux-aarch64.deb`, `cadence-macos-aarch64.dmg`,
+  `cadence-windows-x86_64.msi`, `SHA256SUMS.txt`, `SHA256SUMS.txt.minisig`
+  (no SBOM asset this run). Token ledger row recorded in `docs/tokens.json`
+  (PR #290).
+- This record added 2026-12-27, after the release, to close the bookkeeping
+  gap.
+
 ## 2026-12-13 — v0.22.0 released (PR #235); token-ledger gap recorded
 
 - **v0.22.0 shipped.** Release-prep PR #235 (version bump to 0.22.0 in
