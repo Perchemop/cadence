@@ -26,9 +26,7 @@ use std::fmt::Write as _;
 use time::Date;
 
 use crate::engine::{evm_metrics, resource_conflicts, resource_histogram, schedule, Schedule};
-use crate::model::{
-    saturate_i64, Activity, ActivityId, FULL_UNITS, Project, ResourceId,
-};
+use crate::model::{saturate_i64, Activity, ActivityId, Project, ResourceId, FULL_UNITS};
 use crate::pdf::{paginate, Pdf, TextLine};
 
 /// Generate a Markdown report for `project` as of `status_date`.
@@ -368,12 +366,14 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
         let days: Vec<ResourceCurveDay> = usage
             .iter()
             .filter(|((_, resource_id), _)| *resource_id == resource.id)
-            .map(|((date, _), (units, per_activity, products))| ResourceCurveDay {
-                date: *date,
-                units_bp: u32::try_from(*units).unwrap_or(u32::MAX),
-                cost: saturate_i64(*products / i128::from(FULL_UNITS)),
-                per_activity: per_activity.clone(),
-            })
+            .map(
+                |((date, _), (units, per_activity, products))| ResourceCurveDay {
+                    date: *date,
+                    units_bp: u32::try_from(*units).unwrap_or(u32::MAX),
+                    cost: saturate_i64(*products / i128::from(FULL_UNITS)),
+                    per_activity: per_activity.clone(),
+                },
+            )
             .collect();
         if days.is_empty() {
             continue;

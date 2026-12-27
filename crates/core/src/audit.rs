@@ -2347,8 +2347,13 @@ mod tests {
 
         let report = run(&project);
 
-        assert_eq!(outcome(&report, CheckId::ResourceOverload), CheckOutcome::Fail);
-        let check = report.check(CheckId::ResourceOverload).expect("check present");
+        assert_eq!(
+            outcome(&report, CheckId::ResourceOverload),
+            CheckOutcome::Fail
+        );
+        let check = report
+            .check(CheckId::ResourceOverload)
+            .expect("check present");
         assert_eq!(check.findings.len(), 2);
         assert!(check.findings.iter().any(|finding| matches!(
             finding,
@@ -2358,7 +2363,10 @@ mod tests {
                     && detail.contains("on 2026-01-05")
         )));
         // Jan 7-8 the crew is single-loaded: nothing over capacity there.
-        assert_eq!(check.measured.as_deref(), Some("4 resource-days over capacity on 2 resource-day conflicts"));
+        assert_eq!(
+            check.measured.as_deref(),
+            Some("4 resource-days over capacity on 2 resource-day conflicts")
+        );
     }
 
     #[test]
@@ -2372,8 +2380,13 @@ mod tests {
 
         let report = run(&project);
 
-        assert_eq!(outcome(&report, CheckId::ResourceOverload), CheckOutcome::Pass);
-        let check = report.check(CheckId::ResourceOverload).expect("check present");
+        assert_eq!(
+            outcome(&report, CheckId::ResourceOverload),
+            CheckOutcome::Pass
+        );
+        let check = report
+            .check(CheckId::ResourceOverload)
+            .expect("check present");
         assert!(check.findings.is_empty());
     }
 
@@ -2403,8 +2416,13 @@ mod tests {
             ..AuditConfig::default()
         };
         let fired = run_with(&project, None, &tighter);
-        assert_eq!(outcome(&fired, CheckId::ResourceOverload), CheckOutcome::Fail);
-        let check = fired.check(CheckId::ResourceOverload).expect("check present");
+        assert_eq!(
+            outcome(&fired, CheckId::ResourceOverload),
+            CheckOutcome::Fail
+        );
+        let check = fired
+            .check(CheckId::ResourceOverload)
+            .expect("check present");
         assert!(check.findings.iter().any(|finding| matches!(
             finding,
             Finding::Activity { id, .. } if *id == a || *id == b
