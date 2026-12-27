@@ -372,8 +372,9 @@ fn resource_curve_report_reconciles_units_and_cost() {
     // Deliverable 2: the curve report function reconciles the daily curve
     // against the assignment model on both axes, and carries the overload
     // day with its per-activity split. (Spec deliverable 4, the Markdown
-    // report section, is P1's pending follow-up; this test pins the public
-    // function the section will be rendered from.)
+    // report section, ships in P1's #293 as the private resource_curve_section
+    // renderer over this same report; this test pins the public function it
+    // renders from.)
     //
     // Hand computation (derived in the reconciliation test above):
     //   assigned units: Crew 170_000 + Crane 210_000 = 380_000 bp
