@@ -76,18 +76,12 @@ fn assigned(id: u64, name: &str, duration: u32, crew_units: u32, crane_units: u3
 /// or under capacity so the audit must pass.
 fn curve_programme(crew_units_for_b: u32) -> Project {
     let mut project = Project::new("Resource curve programme", origin());
-    project.resources.push(Resource::with_rate(
-        CREW,
-        "Crew",
-        1,
-        500,
-    ));
-    project.resources.push(Resource::with_rate(
-        CRANE,
-        "Crane",
-        2,
-        900,
-    ));
+    project
+        .resources
+        .push(Resource::with_rate(CREW, "Crew", 1, 500));
+    project
+        .resources
+        .push(Resource::with_rate(CRANE, "Crane", 2, 900));
     project
         .activities
         .push(assigned(1, "A", 5, FULL_UNITS, FULL_UNITS));
@@ -125,7 +119,11 @@ fn curve_programme(crew_units_for_b: u32) -> Project {
 }
 
 /// Summed assignment units of one resource on one day of the histogram.
-fn units_on(entries: &std::collections::BTreeMap<Date, Vec<cadence_core::engine::ResourceAssignment>>, day: Date, resource: ResourceId) -> u32 {
+fn units_on(
+    entries: &std::collections::BTreeMap<Date, Vec<cadence_core::engine::ResourceAssignment>>,
+    day: Date,
+    resource: ResourceId,
+) -> u32 {
     entries
         .get(&day)
         .expect("day has assignments")
@@ -153,10 +151,22 @@ fn resource_curve_reconciles_against_hand_computation() {
             .find(|result| result.id == ActivityId(id))
             .expect("activity scheduled")
     };
-    assert_eq!((result(1).scheduled_start, result(1).scheduled_finish), (jan(5), jan(9)));
-    assert_eq!((result(2).scheduled_start, result(2).scheduled_finish), (jan(12), jan(12)));
-    assert_eq!((result(3).scheduled_start, result(3).scheduled_finish), (jan(13), jan(19)));
-    assert_eq!((result(4).scheduled_start, result(4).scheduled_finish), (jan(20), jan(26)));
+    assert_eq!(
+        (result(1).scheduled_start, result(1).scheduled_finish),
+        (jan(5), jan(9))
+    );
+    assert_eq!(
+        (result(2).scheduled_start, result(2).scheduled_finish),
+        (jan(12), jan(12))
+    );
+    assert_eq!(
+        (result(3).scheduled_start, result(3).scheduled_finish),
+        (jan(13), jan(19))
+    );
+    assert_eq!(
+        (result(4).scheduled_start, result(4).scheduled_finish),
+        (jan(20), jan(26))
+    );
 
     // --- Hand computation: the daily resource curve ------------------------
     //
@@ -233,10 +243,12 @@ fn resource_curve_reconciles_against_hand_computation() {
         let crew_rate = project.resource(CREW).expect("Crew loaded").rate_on(day);
         let crane_rate = project.resource(CRANE).expect("Crane loaded").rate_on(day);
         for assignment in assignments {
-            let cost = i128::from(assignment.units) * match assignment.resource_id {
-                CREW => crew_rate,
-                _ => crane_rate,
-            } / i128::from(FULL_UNITS);
+            let cost = i128::from(assignment.units)
+                * match assignment.resource_id {
+                    CREW => crew_rate,
+                    _ => crane_rate,
+                }
+                / i128::from(FULL_UNITS);
             if assignment.resource_id == CREW {
                 crew_cost += cost;
             } else {
@@ -362,7 +374,10 @@ fn resource_curve_lands_in_the_markdown_report() {
     // section must be visible in the generated Markdown.
     let project = curve_programme(2 * FULL_UNITS);
     let report = project_report(&project, jan(26));
-    assert!(report.contains("Resource curve"), "curve section heading missing");
+    assert!(
+        report.contains("Resource curve"),
+        "curve section heading missing"
+    );
     assert!(report.contains("2026-01-12"), "overload day missing");
     assert!(report.contains("Crew"), "Crew missing");
     assert!(report.contains("Crane"), "Crane missing");
