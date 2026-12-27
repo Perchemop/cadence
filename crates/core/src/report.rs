@@ -264,7 +264,7 @@ pub struct ResourceCurve {
     /// One entry per working day with usage, in date order.
     pub days: Vec<ResourceCurveDay>,
     /// Sum of the daily units, in basis points.
-    pub total_units_bp: u64,
+    pub total_units_bp: u32,
     /// Sum of the daily cost, in minor currency units.
     pub total_cost: i64,
 }
@@ -277,9 +277,9 @@ pub struct ResourceCurveReport {
     pub curves: Vec<ResourceCurve>,
     /// Total assigned units across all resources, computed independently from
     /// the model (assignment units times scheduled working days).
-    pub assigned_units_bp: u64,
+    pub assigned_units_bp: u32,
     /// Sum of the daily curve units across all resources, in basis points.
-    pub curve_units_bp: u64,
+    pub curve_units_bp: u32,
     /// Sum of the daily cost across all resources, in minor currency units.
     pub total_cost: i64,
 }
@@ -337,14 +337,14 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
 
     /// Per (day, resource) accumulation: units, per-activity units, and the
     /// exact cost products divided once per day.
-    type DayUsage = (u64, Vec<(ActivityId, u32)>, i128);
+    type DayUsage = (u32, Vec<(ActivityId, u32)>, i128);
     let mut usage: BTreeMap<(Date, ResourceId), DayUsage> = BTreeMap::new();
     for (&date, assignments) in &histogram.entries {
         for assignment in assignments {
             let entry = usage
                 .entry((date, assignment.resource_id))
                 .or_insert_with(|| (0, Vec::new(), 0));
-            entry.0 = entry.0.saturating_add(u64::from(assignment.units));
+            entry.0 = entry.0.saturating_add(assignment.units);
             if !entry.1.iter().any(|(id, _)| *id == assignment.activity_id) {
                 entry.1.push((assignment.activity_id, assignment.units));
             }
@@ -363,7 +363,7 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
     }
 
     let mut curves = Vec::new();
-    let mut curve_units_bp = 0u64;
+    let mut curve_units_bp = 0u32;
     let mut total_cost = 0i64;
     for resource in &project.resources {
         let days: Vec<ResourceCurveDay> = usage
@@ -372,7 +372,7 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
             .map(
                 |((date, _), (units, per_activity, products))| ResourceCurveDay {
                     date: *date,
-                    units_bp: u32::try_from(*units).unwrap_or(u32::MAX),
+                    units_bp: *units,
                     cost: saturate_i64(*products / i128::from(FULL_UNITS)),
                     per_activity: per_activity.clone(),
                 },
@@ -381,10 +381,7 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
         if days.is_empty() {
             continue;
         }
-        let total_units_bp = days
-            .iter()
-            .map(|day| u64::from(day.units_bp))
-            .fold(0u64, u64::saturating_add);
+        let total_units_bp = days.iter().map(|day| day.units_bp).fold(0u32, u32::saturating_add);
         let resource_cost = days
             .iter()
             .map(|day| day.cost)
@@ -403,7 +400,7 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
 
     // Independent recomputation of the assigned units straight from the model:
     // per activity, per distinct resource, units times scheduled working days.
-    let mut assigned_units_bp = 0u64;
+    let mut assigned_units_bp = 0u32;
     for activity in &project.activities {
         let Some(result) = computed.activity(activity.id) else {
             continue;
@@ -415,7 +412,7 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
             None => &project.calendar,
             Some(id) => project.calendars.calendar(id).unwrap_or(&project.calendar),
         };
-        let mut working_days = 0u64;
+        let mut working_days = 0u32;
         let mut day = result.scheduled_start;
         while day <= result.scheduled_finish {
             if calendar.is_working_day(day) {
@@ -432,9 +429,8 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
                 continue;
             }
             seen.push(resource_id);
-            assigned_units_bp = assigned_units_bp.saturating_add(
-                u64::from(activity.units_for(resource_id)).saturating_mul(working_days),
-            );
+            let assigned = activity.units_for(resource_id).saturating_mul(working_days);
+            assigned_units_bp = assigned_units_bp.saturating_add(assigned);
         }
     }
 
