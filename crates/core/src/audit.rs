@@ -18,9 +18,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use time::Date;
 
-use crate::engine::{schedule_with_minimum_starts, Schedule};
+use crate::engine::{resource_conflicts, schedule_with_minimum_starts, Schedule};
 use crate::model::{
     Activity, ActivityId, Baseline, Calendar, Constraint, LinkType, Project, RelationshipId,
+    FULL_UNITS,
 };
 
 /// Thresholds and context for an audit.
@@ -52,6 +53,11 @@ pub struct AuditConfig {
     /// Working days the critical-path test delays one critical activity by.
     /// Default 600, the DCMA convention.
     pub critical_path_nudge_days: u32,
+    /// Total assigned units (in basis points of a whole resource unit) that a
+    /// resource may exceed its per-day capacity by before the capacity check
+    /// flags the day. Default 0: any over-allocation above capacity fires.
+    #[serde(default)]
+    pub overload_tolerance_units_bp: u32,
 }
 
 /// Default long-lag threshold: one working week.
@@ -71,6 +77,7 @@ impl Default for AuditConfig {
             bei_min_bp: 9500,
             cpli_min_bp: 9500,
             critical_path_nudge_days: 600,
+            overload_tolerance_units_bp: 0,
         }
     }
 }
@@ -116,6 +123,8 @@ pub enum CheckId {
     UnnecessaryConstraints,
     /// A relationship with a lag longer than the long-lag threshold.
     LongLags,
+    /// A resource committed beyond its stated capacity on a working day.
+    ResourceOverload,
 }
 
 impl CheckId {
@@ -140,6 +149,7 @@ impl CheckId {
             Self::RedundantLogic => "AUDIT-REDUNDANT",
             Self::UnnecessaryConstraints => "AUDIT-UNNECESSARY",
             Self::LongLags => "AUDIT-LONGLAG",
+            Self::ResourceOverload => "AUDIT-OVERLOAD",
         }
     }
 
@@ -164,6 +174,7 @@ impl CheckId {
             Self::RedundantLogic => "Logic — redundant logic",
             Self::UnnecessaryConstraints => "Constraints — unnecessary constraints",
             Self::LongLags => "Logic — long lags",
+            Self::ResourceOverload => "Resources — capacity over-allocation",
         }
     }
 }
@@ -286,6 +297,7 @@ pub fn audit(
         check_high_duration(project, config),
         check_invalid_dates(project, schedule, config),
         check_missing_resources(project),
+        check_resource_overload(project, schedule, config),
         check_missed_tasks(project, baseline, config),
         check_baseline_execution_index(project, baseline, config),
         check_critical_path_test(project, schedule, config),
@@ -1160,6 +1172,82 @@ fn check_missing_resources(project: &Project) -> CheckResult {
         ),
         findings,
     )
+}
+
+fn check_resource_overload(
+    project: &Project,
+    schedule: &Schedule,
+    config: &AuditConfig,
+) -> CheckResult {
+    if project.resources.is_empty() {
+        return not_applicable(
+            CheckId::ResourceOverload,
+            CheckCategory::Resources,
+            "The project has no resources loaded, so resource checks are skipped.",
+        );
+    }
+    // The engine already aggregates usage per (day, resource) pair and finds
+    // every day a resource is committed beyond its capacity; the check adds
+    // the configurable tolerance and the per-activity findings.
+    let conflicts = resource_conflicts(project, schedule);
+    let tolerance = u64::from(config.overload_tolerance_units_bp);
+    let mut findings = Vec::new();
+    for conflict in &conflicts {
+        let over = u64::from(conflict.required).saturating_sub(u64::from(conflict.capacity));
+        if over <= tolerance {
+            continue;
+        }
+        let resource_name = project
+            .resource(conflict.resource_id)
+            .map(|resource| resource.name.as_str())
+            .unwrap_or("unknown resource");
+        for &activity_id in &conflict.activities {
+            let Some(over_activity) = activity(project, activity_id) else {
+                continue;
+            };
+            findings.push(Finding::Activity {
+                id: activity_id,
+                name: over_activity.name.clone(),
+                detail: format!(
+                    "needs {} of {} units of {} on {}, above capacity; reduce the \
+                     assignment, re-level the schedule, or raise the capacity deliberately",
+                    units(conflict.required),
+                    units(conflict.capacity),
+                    resource_name,
+                    conflict.date,
+                ),
+            });
+        }
+    }
+    let outcome = if findings.is_empty() {
+        CheckOutcome::Pass
+    } else {
+        CheckOutcome::Fail
+    };
+    make(
+        CheckId::ResourceOverload,
+        CheckCategory::Resources,
+        outcome,
+        Some(format!(
+            "{} resource-days over capacity on {} resource-day conflicts",
+            findings.len(),
+            conflicts.len()
+        )),
+        Some(format!(
+            "no resource assigned more than capacity plus {} units on any day",
+            units(config.overload_tolerance_units_bp)
+        )),
+        format!(
+            "{} activity-day assignments push a resource past its stated capacity.",
+            findings.len()
+        ),
+        findings,
+    )
+}
+
+/// Units in basis points formatted as whole units with two decimals.
+fn units(units_bp: u32) -> String {
+    format!("{:.2}", f64::from(units_bp) / f64::from(FULL_UNITS))
 }
 
 fn check_missed_tasks(
@@ -2243,5 +2331,96 @@ mod tests {
         let second = run(&project);
 
         assert_eq!(first, second);
+    }
+
+    #[test]
+    fn resource_overload_fires_on_a_day_beyond_capacity() {
+        // Two activities share one crew of capacity 1 on Jan 5-6 (both 2-day
+        // activities run in parallel): required 20_000 bp against 10_000 bp
+        // capacity, 10_000 bp over. Each activity is a finding.
+        let mut project = project();
+        let a = add_activity(&mut project, 1, "Dig", 2);
+        let b = add_activity(&mut project, 2, "Pour", 2);
+        project.resources.push(Resource::new(ResourceId(1), "Crew"));
+        project.activities[0].resources = vec![ResourceId(1)];
+        project.activities[1].resources = vec![ResourceId(1)];
+
+        let report = run(&project);
+
+        assert_eq!(outcome(&report, CheckId::ResourceOverload), CheckOutcome::Fail);
+        let check = report.check(CheckId::ResourceOverload).expect("check present");
+        assert_eq!(check.findings.len(), 2);
+        assert!(check.findings.iter().any(|finding| matches!(
+            finding,
+            Finding::Activity { id, detail, .. }
+                if *id == a
+                    && detail.contains("needs 2.00 of 1.00 units")
+                    && detail.contains("on 2026-01-05")
+        )));
+        // Jan 7-8 the crew is single-loaded: nothing over capacity there.
+        assert_eq!(check.measured.as_deref(), Some("4 resource-days over capacity on 2 resource-day conflicts"));
+    }
+
+    #[test]
+    fn resource_overload_passes_at_exactly_capacity() {
+        // One activity on one crew of capacity 1: required 10_000 bp equals
+        // capacity 10_000 bp, which is not an over-allocation.
+        let mut project = project();
+        add_activity(&mut project, 1, "Dig", 3);
+        project.resources.push(Resource::new(ResourceId(1), "Crew"));
+        project.activities[0].resources = vec![ResourceId(1)];
+
+        let report = run(&project);
+
+        assert_eq!(outcome(&report, CheckId::ResourceOverload), CheckOutcome::Pass);
+        let check = report.check(CheckId::ResourceOverload).expect("check present");
+        assert!(check.findings.is_empty());
+    }
+
+    #[test]
+    fn resource_overload_respects_the_tolerance() {
+        // The same 10_000 bp overload passes when the tolerance absorbs it,
+        // but a tolerance below the overload still fires.
+        let mut project = project();
+        let a = add_activity(&mut project, 1, "Dig", 2);
+        let b = add_activity(&mut project, 2, "Pour", 2);
+        project.resources.push(Resource::new(ResourceId(1), "Crew"));
+        project.activities[0].resources = vec![ResourceId(1)];
+        project.activities[1].resources = vec![ResourceId(1)];
+
+        let absorbing = AuditConfig {
+            overload_tolerance_units_bp: FULL_UNITS,
+            ..AuditConfig::default()
+        };
+        let absorbed = run_with(&project, None, &absorbing);
+        assert_eq!(
+            outcome(&absorbed, CheckId::ResourceOverload),
+            CheckOutcome::Pass
+        );
+
+        let tighter = AuditConfig {
+            overload_tolerance_units_bp: FULL_UNITS - 1,
+            ..AuditConfig::default()
+        };
+        let fired = run_with(&project, None, &tighter);
+        assert_eq!(outcome(&fired, CheckId::ResourceOverload), CheckOutcome::Fail);
+        let check = fired.check(CheckId::ResourceOverload).expect("check present");
+        assert!(check.findings.iter().any(|finding| matches!(
+            finding,
+            Finding::Activity { id, .. } if *id == a || *id == b
+        )));
+    }
+
+    #[test]
+    fn resource_overload_is_not_applicable_without_resources() {
+        let mut project = project();
+        add_activity(&mut project, 1, "Dig", 2);
+
+        let report = run(&project);
+
+        assert_eq!(
+            outcome(&report, CheckId::ResourceOverload),
+            CheckOutcome::NotApplicable
+        );
     }
 }
