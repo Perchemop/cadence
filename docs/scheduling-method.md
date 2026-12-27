@@ -282,6 +282,35 @@ Every asserted metric carries a step-by-step hand-computation comment beside
 its assertion, mirroring the known-schedule pattern. Spec:
 [`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
 
+## Resource capacity
+
+Resource capacity is a reporting concern, not a scheduling constraint: the
+schedule is built without resources (see the non-goals below), and the
+assigned units are then reconciled against each resource's per-day capacity.
+Units are basis points of one whole unit per working day (`10_000` is one
+unit, see `FULL_UNITS`); a resource's `capacity` states the units it can
+supply on one working day. A day is over-allocated when the summed assigned
+units exceed the capacity, which the audit reports as `AUDIT-OVERLOAD`
+(`CheckId::ResourceOverload`, Resources category); the tolerance above
+capacity is configurable in `AuditConfig`
+(`overload_tolerance_units_bp`, default 0). Exactly-at-capacity days are not
+over-allocations. The time-phased curve of per-day units and cost per
+resource lands in the Markdown report, and the daily cost bill derives from
+the D25 rate table (`rate_on` per day, per-assignment overrides honoured).
+
+The reconciled worked example lives in `crates/core/tests/known_resources.rs`
+(v0.35.0, gate 4): a two-resource four-activity FS chain (Crew capacity 1,
+Crane capacity 2) where activity B on Monday 12 January carries 2.00 units
+of Crew against the capacity of 1.00 - the seeded overload, with the finding
+asserting measured units 2.00 against capacity 1.00 - while every other day
+sits at or under capacity, including five exactly-at-capacity days that must
+pass with no finding. The daily units reconcile against the assignment model
+(Crew 170_000, Crane 210_000 basis-point units) and the daily cost bill
+reconciles against the D25 arithmetic (Crew 8_500, Crane 18_900, total
+27_400 minor units). Every asserted number carries a step-by-step
+hand-computation comment beside its assertion. Spec:
+[`docs/specs/v0.35.0-resource-curves.spec.md`](specs/v0.35.0-resource-curves.spec.md).
+
 ## What the engine does not do (non-goals)
 
 - **No resource leveling in the schedule.** `schedule()` never delays an

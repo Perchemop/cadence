@@ -51,7 +51,7 @@ network, no account and no AI provider.
 - Baselines are stored as snapshots and the GUI overlays them.
 - **Test exists:** `baseline_snapshots_are_immutable_after_progress_updates` in `crates/core/src/engine.rs:3491` asserts that progress updates cannot mutate stored baselines.
 
-### 4. Resources and earned value — **EVM half closed (v0.32.0), resource curves open**
+### 4. Resources and earned value — **closed (v0.32.0 EVM, v0.35.0 resources)**
 
 - EVM metrics (PV, EV, AC, SV, CV, SPI, CPI, EAC, BAC, TCPI, VAC) exist with
   unit tests.
@@ -63,8 +63,17 @@ network, no account and no AI provider.
   step-by-step comment, plus the zero-denominator `None` conventions.
   `docs/scheduling-method.md` names the example that pins each formula. Spec:
   [`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
-- **Gap:** resource curves (time-phased usage by resource) are still missing;
-  only a flat usage table ships.
+- **Shipped v0.35.0:** the resource half — capacity over-allocation audit
+  check `AUDIT-OVERLOAD` (`CheckId::ResourceOverload`, Resources category,
+  tolerance configurable in `AuditConfig`), the time-phased resource curve
+  in the Markdown report, and the reconciled worked example
+  `crates/core/tests/known_resources.rs` — a two-resource four-activity FS
+  chain with one seeded overload day (measured units and capacity asserted
+  on the finding) and an exactly-at-capacity day that must pass, plus units
+  and cost reconciliations, every value derived in a step-by-step comment.
+  Spec:
+  [`docs/specs/v0.35.0-resource-curves.spec.md`](specs/v0.35.0-resource-curves.spec.md).
+  With the EVM half (v0.32.0), gate 4 is fully closed.
 
 ### 5. Interchange trust — **partial, documented loss**
 
@@ -139,8 +148,13 @@ network, no account and no AI provider.
 
 ## Current slice
 
+**v0.35.0 — gate 4 resource curves and over-allocation.** Closes the
+resources half of gate 4 (resources and earned value); with the EVM half
+(v0.32.0) the gate is fully closed. Spec:
+[`docs/specs/v0.35.0-resource-curves.spec.md`](specs/v0.35.0-resource-curves.spec.md).
+
 **v0.32.0 — gate 4 EVM worked example.** Closes the EVM half of gate 4
-(resources and earned value); resource curves remain open. Spec:
+(resources and earned value). Spec:
 [`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
 
 **v0.31.0 — gate 2 known-schedule worked examples.** Closes gate 2
@@ -172,6 +186,6 @@ Suggested by gate value, not by owner expansion priority:
 3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
 4. Known-schedule worked examples for the CPM engine (gate 2) — **done v0.31.0** (`crates/core/tests/known_schedules.rs`).
 5. Performance budget with a measurement (gate 7) — **done v0.34.0** (`docs/performance-budget.md`; four new timing gates in `crates/persistence/tests/performance.rs` and `crates/core/tests/performance.rs`).
-6. Resource and EVM worked examples, then resource curves (gate 4) — **EVM half done v0.32.0** (`crates/core/tests/known_evm.rs`); resource curves still open.
+6. Resource and EVM worked examples, then resource curves (gate 4) — **done** (EVM half v0.32.0, `crates/core/tests/known_evm.rs`; resource curves v0.35.0, `crates/core/tests/known_resources.rs`).
 7. Real programme end to end (gate 12), with the manual screen-reader passes
    and the real-machine packaging proofs folded in.
