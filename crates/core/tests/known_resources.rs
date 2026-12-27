@@ -237,18 +237,18 @@ fn resource_curve_reconciles_against_hand_computation() {
     //          -> 4_500 + 900 + 4_500 + 9_000 = 18_900
     //
     // Grand total: 8_500 + 18_900 = 27_400 minor units.
-    let mut crew_cost = 0i128;
-    let mut crane_cost = 0i128;
+    let mut crew_cost = 0i64;
+    let mut crane_cost = 0i64;
     for (&day, assignments) in &histogram.entries {
         let crew_rate = project.resource(CREW).expect("Crew loaded").rate_on(day);
         let crane_rate = project.resource(CRANE).expect("Crane loaded").rate_on(day);
         for assignment in assignments {
-            let cost = i128::from(assignment.units)
+            let cost = i64::from(assignment.units)
                 * match assignment.resource_id {
                     CREW => crew_rate,
                     _ => crane_rate,
                 }
-                / i128::from(FULL_UNITS);
+                / i64::from(FULL_UNITS);
             if assignment.resource_id == CREW {
                 crew_cost += cost;
             } else {
