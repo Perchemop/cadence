@@ -261,17 +261,29 @@ fn resource_curve_reconciles_against_hand_computation() {
 
     // The curve's cost bill reconciles with the model's own time-phased cost
     // (the EVM-half D25 arithmetic): each activity charged at the day's
-    // effective rate over its working days.
+    // effective rate over its own working days - the days the histogram shows
+    // that activity consuming resources. The full 16-day window must not be
+    // handed to every activity: that bills activity B (1 working day) for all
+    // 16 and inflates the total to 112_000.
     //   A: Crew 2_500 + Crane 4_500 = 7_000
     //   B: Crew 1_000 + Crane   900 = 1_900
     //   C: Crew 2_500 + Crane 4_500 = 7_000
     //   D: Crew 2_500 + Crane 9_000 = 11_500
     //   -> 7_000 + 1_900 + 7_000 + 11_500 = 27_400
-    let working_days: Vec<Date> = histogram.entries.keys().copied().collect();
     let phased: i64 = project
         .activities
         .iter()
-        .map(|activity| activity.resource_cost_phased(&project.resources, &working_days))
+        .map(|activity| {
+            let days: Vec<Date> = histogram
+                .entries
+                .iter()
+                .filter(|(_, assignments)| {
+                    assignments.iter().any(|assignment| assignment.activity_id == activity.id)
+                })
+                .map(|(day, _)| *day)
+                .collect();
+            activity.resource_cost_phased(&project.resources, &days)
+        })
         .sum();
     assert_eq!(phased, crew_cost + crane_cost);
     assert_eq!(phased, 27_400);
