@@ -381,7 +381,10 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
         if days.is_empty() {
             continue;
         }
-        let total_units_bp = days.iter().map(|day| day.units_bp).fold(0u32, u32::saturating_add);
+        let total_units_bp = days
+            .iter()
+            .map(|day| day.units_bp)
+            .fold(0u32, u32::saturating_add);
         let resource_cost = days
             .iter()
             .map(|day| day.cost)
