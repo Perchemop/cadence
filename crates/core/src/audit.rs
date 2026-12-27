@@ -2337,7 +2337,8 @@ mod tests {
     fn resource_overload_fires_on_a_day_beyond_capacity() {
         // Two activities share one crew of capacity 1 on Jan 5-6 (both 2-day
         // activities run in parallel): required 20_000 bp against 10_000 bp
-        // capacity, 10_000 bp over. Each activity is a finding.
+        // capacity on each of the two days, 10_000 bp over. Each activity-day
+        // pair is a finding: 2 activities x 2 days = 4.
         let mut project = project();
         let a = add_activity(&mut project, 1, "Dig", 2);
         add_activity(&mut project, 2, "Pour", 2);
@@ -2354,7 +2355,7 @@ mod tests {
         let check = report
             .check(CheckId::ResourceOverload)
             .expect("check present");
-        assert_eq!(check.findings.len(), 2);
+        assert_eq!(check.findings.len(), 4);
         assert!(check.findings.iter().any(|finding| matches!(
             finding,
             Finding::Activity { id, detail, .. }

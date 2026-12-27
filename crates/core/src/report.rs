@@ -5,12 +5,14 @@
 //! printing out of the GUI (and any print-dialog dependency) while giving the
 //! CLI a headless report command.
 //!
-//! The report has four sections, omitted when they carry no information:
+//! The report has five sections, omitted when they carry no information:
 //!
 //! * **Schedule** — every activity with its duration, scheduled dates, total
 //!   float, criticality and assigned resources.
 //! * **Resources** — per resource: capacity, committed days, over-allocated
 //!   days.
+//! * **Resource curve** — per working day, the units and flat cost each used
+//!   resource is committed to, with the units and cost reconciliations.
 //! * **Earned value** — metrics against the most recent baseline at a status
 //!   date; only written when a baseline exists.
 //! * **Baselines** — name, capture date and snapshot count.
@@ -59,6 +61,7 @@ pub fn project_report(project: &Project, status_date: Date) -> String {
     if let Some(computed) = &computed {
         schedule_section(project, computed, &mut report);
         resources_section(project, computed, &mut report);
+        resource_curve_section(project, computed, &mut report);
     }
     earned_value_section(project, status_date, &mut report);
     baselines_section(project, &mut report);
@@ -443,6 +446,60 @@ pub fn resource_curve_report(project: &Project, computed: &Schedule) -> Resource
     }
 }
 
+/// Markdown resource-curve section: the time-phased curve per resource with
+/// the units and cost reconciliations. Written only when at least one resource
+/// is used on at least one working day, to keep reports quiet for programmes
+/// without resource work.
+fn resource_curve_section(project: &Project, computed: &Schedule, report: &mut String) {
+    let curve = resource_curve_report(project, computed);
+    if curve.curves.is_empty() {
+        return;
+    }
+    let _ = writeln!(report);
+    let _ = writeln!(report, "## Resource curve");
+    let _ = writeln!(report);
+    for resource_curve in &curve.curves {
+        let _ = writeln!(
+            report,
+            "### {} (capacity {} per day)",
+            escape_table(&resource_curve.resource_name),
+            resource_curve.capacity
+        );
+        let _ = writeln!(report);
+        let _ = writeln!(report, "| Date | Units | Activities | Cost |");
+        let _ = writeln!(report, "|---|---:|---|---:|");
+        for day in &resource_curve.days {
+            let activities = day
+                .per_activity
+                .iter()
+                .map(|(id, activity_units)| format!("{} ({})", id.0, units(*activity_units)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let _ = writeln!(
+                report,
+                "| {} | {} | {} | {} |",
+                day.date,
+                units(day.units_bp),
+                escape_table(&activities),
+                money(day.cost),
+            );
+        }
+        let _ = writeln!(
+            report,
+            "| Total | {} | | {} |",
+            units(resource_curve.total_units_bp),
+            money(resource_curve.total_cost)
+        );
+        let _ = writeln!(report);
+    }
+    let _ = writeln!(report, "{}", curve.reconciliation_note());
+}
+
+/// Units in basis points formatted as whole units with two decimals.
+fn units(units_bp: u32) -> String {
+    format!("{:.2}", f64::from(units_bp) / f64::from(FULL_UNITS))
+}
+
 fn earned_value_section(project: &Project, status_date: Date, report: &mut String) {
     let Some(baseline) = project.baselines.iter().max_by_key(|baseline| baseline.id) else {
         return;
@@ -816,6 +873,35 @@ mod tests {
         // Five distinct working days with usage: Jan 5, 6, 8, 9, 12.
         assert_eq!(crew.days.len(), 5);
         assert_eq!(crew.total_units_bp, 70_000);
+    }
+
+    #[test]
+    fn the_report_carries_the_resource_curve_section() {
+        let project = sample();
+        let report = project_report(&project, date(2026, Month::January, 9));
+
+        assert!(report.contains("## Resource curve"), "{report}");
+        assert!(report.contains("### Crew A (capacity 1 per day)"), "{report}");
+        // Jan 5 carries Survey (id 1) and Pour (id 3), two whole units.
+        assert!(
+            report.contains("| 2026-01-05 | 2.00 | 1 (1.00), 3 (1.00) | 0.00 |"),
+            "{report}"
+        );
+        assert!(report.contains("| Total | 7.00 | | 0.00 |"), "{report}");
+        assert!(report.contains("Units reconcile"), "{report}");
+    }
+
+    #[test]
+    fn a_report_without_resource_work_has_no_curve_section() {
+        let start = date(2026, Month::January, 5);
+        let mut project = Project::new("No crew", start);
+        project
+            .activities
+            .push(Activity::new(ActivityId(1), "Survey", 2));
+
+        let report = project_report(&project, start);
+
+        assert!(!report.contains("## Resource curve"), "{report}");
     }
 
     #[test]
