@@ -1,4 +1,4 @@
-# Mutation testing (guide §9): cargo-mutants injects small faults and fails
+# Mutation testing: cargo-mutants injects small faults and fails
 # when the suite still passes, which is the only cheap evidence that the CPM
 # assertions actually constrain the schedule instead of restating it.
 #

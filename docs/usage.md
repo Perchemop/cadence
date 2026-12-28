@@ -3,7 +3,7 @@
 Cadence is a command-line and desktop application for Critical Path Method
 scheduling. This page covers the commands, the file formats, the keyboard
 map, and the report output. Design decisions behind all of it live in
-[`DECISIONS.md`](../DECISIONS.md).
+[`docs/decisions.md`](../docs/decisions.md).
 
 ## Projects and the command line
 
@@ -34,8 +34,7 @@ takes the file path; with no arguments `cadence` runs a built-in demo project.
 ## Machine-readable output
 
 `cadence --json` and `cadence load <file> --json` print the schedule as one
-JSON document, so that scripts and assistive technology (guide section 21.5,
-accessibility of tooling) never have to parse the aligned plain-text table.
+JSON document, so that scripts and assistive technology (accessibility of tooling) never have to parse the aligned plain-text table.
 The top-level `cadence` member is the document's own schema version (1), and
 `kind` says which document it is:
 
@@ -57,8 +56,8 @@ human needs goes to stderr as diagnostics of the form
 
 ## Auditing a programme
 
-`cadence audit <file>` runs the schedule-quality audit (research note
-[`schedule-audit.md`](research/schedule-audit.md), owner-approved) over a
+`cadence audit <file>` runs the schedule-quality audit (see
+[`clean-room.md`](clean-room.md)) over a
 project file and prints one block per check: the stable check id
 (`AUDIT-LOGIC`, `AUDIT-LEADS`, …), the outcome in words (`pass`, `FAIL`,
 `n/a`), the measured value, the threshold, a plain sentence, and the flagged

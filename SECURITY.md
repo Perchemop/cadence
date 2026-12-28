@@ -2,7 +2,7 @@
 
 Cadence is offline-first: the scheduling engine, the model, and the desktop
 application work without network access. The release artefact links no runtime
-network capability by design (see `docs/research/update-check-stub.md` for the
+network capability by design (see `docs/update-signing.md` for the
 deliberate "reads the version, no network call" decision). Still, bugs happen —
 especially in a project that parses files and does arithmetic on dates.
 
@@ -106,7 +106,7 @@ Short, and written down so that a bad day has a plan:
 4. **Tell people.** The release notes and advisory are the notification channel;
    there is no mailing list. If a downstream fork or consumer is affected, they
    are contacted directly where identifiable.
-5. **Learn.** Any incident gets recorded in [`DECISIONS.md`](DECISIONS.md) or the
+5. **Learn.** Any incident gets recorded in [`docs/decisions.md`](docs/decisions.md) or the
    changelog with the reasoning, so the same class of bug is cheaper to catch
    next time.
 

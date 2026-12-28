@@ -15,7 +15,7 @@
 //! No production code is exercised beyond the public `schedule`,
 //! `resource_histogram`, `resource_conflicts`, `audit` and
 //! `resource_curve_report` entry points.
-//! Spec: `docs/specs/v0.35.0-resource-curves.spec.md`. All data is synthetic.
+//! All data is synthetic.
 
 use cadence_core::audit::{AuditConfig, CheckCategory, CheckId, CheckOutcome, Finding};
 use cadence_core::engine::{resource_conflicts, resource_histogram, schedule};

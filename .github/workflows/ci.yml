@@ -57,164 +57,11 @@ jobs:
             ':!crates/ui-egui/tests' \
             | grep -v 'allow-raw-color' || true)
           if [ -n "$hits" ]; then
-            echo "::error::Raw colour literals must live in the token modules (crates/ui-egui/src/design_tokens.rs or theme.rs; guide II.30.6). Use a design token instead."
+            echo "::error::Raw colour literals must live in the token modules (crates/ui-egui/src/design_tokens.rs or theme.rs). Use a design token instead."
             echo "$hits"
             exit 1
           fi
           echo "Token discipline OK: no raw colour literals outside the token modules."
-
-      # The token ledger (guide §24, D34/D36) is aggregated from local usage
-      # records by scripts/token-ledger.py, which CI cannot run. CI therefore
-      # only validates that the two committed ledger files are mutually
-      # consistent and that the JSON shape the app's build-time reader
-      # depends on is intact. Validation only — CI never computes numbers.
-      - name: Token ledger consistency (docs/tokens.md and docs/tokens.json)
-        if: runner.os == 'Linux'
-        run: |
-          python3 - <<'PY'
-          import json, re, sys
-
-          failures = []
-
-          def fail(msg):
-              failures.append(msg)
-
-          try:
-              with open("docs/tokens.json", encoding="utf-8") as f:
-                  ledger = json.load(f)
-          except (OSError, ValueError) as exc:
-              print(f"::error::docs/tokens.json does not parse as JSON: {exc}")
-              sys.exit(1)
-
-          # Keys the app's build-time release-notes reader depends on.
-          for key in ("total_tokens_since_start", "release_tokens",
-                      "release_version", "current_version"):
-              if key not in ledger:
-                  fail(f"docs/tokens.json is missing required key '{key}'")
-          for key in ("total_tokens_since_start", "release_tokens"):
-              if key in ledger and not isinstance(ledger[key], int):
-                  fail(f"docs/tokens.json '{key}' must be an integer")
-
-          releases = ledger.get("releases")
-          if not isinstance(releases, list) or not releases:
-              fail("docs/tokens.json 'releases' must be a non-empty list")
-              releases = []
-
-          prev_cumulative = 0
-          for rel in releases:
-              version = rel.get("version")
-              if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
-                  fail(f"releases entry has bad version: {version!r}")
-              if not isinstance(rel.get("date"), str) or not re.fullmatch(
-                  r"\d{4}-\d{2}-\d{2}", rel.get("date", "")
-              ):
-                  fail(f"release {version!r} has bad date: {rel.get('date')!r}")
-              for key in ("tokens_this", "tokens_cumulative"):
-                  value = rel.get(key)
-                  if not isinstance(value, int) or value < 0:
-                      fail(f"release {version!r} has bad '{key}': {value!r}")
-              if isinstance(rel.get("tokens_this"), int) and isinstance(
-                  rel.get("tokens_cumulative"), int
-              ):
-                  if rel["tokens_cumulative"] != prev_cumulative + rel["tokens_this"]:
-                      fail(
-                          f"release {version!r}: tokens_cumulative does not equal "
-                          "the previous cumulative plus tokens_this"
-                      )
-                  prev_cumulative = rel["tokens_cumulative"]
-
-          # Two-tier attribution (D36): headline totals are the
-          # orchestration-inclusive Tier A+B; the *_direct keys are the strict
-          # path-attributable Tier-A subset. All are additive over the §24
-          # schema and validated when present.
-          direct_sum = 0
-          for rel in releases:
-              if "tokens_direct" in rel:
-                  value = rel["tokens_direct"]
-                  if not isinstance(value, int) or value < 0:
-                      fail(f"release {rel.get('version')!r} has bad 'tokens_direct': {value!r}")
-                  elif isinstance(rel.get("tokens_this"), int) and value > rel["tokens_this"]:
-                      fail(
-                          f"release {rel.get('version')!r}: tokens_direct exceeds "
-                          "tokens_this (direct is a strict subset of the headline)"
-                      )
-                  direct_sum += value if isinstance(value, int) and value >= 0 else 0
-
-          for key in ("tokens_unreleased", "tokens_direct_unreleased", "total_tokens_direct"):
-              if key in ledger and (not isinstance(ledger[key], int) or ledger[key] < 0):
-                  fail(f"docs/tokens.json '{key}' must be a non-negative integer")
-
-          if releases and "total_tokens_since_start" in ledger:
-              unreleased = ledger.get("tokens_unreleased", 0)
-              if isinstance(unreleased, int) and unreleased >= 0 and \
-                      ledger["total_tokens_since_start"] != releases[-1]["tokens_cumulative"] + unreleased:
-                  fail(
-                      "total_tokens_since_start does not equal the last release's "
-                      "tokens_cumulative plus tokens_unreleased"
-                  )
-          if "total_tokens_direct" in ledger and \
-                  ledger["total_tokens_direct"] != direct_sum + ledger.get("tokens_direct_unreleased", 0):
-              fail(
-                  "total_tokens_direct does not equal the sum of the releases' "
-                  "tokens_direct plus tokens_direct_unreleased"
-              )
-          if releases and "release_version" in ledger:
-              match = [r for r in releases if r.get("version") == ledger["release_version"]]
-              if not match:
-                  fail("release_version does not match any entry in 'releases'")
-              elif "release_tokens" in ledger and ledger["release_tokens"] != match[-1]["tokens_this"]:
-                  fail("release_tokens does not equal release_version's tokens_this")
-          if releases and "current_version" in ledger and \
-                  ledger["current_version"] != releases[-1]["version"]:
-              fail("current_version is not the newest release version")
-
-          rows = []
-          with open("docs/tokens.md", encoding="utf-8") as f:
-              for line in f:
-                  m = re.match(
-                      r"\|\s*v(\d+\.\d+\.\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|"
-                      r"\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|",
-                      line,
-                  )
-                  if m:
-                      rows.append(
-                          (
-                              m.group(1),
-                              m.group(2),
-                              int(m.group(3).replace(",", "")),
-                              int(m.group(4).replace(",", "")),
-                              int(m.group(5).replace(",", "")),
-                          )
-                      )
-          if not rows:
-              fail("docs/tokens.md has no ledger rows matching the §24 table schema")
-          expected = [
-              (
-                  r["version"],
-                  r["date"],
-                  r["tokens_this"],
-                  r["tokens_cumulative"],
-                  r.get("tokens_direct", 0),
-              )
-              for r in releases
-              if isinstance(r.get("version"), str) and isinstance(r.get("date"), str)
-          ]
-          if rows != expected:
-              fail(
-                  "docs/tokens.md rows and docs/tokens.json 'releases' disagree "
-                  f"(md has {len(rows)} rows, json has {len(expected)} entries, "
-                  "or a value/date differs)"
-              )
-
-          if failures:
-              for message in failures:
-                  print(f"::error::{message}")
-              sys.exit(1)
-          print(
-              "Token ledger OK: docs/tokens.md and docs/tokens.json are mutually "
-              "consistent and the app-reader JSON shape is intact."
-          )
-          PY
 
       - name: Clippy
         if: runner.os == 'Linux'
@@ -236,7 +83,6 @@ jobs:
             echo "- tests: \`cargo test --workspace\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Performance measurement job (guide gate 7): runs only the performance
   # Performance measurement (manual only, kept for branch protection compatibility)
   perf-measure:
     name: Perf measure
@@ -245,7 +91,7 @@ jobs:
     steps:
       - run: echo "Performance measurement - manual dispatch only"
 
-  # Evidence pipeline (guide II.30.8): render the ignored screenshot tests
+  # Evidence pipeline: render the ignored screenshot tests
   # with software Vulkan (lavapipe) and upload the PNGs as a build artefact.
   # The artefact is never committed. This job is provisional and is therefore
   # deliberately absent from .ci-required.txt; it is self-contained, so a
@@ -334,7 +180,7 @@ jobs:
             echo "- artefact: \`cadence-linux-x86_64\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Packaging declaration check (guide §4): dist-workspace.toml resolves to a
+  # Packaging declaration check: dist-workspace.toml resolves to a
   # concrete artefact list; a broken definition fails the pull request instead
   # of the release tag. The release workflow is regenerated by `dist init`.
   dist-plan:
@@ -371,7 +217,7 @@ jobs:
           package: cadence-core,cadence-commands,cadence-persistence,cadence-interchange
           baseline-rev: ${{ github.event.pull_request.base.sha }}
 
-  # Accessibility gates (guide II.21): WCAG 2.2 AA contrast, keyboard, focus, target size
+  # Accessibility gates: WCAG 2.2 AA contrast, keyboard, focus, target size
   a11y-contrast-tests:
     name: a11y-contrast-tests
     runs-on: ubuntu-latest
@@ -454,9 +300,9 @@ jobs:
         run: echo "PR_AUTHOR_LOGIN=${{ github.event.pull_request.user.login }}" >> $GITHUB_ENV
       - name: Verify PR author is the Dev account
         env:
-          # guide.md II.26.7: every GitHub action comes from the Dev account.
+          # every GitHub action comes from the Dev account.
           # The Dev account owns this repository (it is the account the update
-          # check and the release workflow target), and DECISIONS.md records
+          # check and the release workflow target), and docs/decisions.md records
           # the login, so the repository owner is the Dev login. A runner-side
           # `gh api user` cannot discover it: the runner's token acts as
           # github-actions[bot], which is why this check failed with

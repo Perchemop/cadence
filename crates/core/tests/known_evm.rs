@@ -15,7 +15,7 @@
 //!
 //! No production code is exercised beyond the public `schedule`,
 //! `capture_baseline` and `evm_metrics` entry points.
-//! Spec: `docs/specs/v0.32.0-evm-worked-example.spec.md`. Each example
+//! Each example
 //! mirrors the standard PMI earned-value formulas; all data is synthetic.
 
 use cadence_core::engine::{capture_baseline, evm_metrics, schedule};

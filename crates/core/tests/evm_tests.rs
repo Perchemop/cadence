@@ -1,5 +1,5 @@
 // EVM metrics tests — verify EAC/BAC/TCPI/VAC per PMI standard
-// (guide §5.6 TDD: test written first, CI verifies)
+//
 
 use cadence_core::model::{Activity, ActivityId, EvmMetrics};
 

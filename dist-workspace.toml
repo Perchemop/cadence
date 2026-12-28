@@ -25,7 +25,7 @@ targets = [
 pr-run-mode = "plan"
 install-updater = false
 
-# The release workflow stays hand-written and SHA-pinned (guide §20.3) until
+# The release workflow stays hand-written and SHA-pinned until
 # `dist init` is adopted wholesale, so dist must not try to regenerate it.
 # `dist plan` still validates everything in this file.
 allow-dirty = ["ci"]

@@ -1,7 +1,7 @@
 # Cadence design brand
 
 The design vision for Cadence: meaning, shapes, colours, type, spacing —
-original work in the sense of guide Part II §27.4. This document is the source
+original work. This document is the source
 of truth for the *look*; the implementation lives in
 `crates/ui-egui/src/design.rs` and `apply_theme`.
 
@@ -82,3 +82,11 @@ backgrounds.
 
 - Plain, specific, unhysterical. States are sentences ("Nothing is scheduled
   in this window yet"), never exclamations. Errors say what to do next.
+
+## Name
+
+**Cadence** — short, memorable and professional; it suggests the rhythm and
+timing at the heart of project scheduling without resembling any commercial
+scheduling product's name. Crate and binary names use `cadence` /
+`cadence-*` prefixes; the window title is `Cadence — Construction Project
+Scheduling`.

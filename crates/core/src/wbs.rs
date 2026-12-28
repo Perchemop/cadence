@@ -4,7 +4,7 @@
 //! arbitrarily; every mutation validates structure so that the tree can never
 //! contain a cycle, an orphan, or a duplicate identifier.
 //!
-//! Deletion policy (see `DECISIONS.md` D7): a node may only be deleted when it
+//! Deletion policy (see `docs/decisions.md` D7): a node may only be deleted when it
 //! has no children. Activity assignments are validated by the command layer,
 //! which owns knowledge of activities, and are reported as
 //! [`WbsError::HasActivities`].

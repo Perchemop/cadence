@@ -7,7 +7,7 @@
 //!
 //! It is a light, dependency-free check, not a GIS layer: locations are
 //! optional free text and compared case-insensitively after trimming. See
-//! `docs/research/aphex-integration.md` for the public workflow behind it.
+//! `docs/clean-room.md` for the public workflow behind it.
 
 use std::collections::BTreeMap;
 

@@ -280,7 +280,7 @@ BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC for the whole programme against hand-com
 
 Every asserted metric carries a step-by-step hand-computation comment beside
 its assertion, mirroring the known-schedule pattern. Spec:
-[`docs/specs/v0.32.0-evm-worked-example.spec.md`](specs/v0.32.0-evm-worked-example.spec.md).
+the worked examples in the test suite.
 
 ## Resource capacity
 
@@ -309,7 +309,7 @@ pass with no finding. The daily units reconcile against the assignment model
 reconciles against the D25 arithmetic (Crew 8_500, Crane 18_900, total
 27_400 minor units). Every asserted number carries a step-by-step
 hand-computation comment beside its assertion. Spec:
-[`docs/specs/v0.35.0-resource-curves.spec.md`](specs/v0.35.0-resource-curves.spec.md).
+the worked examples in the test suite.
 
 ## What the engine does not do (non-goals)
 
@@ -347,5 +347,5 @@ hand-computation comment beside its assertion. Spec:
 - File formats and what each interchange format preserves:
   [`docs/file-format.md`](file-format.md).
 - Day-to-day commands: [`docs/usage.md`](usage.md).
-- Engine design decisions: `DECISIONS.md` (D6 calendars, D9 derived fields,
+- Engine design decisions: `docs/decisions.md` (D6 calendars, D9 derived fields,
   D10 and D29 constraint pins).

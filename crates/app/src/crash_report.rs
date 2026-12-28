@@ -1,6 +1,6 @@
 //! Crash reporting for the Cadence binary.
 //!
-//! v0.1.0 ships the guide §6.1 *stub*: a panic hook that appends a crash
+//! v0.1.0 ships the *stub*: a panic hook that appends a crash
 //! entry to a local log file and points the user at it. Nothing leaves the
 //! machine; submitting crash reports to GitHub Issues is v0.2.x work and will
 //! only ever send what the user consents to.

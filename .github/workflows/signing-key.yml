@@ -4,8 +4,7 @@ name: Signing key rotation
 # RUNNER and stores the private key (and, when one is in use, its password)
 # as repository Actions secrets. The private key exists only as a GitHub
 # Actions secret: it is never written to the repository, never printed, and
-# never leaves the runner except into the secret store (guide §7.2 — the key
-# is generated on the runner, never on a developer machine).
+# never leaves the runner except into the secret store.
 #
 # This workflow is triggered by hand (workflow_dispatch only): the human
 # triggers the first rotation and every later one.
@@ -119,7 +118,7 @@ jobs:
             echo "- Key ID: \`$KEYID\`"
             echo "- Fingerprint (SHA-256 of the public key file): \`$FPR\`"
             echo
-            echo '### Maintainer follow-up (guide §7.2)'
+            echo '### Maintainer follow-up'
             echo
             echo '1. Record the new public key, key ID and fingerprint in `docs/update-signing.md` (replace the current-fingerprint placeholder, and note the old fingerprint, the rotation date and the reason).'
             echo '2. Ship a new Cadence release that carries the new public key **before** any further release artefacts are signed with the old key, with a Security banner in the release notes.'

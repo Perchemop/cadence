@@ -17,12 +17,13 @@ application's **Keyboard shortcuts** window (toolbar **Shortcuts** or `F1`) and
 in `docs/usage.md`.
 
 - **Menus** — the top bar is a menu bar (**File**, **Edit**, **View**,
-  **Window**, **Help**) followed by the view tabs and a tool cluster, all of
+  **Help**) followed by the view tabs and a tool cluster, all of
   which are ordinary buttons reachable with `Tab`. `Ctrl+W` asks to close the
   window and stops at the unsaved-changes guard; the File menu also carries
   Close and Exit, a **Recent files** list, and the report/print actions.
-- **View switching** — `Ctrl+1`–`Ctrl+9`; the **View** menu lists the same
-  nine views as radio items, and every view tab is reachable with `Tab` and
+- **View switching** — `Ctrl+1`–`Ctrl+9` for the nine numbered views (the
+  tenth, Assistant, is reached from the View menu); the **View** menu lists
+  all ten views as radio items, and every view tab is reachable with `Tab` and
   activates with `Space` or `Enter`.
 - **Activity table** — `Tab` reaches the sortable column headers; `Tab` reaches
   the row labels and `Space`/`Enter` selects a row. `Up`/`Down` select the
@@ -62,7 +63,7 @@ task now requires dragging or clicking a custom-painted area.
 
 ## Screen-reader support
 
-`eframe` 0.35 enables AccessKit by default (the `accesskit` feature is in its
+`eframe` 0.38 enables AccessKit by default (the `accesskit` feature is in its
 default feature set) and `egui-winit` forwards the tree to the platform
 adapter. Standard egui widgets therefore expose their role, label, enabled
 state and selected state.
@@ -72,7 +73,7 @@ an AccessKit label through `Response::widget_info`, summarising the activity
 and critical counts and the project dates. Individual bars are not separate
 AccessKit nodes; the Table view is the semantic alternative, with one row per
 activity and text columns for duration, start, finish, float and criticality.
-Status messages are visible text prefixed with `Status:`; they are not
+Status messages are visible text in the status bar; they are not
 announced as a live region.
 
 Code-level screen-reader semantics are in place, but a manual pass with a
@@ -111,10 +112,10 @@ Recorded honestly, including what is not done:
 - **Gantt panning.** Zoom is keyboard operable; panning the timeline canvas is
   pointer/wheel-driven. The Table view avoids panning entirely.
 - **Live announcements.** Status text is visible and self-describing
-  (`Status: …`) but is not exposed as a live region, so a screen reader will
+  but is not exposed as a live region, so a screen reader will
   not interrupt to read it automatically. Errors that block an operation are
   also shown in the relevant view.
-- **Combo-box popups.** egui 0.35 does not implement native listbox-style
+- **Combo-box popups.** egui 0.38 does not implement native listbox-style
   arrow-key navigation inside a `ComboBox` popup. The button and the items are
   focusable (Tab or the spatial focus arrows reach them, and Space/Enter
   activates), so the path is still keyboard-only, but long lists are slower
@@ -123,7 +124,7 @@ Recorded honestly, including what is not done:
   area so it does not clip permanently, and focus follows construction order.
   On very short windows a focused control below the fold may need the panel
   scrolled into view; the control itself remains reachable with `Tab`.
-- **Focus ring vs. pointer press.** egui 0.35 maps keyboard focus onto the
+- **Focus ring vs. pointer press.** egui 0.38 maps keyboard focus onto the
   widget's `active` visual state, so the focus ring also appears briefly while
   a widget is being pressed or dragged under the pointer. The ring still
   indicates keyboard focus, but it is not distinct from a pointer press.

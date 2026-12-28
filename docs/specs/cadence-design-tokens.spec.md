@@ -315,9 +315,6 @@ ci.sh run "token system integration"
 | `crates/ui-egui/src/lib.rs` | **MODIFIED** (updated re-exports) |
 | `crates/ui-egui/tests/design_token_tests.rs` | **NEW** |
 | `crates/ui-egui/tests/token_validation.rs` | **NEW** |
-| `docs/design/tokens.json` | **NEW** (JSON export) |
-| `docs/design/TOKENS_MIGRATION_PLAN.md` | **NEW** |
-| `docs/design/TOKENS_IMPLEMENTATION_SUMMARY.md` | **NEW** |
 
 ---
 
