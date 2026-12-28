@@ -8361,16 +8361,6 @@ opening {}?",
                 .default_size([700.0, 550.0])
                 .open(&mut open)
                 .show(&ctx, |ui| {
-                    #[derive(serde::Deserialize)]
-                    struct TokensLedger {
-                        total_tokens_since_start: u64,
-                        release_tokens: u64,
-                        release_version: String,
-                    }
-                    let tokens = serde_json::from_str::<TokensLedger>(
-                        include_str!("../../../docs/tokens.json")
-                    ).ok();
-
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
@@ -8404,36 +8394,6 @@ opening {}?",
                                  the message, plain-language schedule facts and SPI/CPI only."
                             );
                             ui.add_space(16.0);
-                            ui.separator();
-                            ui.heading("Token usage metrics (cumulative)");
-                            ui.add_space(8.0);
-                            if let Some(t) = &tokens {
-                                ui.label(format!(
-                                    "• Total tokens consumed since project start: {} \n\
-                                     • Tokens used in release {}: {}",
-                                    t.total_tokens_since_start, t.release_version, t.release_tokens
-                                ));
-                            } else {
-                                ui.label(
-                                    "• Total tokens consumed since project start: —\n\
-                                     • Tokens used in this release: —\n\
-                                     (ledger unavailable)"
-                                );
-                            }
-                            ui.add_space(16.0);
-                            ui.separator();
-                            ui.heading("Per-release app usage");
-                            ui.add_space(8.0);
-                            ui.label("• v0.13.0: Gantt chart 12/15 features, Table view 8/8, Resources 6/8");
-                            ui.add_space(4.0);
-                            ui.label("• v0.12.1: Table view 8/8, Shell 10/10, Diary 4/4");
-                            ui.add_space(4.0);
-                            ui.label("• v0.12.0: Table view 6/8, Diary 2/4");
-                            ui.add_space(4.0);
-                            ui.label("• v0.11.0: Table view 4/8, Gantt chart 3/15");
-                            ui.add_space(4.0);
-                            ui.label("• v0.10.0: Table view 2/8");
-                            ui.add_space(8.0);
                             ui.separator();
                             ui.heading("Full release history");
                             ui.add_space(8.0);

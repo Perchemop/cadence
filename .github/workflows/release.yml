@@ -11,11 +11,6 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
-    inputs:
-      release_tokens:
-        description: "Tokens consumed by this release (measured via scripts/measure-token-usage.py)"
-        required: false
-        default: ""
 
 permissions:
   contents: write
@@ -59,19 +54,6 @@ jobs:
       - name: Build the release binary
         run: cargo build --release -p cadence-app
 
-      - name: Run token ledger script
-        if: runner.os != 'Windows'
-        run: |-
-          if [ -f ~/.local/share/opencode/opencode.db ]; then
-            python3 scripts/token-ledger.py
-          else
-            echo "Skipping token ledger: OpenCode session store not found"
-          fi
-        # Aggregates model-token usage from the local OpenCode session store
-        # into docs/tokens.json and docs/tokens.md per guide §24 (D34/D36).
-        # CI cannot read the local store directly; this step wires the automation
-        # so the ledger is updated on each semver tag.
-
       - name: Create platform installer
         shell: bash
         run: |
@@ -110,7 +92,6 @@ jobs:
     needs: build
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -198,19 +179,6 @@ jobs:
           BODY="release-notes.md"
           : > "$BODY"
           printf '## Cadence %s\n\n' "$TAG" >> "$BODY"
-          # --- Token metrics (ledger) ---
-          RELEASE_TOK="${{ inputs.release_tokens || vars.RELEASE_TOKENS || '' }}"
-          if [[ -z "$RELEASE_TOK" ]]; then
-            echo "::error::No measured token count for ${GITHUB_REF_NAME}. Run 'python3 scripts/measure-token-usage.py ${GITHUB_REF_NAME#v}' locally and re-dispatch with release_tokens=<per_release>, or set the RELEASE_TOKENS repository variable. Refusing to publish a zero that looks measured (guide §6.4)."
-            exit 1
-          fi
-          if [ -f docs/tokens.json ]; then
-            TOTAL="$(jq -r '.total_tokens_since_start // "n/a"' docs/tokens.json)"
-            printf 'Token usage this release: %s. Cumulative since project start: %s.\n\n' "$RELEASE_TOK" "$TOTAL" >> "$BODY"
-          else
-            printf 'Token usage this release: %s. Cumulative since project start: n/a.\n\n' "$RELEASE_TOK" >> "$BODY"
-          fi
-          # --- Summary ---
           printf '## Summary\n\n' >> "$BODY"
           printf 'Cadence %s ships the features and fixes tracked for this release. See the Added / Changed / Fixed sections below for details.\n\n' "$VER" >> "$BODY"
           # --- Content from CHANGELOG.md (single source of truth per §6.4) ---
@@ -236,40 +204,6 @@ jobs:
           echo "body<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
           cat "$BODY" >> "$GITHUB_OUTPUT"
           echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
-
-      - name: Record token metrics for the tag (guide §12.1)
-        id: tokens
-        if: ${{ github.ref_type == 'tag' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TOKENS: ${{ inputs.release_tokens || vars.RELEASE_TOKENS || '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="${GITHUB_REF_NAME#v}"
-          if [[ -z "${RELEASE_TOKENS}" ]]; then
-            echo "::warning::No measured token count for ${tag}; ledger entry skipped. Supply release_tokens or RELEASE_TOKENS next time (guide §6.4)."
-            exit 0
-          fi
-          git config user.name "Cadence Dev"
-          git config user.email "dev@example.com"
-          git fetch origin main
-          git checkout -B "chore/token-ledger-${tag}" origin/main
-          python3 scripts/update-token-ledger.py "${tag}" "${RELEASE_TOKENS}"
-          git add docs/tokens.json
-          if git diff --cached --quiet; then
-            echo "ledger already records ${tag}; nothing to commit"
-            exit 0
-          fi
-          git commit -m "chore(release): record token metrics for ${tag}"
-          git push --force origin "HEAD:chore/token-ledger-${tag}"
-          gh pr create \
-            --base main \
-            --head "chore/token-ledger-${tag}" \
-            --title "chore(release): token metrics for ${tag}" \
-            --body "Automated guide §12.1 token-ledger update for ${tag} (${RELEASE_TOKENS} tokens)." \
-            || echo "PR already exists for chore/token-ledger-${tag}"
 
       - name: Publish the GitHub Release
         shell: bash
