@@ -1311,3 +1311,30 @@ optimisation inside the core.
 **Interchange note.** MSPDI/MPX remain; XER/PMXML import is the top
 interchange gap. Until XER lands, import paths must state their loss clearly
 (gate 5 discipline).
+
+## D47 — Design audit adopted: P0 layout-budget slice before feature work (2026-12-28)
+
+**Owner directive.** A design/UI-UX audit of `main` (evidence: the
+project's own CI kittest renders at three themes and three sizes) scored
+the paid-tool feel 46/100. The five P0 findings are all one root cause —
+the default shell has no space budget, so at 1200×800 the Activity column
+collapses to zero width, the split Gantt clips its origin, the empty state
+is occluded, and rows default to alphabetical order.
+
+**Decision.**
+1. The **P0 layout-budget fix set (F-01 to F-05)** is approved as the
+   next UI slice, ahead of any further feature or polish work: single-draw
+   name cell, column minimums with shedding, five default columns,
+   collapsible inspector, full-screen empty state, WBS default order,
+   Gantt left pad + label placement, one timescale system.
+2. The **design-QA gate (F-24)** lands in the same slice: layout
+   invariants asserted in kittest (Activity column >= 160 px at default
+   size, every visible label inside its panel, empty-state CTA fully
+   visible) and a realistic fixture, so reintroducing F-01 fails CI.
+3. P1/P2 findings (token compliance, shell hierarchy, type/spacing,
+   inspector/forms, specialist views, brand) queue after P0 in the
+   audit's stated order; none may jump the queue without a new decision.
+
+**Acceptance.** At 1000×700, 1200×800 and 1920×1080: activity names
+readable, no clipped chrome, empty-state CTA fully visible, rows in WBS
+order by default — enforced by CI, not by eye.
