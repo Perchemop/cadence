@@ -795,6 +795,11 @@ pub struct CadenceApp {
     pending_delete_activity_id: Option<ActivityId>,
     /// Import dialog state.
     show_import_dialog: bool,
+    /// Pending import-loss disclosure (v0.36.0, gate 5): set when a successful
+    /// import did not preserve every category of project data. The modal is
+    /// shown once per import action; acknowledging it does not roll the import
+    /// back. Holds the imported file's path and the interchange `LossReport`.
+    pending_import_loss: Option<(std::path::PathBuf, cadence_interchange::LossReport)>,
     /// Export dialog state.
     show_export_dialog: bool,
     /// Command palette state (Ctrl+K)
@@ -893,6 +898,30 @@ impl CadenceApp {
     /// rate-table buffers. Public seam for headless tests.
     pub fn select_resource_for_tests(&mut self, id: ResourceId) {
         self.select_resource(id);
+    }
+
+    /// Import a project from a path, driving the same `import_from_path` the
+    /// Import dialog uses. Public seam for headless tests: the kittest
+    /// harness cannot open a native file dialog, so tests trigger the import
+    /// here and then assert on the resulting disclosure state.
+    pub fn import_for_tests(&mut self, path: &std::path::Path) {
+        self.import_from_path(path.to_path_buf());
+    }
+
+    /// Whether an import data-loss disclosure (v0.36.0) is currently
+    /// pending. Public seam for headless tests.
+    pub fn has_pending_import_loss(&self) -> bool {
+        self.pending_import_loss.is_some()
+    }
+
+    /// The current status-bar message, if one is showing.
+    pub fn status_message(&self) -> Option<&str> {
+        self.status_message.as_deref()
+    }
+
+    /// The project currently loaded in the app.
+    pub fn project(&self) -> &cadence_core::model::Project {
+        &self.project
     }
 
     /// Open a table cell for inline editing programmatically, prefilling the
@@ -1177,6 +1206,7 @@ impl CadenceApp {
             collapsed_wbs: HashSet::new(),
             pending_delete_activity_id: None,
             show_import_dialog: false,
+            pending_import_loss: None,
             show_export_dialog: false,
             command_palette: CommandPaletteState::default(),
             toasts: Vec::new(),
@@ -2921,7 +2951,7 @@ impl CadenceApp {
         };
 
         match project {
-            Ok((project, _loss)) => {
+            Ok((project, loss)) => {
                 self.project = project;
                 self.project_path = Some(path.clone());
                 self.add_to_recent_files(path.clone());
@@ -2929,9 +2959,41 @@ impl CadenceApp {
                 self.selected = None;
                 self.dirty = false;
                 self.recompute();
-                self.set_status(format!("Imported {}", path.display()));
+                // Gate 5 (v0.36.0): disclose data loss at the point of use.
+                // The gate is the boolean loss categories, not `LossReport::
+                // has_losses()`: the native JSON report carries a single
+                // informational note ("preserves all project data") with every
+                // loss flag false, and `has_losses()` counts a non-empty notes
+                // vec as a loss. Gating on the categories keeps lossless JSON
+                // imports silent (spec: "JSON round-trip shows nothing") while
+                // CSV / MSPDI / MPX still disclose. The CLI keeps its own
+                // `has_losses()` stderr summary unchanged.
+                let has_data_losses = loss.wbs_codes
+                    || loss.named_calendars
+                    || loss.resource_cost_rates
+                    || loss.assignment_units
+                    || loss.baselines;
+                if has_data_losses {
+                    // The status line is written when the disclosure is
+                    // acknowledged (spec: "Imported <path> (with data loss)");
+                    // the modal is the immediate disclosure.
+                    self.pending_import_loss = Some((path.clone(), loss));
+                } else {
+                    self.pending_import_loss = None;
+                    self.set_status(format!("Imported {}", path.display()));
+                }
             }
             Err(e) => self.set_status(format!("Import failed: {e}")),
+        }
+    }
+
+    /// Acknowledge the pending import-loss disclosure: clear the modal and
+    /// record the import in the status bar. The import itself is never rolled
+    /// back (v0.36.0 spec: acknowledging a loss disclosure does not undo it);
+    /// closing the window without the button takes the same path.
+    fn acknowledge_import_loss(&mut self) {
+        if let Some((path, _loss)) = self.pending_import_loss.take() {
+            self.set_status(format!("Imported {} (with data loss)", path.display()));
         }
     }
 
@@ -8140,6 +8202,44 @@ opening {}?",
                 });
             if !open {
                 self.show_import_dialog = false;
+            }
+        }
+
+        // Import loss disclosure (v0.36.0, gate 5): shown once per import
+        // action when the chosen format did not preserve every category of
+        // project data. Acknowledging (button, Enter, or closing the window)
+        // clears the disclosure and records the import; it never rolls the
+        // import back. Lossless imports set no disclosure, so this stays quiet.
+        if self.pending_import_loss.is_some() {
+            let mut open = true;
+            // Clone the disclosure so the display closure borrows a local, not
+            // `self`; the acknowledge call below then takes the only mutable
+            // borrow of `self` inside the window closure.
+            let disclosure = self.pending_import_loss.clone();
+            egui::Window::new("Import completed with data loss")
+                .collapsible(false)
+                .resizable(false)
+                .open(&mut open)
+                .show(&ctx, |ui| {
+                    let enter_confirms = !ctx.text_edit_focused()
+                        && ctx.input(|input| input.key_pressed(egui::Key::Enter));
+                    if let Some((path, loss)) = &disclosure {
+                        ui.label(format!("Imported {}.", path.display()));
+                        ui.add_space(4.0);
+                        // Reuse the interchange crate's plain-language wording
+                        // (categories + format-specific notes), the same string
+                        // the CLI prints to stderr.
+                        ui.label(loss.summarize());
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if enter_confirms || ui.button("Acknowledge").clicked() {
+                            self.acknowledge_import_loss();
+                        }
+                    });
+                });
+            if !open {
+                self.acknowledge_import_loss();
             }
         }
 

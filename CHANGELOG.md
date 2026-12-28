@@ -13,6 +13,11 @@ orchestrators and subagents), and the strict path-attributable subset
 the current mapping is the accurate parent-chain figure with its
 over-attribution caveat recorded.
 
+## [Unreleased]
+
+### Added
+- **Import data-loss disclosure in the GUI (Gate 5 close-out)**: importing MPX, MSPDI or CSV through the GUI now shows a modal — "Import completed with data loss" — listing the categories the chosen format could not preserve (WBS codes, named calendars, resource cost rates, assignment units, baselines) plus any format-specific notes, using the same plain-language summary the CLI prints to stderr (`LossReport::summarize`). A single Acknowledge button, Enter, or closing the window dismisses the disclosure and records the import in the status bar as "Imported <path> (with data loss)"; acknowledging never rolls the import back. Lossless imports (the native JSON round-trip) stay silent. CLI behaviour is unchanged. Headless coverage: `crates/ui-egui/tests/import_loss_disclosure.rs` (a lossy CSV import raises the disclosure and acknowledging records the import; a lossless JSON import raises nothing). Spec: `docs/specs/v0.36.0-import-loss-disclosure.spec.md`.
+
 ## [0.34.0] - 2026-12-27
 
 ### Added
