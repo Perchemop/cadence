@@ -66,9 +66,14 @@ fn build_harness(
 /// True when a button whose accessible label contains `needle` is visible.
 /// The a11y sweep's named-input rule: every operable control must carry a
 /// non-empty accessible name.
+///
+/// Uses the non-panicking `query_all_*` variant: kittest 0.5.0's `get_all_*`
+/// queries panic ("No nodes found matching the query") when nothing matches,
+/// which breaks absence checks — the whole point of this helper in the
+/// lossless-JSON test, where the button is *correctly* absent.
 fn has_button_labelled(harness: &egui_kittest::Harness<'_>, needle: &str) -> bool {
     harness
-        .get_all_by_label_contains(needle)
+        .query_all_by_label_contains(needle)
         .any(|node| node.accesskit_node().role() == Role::Button)
 }
 
