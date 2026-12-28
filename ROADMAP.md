@@ -11,9 +11,37 @@ where CI cannot see it).
 
 ### Current slice
 
-**v0.34.0 — stated performance budget with measurements (gate 7).** Slice opening 2026-12-26. `docs/performance-budget.md` states every budget with its fixture, rationale and enforcing test: seven CI-enforced timing gates over a 10,000-activity fixture (three pre-existing engine gates plus new save, save+load round trip, Markdown report and PDF report gates in `crates/persistence/tests/performance.rs` and `crates/core/tests/performance.rs`). Budgets catch algorithmic regressions, not runner speed. Spec: [`docs/specs/v0.34.0-performance-budget.spec.md`](docs/specs/v0.34.0-performance-budget.spec.md). Note: v0.33.0 (egui/eframe 0.36 -> 0.38 migration) shipped previously; see CHANGELOG.
+**v0.35.0 — gate 4 resource curves and over-allocation.** Closes the
+resources half of gate 4 (resources and earned value); with the EVM half
+(v0.32.0) the gate is fully closed. Slice opening 2026-12-27:
+[`crates/core/tests/known_resources.rs`](crates/core/tests/known_resources.rs)
+reconciles a two-resource four-activity FS chain — one seeded overload day
+with the measured units and capacity asserted on the `AUDIT-OVERLOAD`
+finding, one exactly-at-capacity day that must pass — against hand
+computation, with the daily units reconciled against the assignment model
+and the daily cost bill reconciled against the D25 rate-table arithmetic;
+the curve lands in the Markdown report and the capacity check joins the
+audit with a configurable tolerance (`AuditConfig`, `CheckId::ResourceOverload`).
+Gate bookkeeping: `docs/next-steps.md` gate 4 fully closed, `docs/gaps.md`
+resources/earned-value row updated, `docs/scheduling-method.md` gains a
+"Resource capacity" note naming the worked example. Spec:
+[`docs/specs/v0.35.0-resource-curves.spec.md`](docs/specs/v0.35.0-resource-curves.spec.md).
+Note: v0.34.0 (stated performance budget with measurements, gate 7) shipped
+previously; see CHANGELOG.
 
-**v0.32.0 — gate 4 EVM worked example.** ✅ **EVM HALF CLOSED 2026-12-21** (resource curves still open) — test + docs slice (no production code changes): [`crates/core/tests/known_evm.rs`](crates/core/tests/known_evm.rs) reconciles a cost-loaded four-activity FS chain — captured baseline, real progress at a mid-programme status date — against hand computation for BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC for the whole programme, with the per-activity PV proration and the zero-denominator `None` conventions pinned alongside, every expected value with a step-by-step hand-computation comment; [`docs/scheduling-method.md`](docs/scheduling-method.md) names the example that pins each formula. Gate bookkeeping: `docs/next-steps.md` gate 4 EVM half closed (resource curves still open), `docs/gaps.md` resources/earned-value row updated. Spec: [`docs/specs/v0.32.0-evm-worked-example.spec.md`](docs/specs/v0.32.0-evm-worked-example.spec.md). Note: v0.31.0 (gate 2 known-schedule worked examples, `crates/core/tests/known_schedules.rs`) shipped previously; see CHANGELOG.
+**v0.34.0 — stated performance budget with measurements (gate 7).** ✅
+Budgets stated 2026-12-26 — `docs/performance-budget.md` states every budget
+with its fixture, rationale and enforcing test: seven CI-enforced timing
+gates over a 10,000-activity fixture (three pre-existing engine gates plus
+new save, save+load round trip, Markdown report and PDF report gates in
+`crates/persistence/tests/performance.rs` and
+`crates/core/tests/performance.rs`). Budgets catch algorithmic regressions,
+not runner speed. Spec:
+[`docs/specs/v0.34.0-performance-budget.spec.md`](docs/specs/v0.34.0-performance-budget.spec.md).
+Note: v0.33.0 (egui/eframe 0.36 -> 0.38 migration) shipped previously; see
+CHANGELOG.
+
+**v0.32.0 — gate 4 EVM worked example.** ✅ **EVM HALF CLOSED 2026-12-21** (resource curves still open at that point; closed by v0.35.0 above) — test + docs slice (no production code changes): [`crates/core/tests/known_evm.rs`](crates/core/tests/known_evm.rs) reconciles a cost-loaded four-activity FS chain — captured baseline, real progress at a mid-programme status date — against hand computation for BAC/PV/EV/AC/CV/SV/CPI/SPI/EAC/TCPI/VAC for the whole programme, with the per-activity PV proration and the zero-denominator `None` conventions pinned alongside, every expected value with a step-by-step hand-computation comment; [`docs/scheduling-method.md`](docs/scheduling-method.md) names the example that pins each formula. Gate bookkeeping: `docs/next-steps.md` gate 4 EVM half closed (resource curves still open), `docs/gaps.md` resources/earned-value row updated. Spec: [`docs/specs/v0.32.0-evm-worked-example.spec.md`](docs/specs/v0.32.0-evm-worked-example.spec.md). Note: v0.31.0 (gate 2 known-schedule worked examples, `crates/core/tests/known_schedules.rs`) shipped previously; see CHANGELOG.
 
 **v0.30.0 — scheduling-method document and file-format reference (gate 10).** ✅ **DOCS COMPLETE 2026-12-19** — [`docs/scheduling-method.md`](docs/scheduling-method.md), [`docs/file-format.md`](docs/file-format.md); schema-version drift check `doc_schema_version_matches_code` in `crates/persistence/tests/doc_drift.rs`.
 
