@@ -181,7 +181,7 @@ everything downstream of it. Full list:
 
 Suggested by gate value, not by owner expansion priority:
 
-1. Interchange loss report at the point of use (gate 5) — **done v0.29.0** (LossReport on all import functions).
+1. Interchange loss report at the point of use (gate 5) — **done v0.36.0** (LossReport on all import functions since v0.29.0; the GUI import now discloses the same loss report in a modal before the user proceeds, matching the CLI stderr summary).
 2. Backup, recovery and corrupt-file handling (gate 6) — **done v0.29.0**.
 3. Scheduling method document and file-format reference (gate 10) — **done v0.30.0**.
 4. Known-schedule worked examples for the CPM engine (gate 2) — **done v0.31.0** (`crates/core/tests/known_schedules.rs`).
