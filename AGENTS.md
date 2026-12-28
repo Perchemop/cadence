@@ -39,3 +39,22 @@ Read first: `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `CHANGELOG.md`,
 - **Docs stay true.** If a change alters behaviour, update `README.md`,
   `docs/usage.md` and `CHANGELOG.md` in the same pull request. Do not add
   process records, diaries or per-session logs to the repository.
+
+<!-- trail:start -->
+## Trail — repo context graph
+
+This repo is indexed in `.trail/cache/`: small linked markdown nodes that explain each
+system and carry exact file:line spans, kept in sync with the code through git.
+
+Before exploring, run `trail find "<concept>"` or read `.trail/index.md` for the map.
+Nodes cite `file:line` into the real source; trust them over fresh greps for orientation.
+When a node disagrees with the code, the code wins - fix the node in the same commit.
+
+Record what you learned with `trail note --title "<the decision in plain words>"` with the text on stdin,
+under `## Decided`, `## Tried and ruled out` and `## Watch out`. A
+summary, never a transcript, and nothing secret. Add `--personal` when it's
+about how this user likes to work or their own machine. A learning added to
+this repo goes in `.trail/learnings/`: commit it with the change, so your
+teammates' agent starts from it. Run `trail check` before you commit or open
+a PR: it flags a change that goes against a learning.
+<!-- trail:end -->

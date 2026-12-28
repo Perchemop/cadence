@@ -11,3 +11,9 @@ guide.md
 
 # Local-only session log — never commit
 docs/devlog.md
+
+# Machine-local jcode MCP wiring for trail (absolute paths); not shared.
+/.mcp.json
+
+# Machine-local Claude Code overrides (convention).
+/.claude/settings.local.json
