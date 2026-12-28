@@ -8,7 +8,7 @@
 //! an algorithmic regression, not runner speed, per the rule stated in
 //! `docs/performance-budget.md`. Each test prints its measured elapsed time
 //! so the first-run ledger in that document stays measured, not estimated.
-//! Spec: `docs/specs/v0.34.0-performance-budget.spec.md`.
+//!
 
 use std::time::Instant;
 

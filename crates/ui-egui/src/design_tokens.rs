@@ -5,7 +5,7 @@
 //! specification from `docs/design/brand.md` and the discovery research
 //! (CADENCE-DESIGN-TOKENS epic).
 //!
-//! ## Token Architecture (guide II.30.6)
+//! ## Token Architecture
 //!
 //! One theme module owns every colour, space, radius, elevation and text size.
 //! Widget code reads semantic roles (`surface.base`, `text.muted`, `accent`,

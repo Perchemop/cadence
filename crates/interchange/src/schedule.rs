@@ -4,7 +4,7 @@
 //! terminal and awkward for everyone else: a script has to parse a table
 //! whose column positions can change, and a screen reader gets a wall of
 //! padding. This module writes the same schedule as one small JSON document
-//! instead (guide section 21.5, accessibility of tooling). The reader and
+//! instead. The reader and
 //! writer are the JSON machinery in [`crate::json`]: no second parser is
 //! added to the build, and the document is written by the same functions the
 //! interchange format uses (D14).

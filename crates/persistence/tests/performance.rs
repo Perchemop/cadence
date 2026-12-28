@@ -10,7 +10,7 @@
 //! above the slowest of the four CI platforms, per the rule stated in
 //! `docs/performance-budget.md`. Each test prints its measured elapsed time
 //! so the ledger of first-run numbers in that document stays measured, not
-//! estimated. Spec: `docs/specs/v0.34.0-performance-budget.spec.md`.
+//! estimated.
 
 use std::time::Instant;
 

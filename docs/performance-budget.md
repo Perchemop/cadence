@@ -2,9 +2,9 @@
 
 Stated budgets for the operations that decide whether "large programmes
 remain responsive on modest hardware" is true. The gate definition lives in
-[`future-expansion.md`](future-expansion.md); this page is the measurement
+the roadmap; this page is the measurement
 record behind it. Spec:
-[`specs/v0.34.0-performance-budget.spec.md`](specs/v0.34.0-performance-budget.spec.md).
+`specs/v0.34.0-performance-budget.spec.md`.
 
 ## Budget rule
 
@@ -46,7 +46,7 @@ Budget headroom rationale:
 ## First-run measurements
 
 Recorded from CI runs that introduced each gate (measured-only rule, same
-convention as [`tokens.md`](tokens.md)):
+convention):
 
 | Gate | Run | Measured |
 |---|---|---:|

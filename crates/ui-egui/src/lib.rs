@@ -58,7 +58,7 @@ pub mod crash;
 pub mod design;
 pub mod design_tokens;
 pub mod theme;
-// Update checking lives in the shared suite crate (crates/update-check, D27);
+// Update checking lives in crates/update-check (D27);
 // re-export the module so the public path `cadence_ui_egui::update_check`
 // is unchanged from when the code was an inline module.
 pub use cadence_update_check::update_check;
@@ -8361,16 +8361,6 @@ opening {}?",
                 .default_size([700.0, 550.0])
                 .open(&mut open)
                 .show(&ctx, |ui| {
-                    #[derive(serde::Deserialize)]
-                    struct TokensLedger {
-                        total_tokens_since_start: u64,
-                        release_tokens: u64,
-                        release_version: String,
-                    }
-                    let tokens = serde_json::from_str::<TokensLedger>(
-                        include_str!("../../../docs/tokens.json")
-                    ).ok();
-
                     egui::ScrollArea::vertical()
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
@@ -8405,36 +8395,6 @@ opening {}?",
                             );
                             ui.add_space(16.0);
                             ui.separator();
-                            ui.heading("Token usage metrics (cumulative)");
-                            ui.add_space(8.0);
-                            if let Some(t) = &tokens {
-                                ui.label(format!(
-                                    "• Total tokens consumed since project start: {} \n\
-                                     • Tokens used in release {}: {}",
-                                    t.total_tokens_since_start, t.release_version, t.release_tokens
-                                ));
-                            } else {
-                                ui.label(
-                                    "• Total tokens consumed since project start: —\n\
-                                     • Tokens used in this release: —\n\
-                                     (ledger unavailable)"
-                                );
-                            }
-                            ui.add_space(16.0);
-                            ui.separator();
-                            ui.heading("Per-release app usage");
-                            ui.add_space(8.0);
-                            ui.label("• v0.13.0: Gantt chart 12/15 features, Table view 8/8, Resources 6/8");
-                            ui.add_space(4.0);
-                            ui.label("• v0.12.1: Table view 8/8, Shell 10/10, Diary 4/4");
-                            ui.add_space(4.0);
-                            ui.label("• v0.12.0: Table view 6/8, Diary 2/4");
-                            ui.add_space(4.0);
-                            ui.label("• v0.11.0: Table view 4/8, Gantt chart 3/15");
-                            ui.add_space(4.0);
-                            ui.label("• v0.10.0: Table view 2/8");
-                            ui.add_space(8.0);
-                            ui.separator();
                             ui.heading("Full release history");
                             ui.add_space(8.0);
                             ui.label(
@@ -8442,7 +8402,7 @@ opening {}?",
                                  All releases: https://github.com/Perchemop/cadence/releases"
                             );
                             ui.add_space(16.0);
-                            // Verify-then-install updater per guide §12.1 suite standards (D37).
+                            // Verify-then-install updater (D37).
                             // Opens the GitHub release in the user's default browser; does NOT auto-restart.
                             if ui.button("Update & Open Installer").clicked() {
                                 if let update_check::UpdateStatus::UpdateAvailable { version, url } = &self.update_status {
@@ -10779,7 +10739,7 @@ mod evidence_render_tests {
     /// font install, not in the rendering pipeline. The cause was Phosphor's
     /// legacy ASCII placeholder mappings (a-z, space, hyphen) combined with
     /// the icon face leading the proportional family; see
-    /// `scripts/patch-phosphor.py` and PROGRESS.md.
+    /// `scripts/patch-phosphor.py`.
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default() {

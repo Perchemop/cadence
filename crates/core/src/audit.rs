@@ -9,7 +9,7 @@
 //!
 //! The checks and their default thresholds follow public schedule-quality
 //! practice (DCMA 14-point assessment, GAO schedule-assessment best practices)
-//! restated in Cadence's own words; see `docs/research/schedule-audit.md` for
+//! restated in Cadence's own words; see `docs/clean-room.md` for
 //! the public sources and the full design. Everything is offline and
 //! deterministic: no I/O, no clock, no randomness.
 

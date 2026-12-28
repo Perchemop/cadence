@@ -9,7 +9,7 @@ guide.md
 .env.*
 !.env.example
 
-# Local-only session log (guide §11) — never commit
+# Local-only session log — never commit
 docs/devlog.md
 
 # Machine-local jcode MCP wiring for trail (absolute paths); not shared.

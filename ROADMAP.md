@@ -91,8 +91,7 @@ Also completed in this slice:
 - Enterprise connectors (Aconex, Business Central, Office 365)
 - Location/zone/element mapping (C2) and everything downstream of it
 
-Full option list, priorities and guardrails:
-[`docs/future-expansion.md`](docs/future-expansion.md).
+The list above is the recorded queue.
 
 ## Release milestones
 
@@ -278,9 +277,9 @@ touches the scheduling engine. See D18 for the decisions and
       `clipboard-win` pin, and path-only internal workspace requirements —
       answered with recorded ignores, the regeneration, and explicit versions
       (D20).
-- [ ] Maintainer-side items recorded in [`VISION.md`](VISION.md) and awaiting
-      the human: name/trademark check, canonical home URL and handles,
-      employer/IP question, second admin and MFA.
+- [ ] Maintainer-side items awaiting the human: name/trademark check,
+      canonical home URL and handles, employer/IP question, second admin
+      and MFA.
 
 ### Next slice (decided 2026-10-24)
 
@@ -384,11 +383,9 @@ Progress-driven rescheduling remains queued in v0.3.x below.
 ### Human-gated (recorded, not decided)
 
 - [ ] Name conflict check and trademark search for "Cadence"; reserve the
-      canonical handles/domain (`VISION.md` N1, N2).
-- [ ] Employer/IP policy check recorded in
-      `docs/assumptions-and-questions.md` (`VISION.md` N3).
-- [ ] A second admin with MFA, for continuity and least privilege
-      (`VISION.md` N4, N5).
+      canonical handles/domain.
+- [ ] Employer/IP policy check.
+- [ ] A second admin with MFA, for continuity and least privilege.
 
 ### v0.2.0 — suite infrastructure
 
@@ -439,8 +436,7 @@ scheduling application first. The three directions approved on 2026-10-27 (the
 programme audit tool, the lookahead/field-planning work and the optional AI
 integration) are all shipped and stay in the product. The ordering below is the
 post-gate expansion queue, recorded so current architecture decisions do not
-block it, not as current scope. Full text:
-[`docs/future-expansion.md`](docs/future-expansion.md).
+block it, not as current scope.
 
 - [x] **Programme audit tool** — an in-app tool that audits a construction
       programme for health and quality, with a GUI Audit view and

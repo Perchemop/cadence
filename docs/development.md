@@ -14,24 +14,16 @@ runs on GitHub Actions**, never locally. A local build or test run is not an
 allowed step of this workflow, no matter which model or tool is driving it.
 
 1. Edit source files and write tests.
-2. Verify with the project script, which commits the working tree, pushes it,
-   updates the pull request, waits for CI, and prints the outcome — including
-   the failing job's logs:
-
-   ```bash
-   ~/.config/opencode/scripts/ci.sh run "short description of the change"
-   ```
-
-   Related: `ci.sh status` (current checks), `ci.sh logs` (failing logs),
-   `ci.sh diff` (what would be committed).
-3. Read the result, fix what CI reported, and run the script again.
+2. Push the branch and open a pull request; GitHub Actions runs the
+   verification.
+3. Read the result, fix what CI reported, and push again.
 4. **Never assume a change is good until the CI run is green.** Formatting in
    particular is checked by CI only: match `rustfmt` output from the
    `Diff in ...` lines in the log rather than guessing.
 
-Allowed locally: editing and reading files, `git status`/`diff`/`log`/`show`,
-`gh` commands, and the `ci.sh` script itself. Everything else — builds, tests,
-clippy, release packaging, benchmarks — belongs to CI.
+Allowed locally on the maintainer's machine: editing and reading files and
+git/gh commands. Builds, tests, clippy, release packaging and benchmarks
+belong to CI.
 
 ## CI (`.github/workflows/ci.yml`)
 
@@ -76,11 +68,7 @@ produce a deprecation warning while GitHub forces them onto the newer runtime;
 the major-version bumps are Dependabot's job, and each one arrives as a normal
 CI-verified change rather than being applied by hand.
 
-`.github/workflows/stale.yml` marks issues stale after four months and closes
-them a month later, exempting `security`, `accessibility`, `pinned`,
-`good first issue` and `help wanted`. Pull requests are never staled.
-
-`.ci-required.txt` lists the check names that decide whether a `ci.sh` run is
+`.ci-required.txt` lists the check names that decide whether a CI run is
 a success. Without it the script cannot distinguish "every check that exists
 has passed" from "only one check has registered yet", and it reported a false
 success once while the security workflow was still running.
@@ -132,20 +120,10 @@ matches the manifests; it is switched on together with the refreshed lockfile
 - `crates/ui-egui` — egui/eframe application shell (table, Gantt, resources,
   baselines, calendars)
 - `crates/app` — the `cadence` binary (CLI and GUI entry point) and its example
-- `.opencode/agents/` — project-local agent definitions (orchestrator, coder,
-  explorer, reviewer, fixer, tester, docs-writer, ci-runner, designer)
-- `docs/parity.md` — living capability list
 - `docs/usage.md` — commands, formats, keyboard map, reports
-- `docs/qc/` — manual QC checklists per phase
-- Root tracking files: `IMPLEMENTATION_PLAN.md`, `REQUIREMENTS_TRACEABILITY.md`,
-  `DECISIONS.md`, `PROGRESS.md`, `CHANGELOG.md`, `ATTRIBUTION.md`
-
-## Agent model tiers
-
-Per the guide, the orchestrator plans only; heavy multi-file implementation
-goes to the strongest free coding model; exploration and review use fast free
-tiers. Model IDs in `.opencode/agents/*.md` are defaults; the live mapping is
-recorded in `docs/current-model-map.md`.
+- `docs/decisions.md` — decisions a contributor could otherwise undo
+- `docs/clean-room.md` — clean-room record and protocol
+- Root files: `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `ATTRIBUTION.md`
 
 ## Conventions
 
@@ -162,13 +140,12 @@ recorded in `docs/current-model-map.md`.
 The pull-request template and the release checklist both require that no
 secrets are committed, and the security workflow enforces it: `gitleaks` scans
 the full history on every push, every pull request and weekly. A manual scan of
-tracked files was performed for the v0.1.0 release
-(`docs/qc/release-v0.1.0.md`); the automated scan replaces that step.
+tracked files was performed for the v0.1.0 release; the automated scan
+replaces that step.
 
 The default branch is protected: changes land through a pull request whose
 required status checks pass. The maintainer does not push to `main` directly,
-and the workspace tooling (`ci.sh`) always goes through a pull request
-(D18, `docs/qc/project-health.md`).
+and every change goes through a pull request.
 
 ## Branch protection on `main` (recorded 2026-12-04)
 
@@ -191,4 +168,4 @@ Settings applied via the GitHub API and verified with
   (`required_conversation_resolution: true`).
 - Signed commits (`required_signatures`) are **not** enabled: the Dev identity
   signs nothing on this machine and the CI signing path is not in place; the
-  reason is recorded here per guide §9.3 rather than left implicit.
+  reason is recorded here rather than left implicit.
