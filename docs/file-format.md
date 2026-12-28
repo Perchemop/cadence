@@ -95,7 +95,10 @@ in `crates/interchange/src/lib.rs`) carries one boolean per loss category
 baselines) plus free-text notes. `has_losses()` reports whether anything was
 lost and `summarize()` renders the one-line summary the CLI prints to stderr
 on every import (Gate 5, v0.27.0/v0.28.0). Losses are reported at the point
-of use, never silently dropped.
+of use, never silently dropped: a GUI import of a lossy format shows the
+same summary in an "Import completed with data loss" modal before the user
+proceeds (v0.36.0), so the GUI discloses exactly what the CLI discloses on
+stderr.
 
 Loss categories by format (from the `LossReport` construction in each
 importer):
