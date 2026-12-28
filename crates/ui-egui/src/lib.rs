@@ -58,7 +58,7 @@ pub mod crash;
 pub mod design;
 pub mod design_tokens;
 pub mod theme;
-// Update checking lives in the shared suite crate (crates/update-check, D27);
+// Update checking lives in crates/update-check (D27);
 // re-export the module so the public path `cadence_ui_egui::update_check`
 // is unchanged from when the code was an inline module.
 pub use cadence_update_check::update_check;
@@ -8402,7 +8402,7 @@ opening {}?",
                                  All releases: https://github.com/Perchemop/cadence/releases"
                             );
                             ui.add_space(16.0);
-                            // Verify-then-install updater per guide §12.1 suite standards (D37).
+                            // Verify-then-install updater (D37).
                             // Opens the GitHub release in the user's default browser; does NOT auto-restart.
                             if ui.button("Update & Open Installer").clicked() {
                                 if let update_check::UpdateStatus::UpdateAvailable { version, url } = &self.update_status {
@@ -10739,7 +10739,7 @@ mod evidence_render_tests {
     /// font install, not in the rendering pipeline. The cause was Phosphor's
     /// legacy ASCII placeholder mappings (a-z, space, hyphen) combined with
     /// the icon face leading the proportional family; see
-    /// `scripts/patch-phosphor.py` and PROGRESS.md.
+    /// `scripts/patch-phosphor.py`.
     #[test]
     #[ignore = "rendered evidence; run by the Evidence CI job (needs software Vulkan)"]
     fn evidence_font_probe_default() {

@@ -30,7 +30,7 @@
 //! governs the forward pass constraint (when the successor may start or
 //! finish), while the **predecessor's** calendar governs the backward pass
 //! (how late it may finish). This keeps every activity's dates on its own
-//! working days. See `DECISIONS.md` D6.
+//! working days. See `docs/decisions.md` D6.
 //!
 //! # Constraints
 //!
@@ -46,7 +46,7 @@
 //! they keep the same rounding in both passes — forward and backward
 //! respectively. Both passes therefore pin the identical working day and the
 //! activity carries zero total float, even when the constraint date falls on a
-//! non-working day. See `DECISIONS.md` D10 and D29. The progress-driven mode
+//! non-working day. See `docs/decisions.md` D10 and D29. The progress-driven mode
 //! ([`schedule_with_progress`]) applies the same pins to work that has not
 //! started; recorded actual dates are never moved by a constraint.
 //!
@@ -1237,7 +1237,7 @@ pub fn activity_progress(activity: &Activity) -> ActivityProgress {
 /// Schedule a project from recorded progress as of a data date.
 ///
 /// This is the **explicit** progress-driven rescheduling mode that
-/// [`schedule`] deliberately is not (see `DECISIONS.md` D15). The plain
+/// [`schedule`] deliberately is not (see `docs/decisions.md` D15). The plain
 /// [`schedule`] is untouched, so the variance views and the earned-value panel
 /// keep comparing plan against reality without becoming circular.
 ///

@@ -8,7 +8,7 @@
 //! window: the activities whose scheduled span intersects the window, in
 //! scheduled-start order. It is a pure view over an existing schedule — no
 //! duplicate data, no second engine (see
-//! `docs/research/aphex-integration.md` for the public sources behind the
+//! `docs/clean-room.md` for the public sources behind the
 //! workflow).
 //!
 //! The window is measured in **calendar weeks** from a start date and

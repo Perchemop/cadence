@@ -6,10 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Cadence has a deliberately narrow scope — see [VISION.md](../VISION.md)
+        Cadence has a deliberately narrow scope — see the [README scope](../README.md#status)
         for the goals and the non-goals. Requests that fit the goals are much
         easier to accept, and a clear "no" is a normal outcome (see
-        [GOVERNANCE.md](../GOVERNANCE.md)).
+        [CONTRIBUTING.md](../CONTRIBUTING.md#governance-and-credit)).
   - type: textarea
     id: problem
     attributes:
@@ -53,7 +53,7 @@ body:
     attributes:
       label: Before submitting
       options:
-        - label: I read VISION.md and this request is not on the non-goals list.
+        - label: I read the README scope and this request is not on the non-goals list.
           required: true
         - label: I searched existing issues and this is not a duplicate.
           required: true

@@ -2,7 +2,7 @@
 //!
 //! [`crate::schedule`] writes the *derived schedule* of a project; this module
 //! writes the derived **audit** of that schedule: the programme-quality checks
-//! with their outcomes and findings (`docs/research/schedule-audit.md`). Like
+//! with their outcomes and findings (`docs/clean-room.md`). Like
 //! the schedule document, it is written by the in-crate JSON machinery, is
 //! pretty-printed the same way, and is never read back: rerun the audit rather
 //! than trusting a stored report.

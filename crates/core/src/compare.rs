@@ -4,7 +4,7 @@
 //! The comparison answers the reviewer's question — *what changed between the
 //! last version and this one?* — the way P6's Schedule Comparison and
 //! Microsoft Project's Compare Projects do (see
-//! `docs/research/schedule-audit.md`): activities added and removed,
+//! `docs/clean-room.md`): activities added and removed,
 //! durations changed, scheduled dates moved, constraints changed, and
 //! relationships added, removed or retyped. It is a pure function of its
 //! inputs: no I/O, no clock, deterministic ordering.

@@ -149,7 +149,7 @@ Cadence gains a **configurable rolling lookahead window** (1–6 weeks) for shor
 - [ ] **Production cell**: Inline % entry, dispatches `RecordProduction`
 - [ ] **Snapshot button**: Dialog for name → `CaptureLookaheadSnapshot`
 - [ ] **Diary integration**: "Add Note" button in Lookahead view pre-fills `lookahead_window_start`
-- [ ] **Shortcuts**: Document `Ctrl+7` for Lookahead in `docs/qc/shortcuts.md`
+- [ ] **Shortcuts**: Document `Ctrl+7` for Lookahead in `docs/usage.md`
 
 ### Testing
 - [ ] **Headless workflow test**: Create project → add activities → open lookahead → set owner/promise → record production → detect clash → capture snapshot → export JSON → verify all data present

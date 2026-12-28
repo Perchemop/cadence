@@ -1,6 +1,6 @@
 //! AccessKit-tree assertions over the real Cadence app shell.
 //!
-//! Evidence pipeline phase 2a (guide II.30): these tests drive
+//! Evidence pipeline phase 2a: these tests drive
 //! [`CadenceApp::render`] — the same headless seam the in-crate render tests
 //! use — through an `egui_kittest` harness and assert against the AccessKit
 //! tree egui emits, not against pixels. The harness renders on the CPU (the
@@ -445,7 +445,7 @@ fn assistant_view_enabling_state() {
     );
 }
 
-/// Assistant view RP-5 (guide II.30.7) — named inputs in the config form.
+/// Assistant view RP-5 — named inputs in the config form.
 /// Verifies that in the default (unconfigured) Assistant view every visible
 /// input widget carries a non-empty accessible name, on both themes and
 /// across two layout frames (egui sometimes needs a second pass). Each text
@@ -528,7 +528,7 @@ fn assistant_view_inputs_have_accessible_names() {
 }
 
 /// Assistant view RP-5 — request state is reachable and named.
-/// Assistant view RP-5 (guide II.30.7) — the configured request state is
+/// Assistant view RP-5 — the configured request state is
 /// reachable and named. Seeding a full config through `set_assistant_config`
 /// must render the configured state (the edit buffers mirror the config so
 /// the first frame cannot clobber it), where the "Request" field and the

@@ -6,7 +6,7 @@
 **User Value**: Ensure Cadence is usable by people with disabilities (visual, motor, cognitive) — professional construction planning must be accessible
 **Target Users**: Users with visual impairments (screen reader, low vision, color blindness), motor impairments (keyboard-only, switch control), cognitive impairments
 **Status**: Draft for review
-**Standard**: WCAG 2.2 Level AA (guide II.21)
+**Standard**: WCAG 2.2 Level AA
 
 ---
 

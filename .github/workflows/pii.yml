@@ -9,7 +9,7 @@ name: Personal data scan
 # (example.*, *.local, users.noreply) or third-party upstream content.
 #
 # The whole-history scan and the release-artefact scan are release-time
-# duties (guide II.29.2 and II.29.6) and are run before any release is cut.
+# duties, run before any release is cut.
 
 on:
   pull_request:
@@ -35,11 +35,11 @@ jobs:
 
           # 1. Maintainer home paths. CI images legitimately use
           #    /home/runner and /home/web_user; anything else publishes an
-          #    OS account name, which is usually a real name (guide II.29.1).
+          #    OS account name, which is usually a real name.
           hits=$(git grep -n -I -i -E '/home/[a-z0-9_-]+' -- . \
                  | grep -vE '/home/(runner|web_user)' || true)
           if [ -n "$hits" ]; then
-            echo "::error::Home path in tracked files (guide II.29.1):"
+            echo "::error::Home path in tracked files:"
             echo "$hits"
             fail=1
           fi
@@ -47,7 +47,7 @@ jobs:
           # 2. Windows profile paths.
           hits=$(git grep -n -I -i -E 'C:\\Users\\[A-Za-z0-9_.-]+' -- . || true)
           if [ -n "$hits" ]; then
-            echo "::error::Windows profile path in tracked files (guide II.29.1):"
+            echo "::error::Windows profile path in tracked files:"
             echo "$hits"
             fail=1
           fi
@@ -59,7 +59,7 @@ jobs:
                  '[A-Za-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|live\.com|yahoo|protonmail|proton\.me|icloud|aol|gmx|ymail|qq\.com|163\.com|foxmail)' \
                  -- . | grep -vE 'example\.|\.local|users\.noreply' || true)
           if [ -n "$hits" ]; then
-            echo "::error::Personal-provider email address in tracked files (guide II.29.1):"
+            echo "::error::Personal-provider email address in tracked files:"
             echo "$hits"
             fail=1
           fi
@@ -67,7 +67,7 @@ jobs:
           if [ "$fail" -ne 0 ]; then
             echo "Remove the value, or record it in an allowlist with the"
             echo "reason it is obviously synthetic or third-party upstream"
-            echo "content (guide II.29.2)."
+            echo "content."
             exit 1
           fi
           echo "pii-scan: tracked tree clean."
@@ -80,7 +80,7 @@ jobs:
           bad=$(git log --format='%ae%n%ce' "$base..HEAD" | sort -u \
                 | grep -iE '@(gmail|googlemail|outlook|hotmail|yahoo|protonmail|proton\.me|icloud|aol|gmx|ymail)' || true)
           if [ -n "$bad" ]; then
-            echo "::error::Commit authored with a personal-provider email address (guide II.29.1):"
+            echo "::error::Commit authored with a personal-provider email address:"
             echo "$bad"
             exit 1
           fi

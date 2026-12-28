@@ -3,7 +3,7 @@
 //! This module is the single bridge between the token system (design_tokens.rs)
 //! and egui's rendering. All widget styling flows through here.
 //!
-//! Following guide II.30.6: one token source, no raw colour literals in widget code.
+//! Following : one token source, no raw colour literals in widget code.
 
 use crate::design_tokens::{
     apply as tokens_apply, apply_visuals as tokens_apply_visuals, dark_tokens, hc_tokens,
@@ -31,7 +31,7 @@ pub fn apply_theme(ctx: &Context, variant: ThemeVariant) {
 
 /// Apply only the visual palette (colours, radius, elevation) without typography.
 ///
-/// Used by headless render tests that cannot load bundled fonts (guide II.30.12).
+/// Used by headless render tests that cannot load bundled fonts.
 pub fn apply_visuals_only(ctx: &Context, variant: ThemeVariant) {
     tokens_apply_visuals(ctx, variant);
 }
@@ -263,7 +263,7 @@ impl StatusSeverity {
 /// Chrome button helpers — primary, ghost, tab.
 ///
 /// Every toolbar, tab, and status-bar control goes through these;
-/// the shell never hand-rolls fills or strokes (guide II.30.6).
+/// the shell never hand-rolls fills or strokes.
 pub mod chrome {
     use super::*;
     use egui::{Button, RichText, Stroke};

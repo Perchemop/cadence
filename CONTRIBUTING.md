@@ -16,9 +16,9 @@ one:
 - **Report a bug** with a reproduction — a minimal project file that shows the
   wrong result is the single most useful artefact anyone can send.
 - **Report an accessibility problem** with the dedicated template.
-- **Propose a feature** (after reading the goals and non-goals in
-  [`VISION.md`](VISION.md)).
-- **Improve the documentation** — the usage guide, the parity list, the README.
+- **Propose a feature** (after reading the scope in the
+  [README](README.md#status) and [`ROADMAP.md`](ROADMAP.md)).
+- **Improve the documentation** — the usage guide, the roadmap, the README.
 - **Triage** an existing issue: confirm a reproduction, narrow a version range,
   add the missing environment detail.
 - **Write tests** for behaviour that is currently only exercised by hand.
@@ -27,13 +27,14 @@ one:
 Areas where an owner would be especially welcome: accessibility,
 documentation, interchange formats (MSPDI/MPX), and security triage. If you
 want to own one of those, say so; see
-[`GOVERNANCE.md`](GOVERNANCE.md#how-to-become-a-maintainer).
+[Governance and credit](#governance-and-credit).
 
 ## Before you start
 
-1. Read [`VISION.md`](VISION.md). It lists the non-goals — cloud, web, mobile,
-   ERP/macros, solvers, reverse-engineered formats — and most declined requests
-   are declined against that list.
+1. Read the [README status](README.md#status) and [`ROADMAP.md`](ROADMAP.md).
+   The non-goals are cloud, web, mobile, ERP/macros, solvers and
+   reverse-engineered formats; most declined requests are declined against
+   that list.
 2. Search the issues. If your idea is already there, add to that thread rather
    than opening a duplicate.
 3. For anything larger than a small fix, **open an issue first** and describe
@@ -61,8 +62,7 @@ The CLI commands, the file formats and the keyboard map are documented in
 [`docs/usage.md`](docs/usage.md). The architecture is in
 [`docs/architecture.md`](docs/architecture.md), and the development conventions
 (module layout, documentation rules) are in
-[`docs/development.md`](docs/development.md). The project's commit identity is
-in the rules below.
+[`docs/development.md`](docs/development.md).
 
 ## Running the tests
 
@@ -91,8 +91,7 @@ easier to review.
 - **A response within seven days.** If it will take longer, you will get a note
   saying so rather than silence.
 - **A few hours a week of maintainer time.** Cadence is a hobby-scale project
-  with one maintainer; see
-  [`GOVERNANCE.md`](GOVERNANCE.md#sustainability-and-boundaries).
+  with one maintainer.
 - **Small pull requests get reviewed fastest.** One bounded change per pull
   request. Unrelated reformatting makes a diff hard to review and will be asked
   to be split out.
@@ -139,17 +138,8 @@ explicitly consent to; see the README privacy note.
 - **Heavy builds stay in CI.** The maintainer works on a constrained machine;
   please let GitHub Actions do full builds and packaging. This does *not*
   restrict you: run whatever you need locally.
-- **The project identity is `Cadence Dev`.** Changes made by the maintainer's AI
-  build agents are authored and merged as `Cadence Dev <dev@example.com>` — the
-  branch commits, the `ci.sh` push, the pull-request actions and the merge
-  commit itself. Before any push or merge the *repository-local* identity is
-  verified and, if wrong, set in that checkout only
-  (`git config --local user.name "Cadence Dev"`,
-  `git config --local user.email "dev@example.com"`); `ci.sh` refuses a
-  mismatch. `main` is protected, so a change lands by merging the green pull
-  request, never by a direct push or by weakening the protection. Outside
-  contributors keep their own identity — this rule governs the automation, not
-  you.
+- **`main` is protected.** A change lands by merging the green pull request,
+  never by a direct push or by weakening the protection.
 
 ## Licence and contributor terms
 
@@ -158,13 +148,31 @@ the repository's dual licence, **MIT OR Apache-2.0**, and that you have the
 right to license it that way. GitHub's terms of service already make
 "inbound = outbound" the default, so **no contributor licence agreement and no
 signed-off-by line is required** — this statement is the terms. If your
-employer claims rights over your work, see
-[`VISION.md`](VISION.md) (open questions) before contributing.
+employer claims rights over your work, raise it in an issue before
+contributing.
 
 ## Saying no
 
 Not every good idea fits Cadence. Declined contributions get a short reply that
-thanks you, names the scope criterion from [`VISION.md`](VISION.md), and links
-the relevant document — usually the non-goals list. That is a decision about the
+thanks you, names the scope criterion, and links the relevant document —
+usually the non-goals list above. That is a decision about the
 project, not a judgement of the work. Repeated questions are answered by
 improving the documentation, so the answer only has to be given once.
+
+## Governance and credit
+
+Cadence has one maintainer, who has the final say (the BDFL model, stated
+before it is needed). Decisions that affect the product, the licence or the
+process are recorded in [`docs/decisions.md`](docs/decisions.md); discussion
+happens in public issues and pull requests, except security reports
+([`SECURITY.md`](SECURITY.md)) and sensitive code-of-conduct reports
+([`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)). Commit access is granted
+sparingly, to a contributor who has demonstrated sustained, careful work and
+wants it. To become a maintainer: contribute something real more than once,
+show judgement about scope, then ask. Paid contributors get no special
+treatment and must disclose the relationship where it is relevant. No money
+flows through this project today and no legal entity exists.
+
+Credit: a bug report with a reproduction, a triage, a documentation fix, a
+test and a merged patch all count as contributions. Contributors are credited
+in release notes and the changelog.

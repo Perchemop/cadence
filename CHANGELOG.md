@@ -3,17 +3,17 @@
 All notable changes to Cadence are documented here. The format loosely
 follows Keep a Changelog; releases use git tags.
 
-**Token usage metrics (cumulative):** tracked in `docs/tokens.json` and
-`docs/tokens.md` (the measured ledger, guide §24). Values are aggregated from
-the local OpenCode usage records by `scripts/token-ledger.py` and validated
-for internal consistency in CI. Attribution is two-tier (D36): the headline
-totals are orchestration-inclusive (Tier A+B, parent-chain closure over
-orchestrators and subagents), and the strict path-attributable subset
-(Direct, Tier A) is reported alongside — the D34 floor was a lower bound;
-the current mapping is the accurate parent-chain figure with its
-over-attribution caveat recorded.
-
 ## [Unreleased]
+
+### Removed
+- **Repository cleanup**: removed process records, completed tickets and
+  shipped-version specs, superseded audits and research notes, duplicate
+  specs and design-token exports, agent configuration, the token-accounting
+  subsystem (scripts, ledger, CI and release gates, in-app metrics), and the
+  vendored vibecheck/ponytail pre-release gate. Governance and contributor
+  credit folded into `CONTRIBUTING.md`; decision records trimmed to
+  `docs/decisions.md`; clean-room record consolidated in
+  `docs/clean-room.md`. Git history preserves every removed file.
 
 ## [0.36.0] - 2026-12-28
 

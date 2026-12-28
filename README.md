@@ -93,31 +93,27 @@ checksums and a CycloneDX bill of materials.
 | Use the commands, formats and keyboard map | [`docs/usage.md`](docs/usage.md) |
 | Understand how Cadence schedules (CPM, float, constraints) | [`docs/scheduling-method.md`](docs/scheduling-method.md) |
 | Know what each file format preserves (and what it loses) | [`docs/file-format.md`](docs/file-format.md) |
-| Know what Cadence can do today | [`docs/parity.md`](docs/parity.md) |
+| Know what Cadence can do today | This README and [`ROADMAP.md`](ROADMAP.md) |
 | Understand the design | [`docs/architecture.md`](docs/architecture.md) |
 | See what is planned and how ready it is | [`ROADMAP.md`](ROADMAP.md) |
-| Know what Cadence is for (and is not) | [`VISION.md`](VISION.md) |
+| Know what Cadence is for (and is not) | [Status](#status) below and [`ROADMAP.md`](ROADMAP.md) |
 | Contribute, or run the tests | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Report a bug or request a feature | [Issues](https://github.com/Perchemop/cadence/issues/new/choose) |
 | Report an accessibility problem | [Accessibility report](https://github.com/Perchemop/cadence/issues/new?template=accessibility_report.yml) |
 | Report a security vulnerability | [`SECURITY.md`](SECURITY.md) — privately, never a public issue |
-| Know who decides what | [`GOVERNANCE.md`](GOVERNANCE.md) |
-| See who has contributed | [`CONTRIBUTORS.md`](CONTRIBUTORS.md) |
+| Know who decides what | [`CONTRIBUTING.md`](CONTRIBUTING.md#governance-and-credit) |
 | Check the accessibility commitment | [`ACCESSIBILITY.md`](ACCESSIBILITY.md) |
 
 ## Status
 
-Cadence is a standalone offline construction scheduling application. The
-completion gates in [`docs/future-expansion.md`](docs/future-expansion.md) are
-worked through slice by slice; the latest released version is `v0.33.0` (the
-egui/eframe 0.36 -> 0.38 migration), and the performance-budget gate 7 slice
-is in progress for `v0.34.0`. Phase 5 is complete apart from manual,
-platform-specific screen-reader passes: the code-level accessibility audit and
-AccessKit wiring are done, and native print dialogs are implemented. The
-remaining checks and the verification evidence are recorded in
-[`docs/implementation-report.md`](docs/implementation-report.md) and
-[`ACCESSIBILITY.md`](ACCESSIBILITY.md). [`ROADMAP.md`](ROADMAP.md) carries the
-living readiness percentages and the per-release history.
+Cadence is a standalone offline construction scheduling application: WBS,
+dependency logic, a from-scratch Critical Path Method engine, an interactive
+Gantt chart, resources, calendars, baselines and earned-value metrics, in a
+documented SQLite file you own. It is not a cloud service, a web or mobile
+app, or a drop-in replacement for a commercial scheduler. Manual,
+platform-specific screen-reader passes remain outstanding; see
+[`ACCESSIBILITY.md`](ACCESSIBILITY.md). [`ROADMAP.md`](ROADMAP.md) carries
+what is planned next and [`CHANGELOG.md`](CHANGELOG.md) records what shipped.
 
 ## Building and verifying
 
@@ -138,15 +134,14 @@ detail and [`docs/development.md`](docs/development.md) for the workflow.
 
 Contributions are welcome, and not only code: a bug report with a reproduction,
 a triage, a documentation fix, or a test all count. Start with
-[`CONTRIBUTING.md`](CONTRIBUTING.md), check the non-goals in
-[`VISION.md`](VISION.md), and look for the `good first issue` and `help wanted`
+[`CONTRIBUTING.md`](CONTRIBUTING.md) and look for the `good first issue` and `help wanted`
 labels.
 
 Expectations, stated up front so they are easy to point at later:
 
 - **A reply within seven days**, even if it is only an acknowledgement.
 - **A few hours a week** of maintainer time — a hobby-scale project with one
-  maintainer (see [`GOVERNANCE.md`](GOVERNANCE.md)).
+  maintainer.
 - **Tests and CI must pass.** One bounded change per pull request.
 - **Small, focused pull requests** are reviewed fastest.
 
@@ -178,10 +173,7 @@ by Cadence, and there is no telemetry. A locally hosted Ollama keeps the
 whole conversation on your machine. The API key is stored redacted: it never
 appears in logs, crash reports or serialised settings.
 
-Badges do not lie here: nothing in this project measures you. The only metrics
-recorded are the ones GitHub reports publicly (release downloads, clones,
-issues), for the maintainer's own context — see
-[`GOVERNANCE.md`](GOVERNANCE.md#metrics-this-project-tracks).
+Badges do not lie here: nothing in this project measures you.
 
 ## License
 

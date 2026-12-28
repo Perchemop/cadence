@@ -1,7 +1,7 @@
 # Code of Conduct
 
 *(Structure is final and in force; the details reflect a small, focused project.
-Update this file if the project's outbound role changes — see `GOVERNANCE.md`.)*
+Update this file if the project's outbound role changes — see `CONTRIBUTING.md`.)*
 
 ## Our standards
 

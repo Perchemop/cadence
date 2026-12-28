@@ -8,7 +8,7 @@ came from this project's signing key and not from a substitution (the
 signature).
 
 This page documents the mechanism, the current public key, and the rotation
-procedure (guide §7.2).
+procedure.
 
 ## What is signed
 
@@ -111,13 +111,13 @@ touch a developer machine.
 3. **Before any further release artefacts are signed with the old key**, ship
    a new Cadence release that carries the new public key, with a Security
    banner in the release notes (and in the in-app release-notes popup). This
-   is the guide §7.2 ordering requirement — the app-side updater pins the
+   is the ordering requirement — the app-side updater pins the
    public key as a compile-time constant, so a new app release is the only
    way installed apps learn the new key.
 4. Update this page: replace the current key and fingerprint, and record the
    old fingerprint, the rotation date, and the reason.
 5. If the old key is suspected compromised, treat it as a security release:
-   fix, release, banner, and publish an advisory per guide §6.5 — never
+   fix, release, banner, and publish an advisory per — never
    silently re-sign with the new key.
 
 ## Signing tool pin
@@ -132,7 +132,7 @@ before use:
 
 ## App-side verification (planned)
 
-A later slice (recorded in `DECISIONS.md`, D33) teaches the in-app updater to
+A later slice (recorded in `docs/decisions.md`, D33) teaches the in-app updater to
 verify the downloaded installer against `SHA256SUMS.txt` and the minisign
 signature, with the public key pinned as a compile-time constant. Until that
 ships, the signature serves manual verification, and an update is never

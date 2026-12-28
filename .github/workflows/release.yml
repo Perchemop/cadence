@@ -149,7 +149,7 @@ jobs:
             echo "release signing key on the runner (see docs/update-signing.md)." >&2
             exit 1
           fi
-          # The private key exists only as an Actions secret (guide §7.2): it
+          # The private key exists only as an Actions secret: it
           # is written to a file, used, and removed. It is never printed, so
           # no log can carry it.
           printf '%s' "$RELEASE_SIGNING_KEY" > minisign.key

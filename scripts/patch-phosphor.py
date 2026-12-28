@@ -3,7 +3,7 @@
 
 Cadence registers the Phosphor face first in the proportional font family so
 the Private Use Area icons are not shadowed by Inter's private-use mappings
-(PROGRESS.md, 2026-11-13 icon-shadowing fix). The upstream face also maps a
+(2026-11-13 icon-shadowing fix). The upstream face also maps a
 handful of ASCII characters to *blank* placeholder glyphs for compatibility
 with legacy icon-font tooling:
 

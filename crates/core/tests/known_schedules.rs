@@ -17,7 +17,7 @@
 //!    the exceptions.
 //!
 //! No production code is exercised beyond the public `schedule` entry point.
-//! Spec: `docs/specs/v0.31.0-known-schedules.spec.md`. Each example names the
+//! Each example names the
 //! textbook CPM pattern it mirrors; all data is synthetic.
 
 use cadence_core::engine::{schedule, Schedule};

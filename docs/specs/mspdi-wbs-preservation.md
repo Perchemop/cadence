@@ -1,6 +1,6 @@
 # Spec — MSPDI WBS string codes and outline hierarchy preservation
 
-Roadmap item: P2 gap in `docs/gaps.md` ("MSPDI WBS string codes and hierarchy",
+Roadmap item: P2 gap ("MSPDI WBS string codes and hierarchy",
 CAP-046). Closes the limitation recorded in `crates/interchange/src/mspdi.rs`
 module docs ("`Task/WBS`, `Task/OutlineNumber` and `Task/OutlineLevel` are
 ignored") and the PR #226/#227 review finding that numeric mapping discarded

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release notes for one version, extracted from CHANGELOG.md (guide §6.3).
+"""Release notes for one version, extracted from CHANGELOG.md.
 
 Usage: release-notes.py <version>        e.g. release-notes.py 0.1.0
 

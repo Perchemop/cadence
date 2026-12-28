@@ -17,7 +17,7 @@
 - [ ] No unbounded local full builds used to “verify” on a constrained machine
 - [ ] No proprietary source, assets, or RE material introduced
 - [ ] Public research notes are original summaries + URLs only (if applicable)
-- [ ] ROADMAP / CHANGELOG / parity updated if this completes a tracked item
+- [ ] ROADMAP / CHANGELOG updated if this completes a tracked item
 - [ ] Secrets and tokens not committed
 - [ ] User-facing strings and UI are original (no copied trade dress)
 - [ ] New dependencies are within the allowed licence classes, recorded in `ATTRIBUTION.md`, and pass the security workflow's licence check

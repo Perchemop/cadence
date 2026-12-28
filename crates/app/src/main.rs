@@ -3,7 +3,7 @@
 //! With no arguments the binary runs a small demo project through the CPM
 //! engine and prints the resulting schedule as an aligned plain-text table;
 //! with `--json` the same schedule is printed as a machine-readable document
-//! for scripts and assistive technology (guide section 21.5).
+//! for scripts and assistive technology.
 //! `save` and `load` exercise SQLite project files. The GUI arrives in
 //! Phase 2; this headless path keeps the engine usable and observable from
 //! the command line in the meantime. Failures print a
@@ -199,7 +199,7 @@ fn usage_failure(message: &str) -> String {
 }
 
 /// Write one diagnostic line to stderr, labelled with a severity and the
-/// current UTC time (guide section 21.5). The machine-facing documents go to
+/// current UTC time. The machine-facing documents go to
 /// stdout; this line is the same fact for the person watching the terminal.
 fn emit_error(message: &str) {
     eprintln!("ERROR {} cadence: {message}", timestamp());
@@ -572,7 +572,7 @@ fn print_schedule_output(project: &Project, json: bool) -> Result<(), String> {
 
 /// Reschedule remaining work from recorded progress as of a status date.
 ///
-/// This is the explicit progress-driven rescheduling mode (`DECISIONS.md` D15):
+/// This is the explicit progress-driven rescheduling mode (`docs/decisions.md` D15):
 /// completed activities stay at their recorded dates, work in progress resumes
 /// from the data date, and not-started work is scheduled from logic but never
 /// before the data date. The data date defaults to today when `--status-date`
