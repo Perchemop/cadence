@@ -6,6 +6,13 @@
       "context7": {
         "type": "remote",
         "url": "https://mcp.context7.com/mcp"
+      },
+      "trail": {
+        "type": "local",
+        "command": [
+          "trail",
+          "mcp"
+        ]
       }
     }
   }
