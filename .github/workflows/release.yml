@@ -45,10 +45,6 @@ jobs:
             artefact: cadence-windows-x86_64
             binary: cadence.exe
             installer: cadence-windows-x86_64.msi
-          - os: macos-latest
-            artefact: cadence-macos-aarch64
-            binary: cadence
-            installer: cadence-macos-aarch64.dmg
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
