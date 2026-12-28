@@ -3,6 +3,36 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-28 — v0.35.0 release bookkeeping (resource curves close gate 4; gate 5 implemented)
+
+- **Cycle shipped:** resource curves and over-allocation — the
+  `AUDIT-OVERLOAD` capacity check, the reconciling resource curve report,
+  the Markdown curve section, and the hand-checked worked example
+  (`crates/core/tests/known_resources.rs`); with it gate 4 (reporting) is
+  fully closed. PRs this cycle: #291 (spec), #292/#293 (v0.36.0 loss
+  disclosure spec + P1), #294 (worked example, gate 4 bookkeeping,
+  `RUSTSEC-2026-0724` accepted in `deny.toml`), #298 (gate 5
+  implementation: import data-loss disclosure modal, headless
+  a11y-tested), #295 (late-landing v0.34.0 progress record), #296/#297
+  (dependabot actions bumps closed: branch protection requires the Dev
+  identity and dependabot opens PRs as its own account — recorded for
+  future bumps).
+- **Token ledger (additive; method documented here):** this cycle
+  measured 95,564,110 tokens (Tier A+B; Tier S seed = the orchestrator
+  session, descendants included via parent-chain closure;
+  `scripts/token-ledger.py --seed` against the local OpenCode store,
+  2026-12-28). The store no longer holds the 2026-12-13 to 2026-12-27
+  sessions (jcode-runtime era: the OpenCode store has a hard gap there
+  and jcode keeps its own stores), so a wholesale regeneration would
+  rewrite v0.31.0–v0.34.0 to zero and contradict their published release
+  notes. Historical rows are preserved from the committed ledger and the
+  new cycle row is added additively; cumulative stays the exact sum of
+  release rows (2,211,385,923). A future regeneration may re-derive all
+  rows if a unified store becomes available.
+- **Release path:** bookkeeping PR merged, then tag `v0.35.0` on the main
+  tip; `release.yml` builds and publishes the release with installers and
+  `SHA256SUMS.txt`; assets verified before the release is declared done.
+
 ## 2026-12-27 — v0.34.0 released (gate 7 performance budget)
 
 - **v0.34.0 shipped** 2026-12-27. Tag `v0.34.0` -> `86a8f94` (main tip after
