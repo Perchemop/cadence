@@ -3,6 +3,51 @@
 Source of truth for build state. "Done" means implemented **and** verified by
 green CI (`main` branch).
 
+## 2026-12-28 — v0.35.0 released; v0.36.0 bookkeeping (gate 5 ships); design audit adopted (D47)
+
+- **v0.35.0 published and verified.** Tag `v0.35.0` at the main tip
+  (`111d91012c8e1ee96a9af61ebbce0175bbdc8c8e`) after a green pre-release
+  gate run (vibecheck + ponytail, dispatched with the measured token
+  count). Assets verified on the release: `cadence-windows-x86_64.msi`,
+  `cadence-macos-aarch64.dmg`, `cadence-linux-x86_64.deb`,
+  `cadence-linux-aarch64.deb`, `SHA256SUMS.txt` + `SHA256SUMS.txt.minisig`,
+  `cadence-sbom-cyclonedx`.
+- **Release-runbook lessons (binding for future tags):**
+  1. The tag-push publish path reads the **repository variable
+     `RELEASE_TOKENS`** (`release.yml`: `inputs.release_tokens ||
+     vars.RELEASE_TOKENS`); the pre-release gate's `release_tokens`
+     dispatch input does not carry over. The variable did not exist and
+     the first publish failed refusing to publish an unmeasured zero.
+     It is now set, and **must be updated to the new cycle's measured
+     count before every tag**.
+  2. Tag SHAs for the refs-API call come from `git rev-parse origin/main`
+     — never reconstructed from the short form.
+  3. A build job cancelled at the runner level (zero steps; the macOS
+     job on the first attempt) is retried with `gh run rerun <run-id>`;
+     build artefacts persist across the rerun, so `--failed` re-runs
+     publish alone once the variable is in place.
+- **v0.36.0 bookkeeping (this PR):** the gate-5 entry (import data-loss
+  disclosure, PR #298) moves from `[Unreleased]` into
+  `## [0.36.0] - 2026-12-28`; PROGRESS and the token ledger updated.
+- **Token ledger (additive; delta method):** the 0.36.0 cycle measured
+  **6,720,899 tokens** — the closure-total delta (Tier A+B, same five
+  token columns, same parent-chain closure, same local OpenCode store)
+  across the 0.35.0 bookkeeping measurement boundary; cumulative
+  2,218,106,822. The delta method matches how the published 95,564,110
+  was itself derived, keeps the published v0.35.0 row immutable, and
+  sidesteps the script's day-granularity rebuild, which would fold
+  post-tag work into the 0.35.0 row and contradict its published release
+  notes. The wholesale-regeneration caveat from the 2026-12-28 v0.35.0
+  entry still applies.
+- **Design audit adopted (D47):** a full design/UI-UX audit (2026-12-28,
+  rendered evidence from the project's own CI kittest renders) scored the
+  paid-tool feel 46/100 with five P0 layout-budget defects (F-01 to F-05:
+  activity names unreadable at the default size, Gantt origin clipping,
+  occluded empty state, empty-chrome share, alphabetical default order).
+  The P0 layout-budget fix set is approved as the next UI slice, together
+  with the design-QA gate (F-24: layout invariants + snapshot diffs in
+  CI, realistic fixture), before any further feature or polish work.
+
 ## 2026-12-28 — v0.35.0 release bookkeeping (resource curves close gate 4; gate 5 implemented)
 
 - **Cycle shipped:** resource curves and over-allocation — the
