@@ -837,7 +837,7 @@ struct ActiveToast {
 /// Siblings keep outline/creation order (`WbsTree` children vec); activities
 /// without a WBS node sort first with an empty path.
 fn activity_wbs_path(wbs: &cadence_core::wbs::WbsTree, activity: &Activity) -> Vec<u64> {
-    let Some(mut node_id) = activity.wbs else {
+    let Some(node_id) = activity.wbs else {
         return Vec::new();
     };
     // Walk to the root collecting (parent, child-index) pairs, then reverse.
@@ -4768,6 +4768,10 @@ impl CadenceApp {
                 // Table filter row (S2-5): narrow the rows by name and/or to
                 // the critical path. Rendered as its own top panel so the
                 // widgets never borrow `self` inside the table's CentralPanel.
+                // F-05: the WBS-order affordance is set inside the filter
+                // panel's Columns menu (rendered above) and consumed after the
+                // table, so the flag is declared here, before the panel.
+                let mut return_to_wbs_requested = false;
                 egui::Panel::top("table_filter").show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let filter_label = ui.label("Filter:");
@@ -4838,7 +4842,6 @@ impl CadenceApp {
                 let mut clicked_activity = None;
                 let mut context_menu_activity = None;
                 let mut header_clicked = None;
-                let mut return_to_wbs_requested = false;
                 // WBS collapse toggles are collected inside the table-rendering
                 // closure below and applied once it returns, so the closure can
                 // borrow `toggle_wbs` mutably while the read here happens after.
@@ -4880,11 +4883,11 @@ impl CadenceApp {
                                 defs.push((Some(key), key.label(), key.width()));
                             }
                         }
-                        
+
                         // Calculate available space and try to shed columns if needed
                         let available = ui.available_width();
                         let mut current_defs = defs.clone();
-                        
+
                         loop {
                             let fixed_sum: f32 = current_defs
                                 .iter()
@@ -4892,30 +4895,30 @@ impl CadenceApp {
                                 .map(|(_, _, w)| *w)
                                 .sum();
                             let flexible_budget = (available - fixed_sum - spacing * (current_defs.len() as f32 - 1.0)).max(0.0);
-                            
+
                             // Check if Activity column (flexible, width 0.0) meets minimum
                             if flexible_budget >= ACTIVITY_MIN_WIDTH {
                                 break;
                             }
-                            
+
                             // Try to shed a column in priority order: Float, Critical, Progress, Rem Dur
                             let shed_priority = [SortKey::Float, SortKey::Critical, SortKey::Progress, SortKey::RemainingDuration];
                             let mut shed_found = false;
-                            
+
                             for key_to_shed in &shed_priority {
-                                if let Some(pos) = current_defs.iter().position(|(key, _, _)| key.as_ref() == Some(*key_to_shed)) {
+                                if let Some(pos) = current_defs.iter().position(|(key, _, _)| key.as_ref() == Some(key_to_shed)) {
                                     current_defs.remove(pos);
                                     shed_found = true;
                                     break;
                                 }
                             }
-                            
+
                             // If no more columns to shed, use the current budget (will be < minimum)
                             if !shed_found {
                                 break;
                             }
                         }
-                        
+
                         let fixed_sum: f32 = current_defs
                             .iter()
                             .filter(|(_, _, w)| *w > 0.0)
@@ -4927,7 +4930,7 @@ impl CadenceApp {
                         for (_, _, w) in &current_defs {
                             widths.push(if *w == 0.0 { flexible_budget.max(ACTIVITY_MIN_WIDTH) } else { *w });
                         }
-                        
+
                         // Update defs to the shed version for rendering
                         defs = current_defs;
 
