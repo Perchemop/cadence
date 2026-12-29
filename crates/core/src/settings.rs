@@ -253,9 +253,23 @@ pub struct GlobalSettings {
     /// `false`, matching the documented additive-migration policy.
     #[serde(default)]
     pub show_driving_chain: bool,
+    /// Whether the Table-view inspector starts expanded (F-04). Additive:
+    /// a settings file written before this field deserialises with `true`,
+    /// the historical default.
+    #[serde(default = "default_true")]
+    pub inspector_expanded: bool,
+    /// Inspector width in points, persisted so the user's chosen size
+    /// survives a restart (F-04). Clamped to 240..=420 on load.
+    #[serde(default = "default_inspector_width_setting")]
+    pub inspector_width: f32,
     /// Schema version for migration.
     #[serde(default = "default_zero_u32")]
     pub schema_version: u32,
+}
+
+/// Historical default inspector width (the old `Panel::default_size(260)`).
+fn default_inspector_width_setting() -> f32 {
+    260.0
 }
 
 impl Default for GlobalSettings {
@@ -269,6 +283,8 @@ impl Default for GlobalSettings {
             high_contrast: true,
             reduced_motion: true,
             show_driving_chain: false,
+            inspector_expanded: true,
+            inspector_width: 260.0,
             schema_version: 10,
         }
     }

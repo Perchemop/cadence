@@ -813,6 +813,17 @@ pub struct CadenceApp {
     /// Show the longest path / driving chain in the Gantt view (GUI-007).
     /// Persisted in the global settings so the preference survives a restart.
     show_driving_chain: bool,
+    /// Whether the Table-view inspector is expanded (F-04). The user's
+    /// explicit collapse/expand choice, remembered across launches and
+    /// never overwritten by the auto-collapse rule below.
+    inspector_expanded: bool,
+    /// Inspector size the user set by dragging (F-04), persisted so the
+    /// chosen width survives a restart. Clamped to
+    /// [`INSPECTOR_MIN_WIDTH`]..[`INSPECTOR_MAX_WIDTH`] on write.
+    inspector_width: f32,
+    /// Set when the inspector was auto-collapsed by the width rule so the
+    /// user's manual expand is not immediately re-collapsed (F-04).
+    inspector_auto_collapsed: bool,
     /// Id of the currently displayed schedule-error toast, so we can dismiss
     /// it when the schedule recovers (GUI-006/008 integration).
     schedule_error_toast_id: Option<String>,
@@ -821,6 +832,14 @@ pub struct CadenceApp {
 /// Maximum simultaneously visible toasts. A push beyond this retires the
 /// oldest, so rapid actions queue instead of covering the whole window.
 const MAX_TOASTS: usize = 4;
+
+/// Narrowest inspector width, in points (F-04: resizable 240-420).
+const INSPECTOR_MIN_WIDTH: f32 = 240.0;
+/// Widest inspector width, in points (F-04: resizable 240-420).
+const INSPECTOR_MAX_WIDTH: f32 = 420.0;
+/// Window width below which the inspector auto-collapses when nothing is
+/// selected (F-04). At 1440 px and wider the user has room to keep it open.
+const INSPECTOR_AUTO_COLLAPSE_WIDTH: f32 = 1440.0;
 
 /// A toast in the active stack: the spec plus the expiry instant the
 /// lifecycle needs. Pure data so the dismiss rules can be unit-tested
@@ -1038,6 +1057,14 @@ impl CadenceApp {
         // Read the persisted Gantt preference before `settings_context` moves
         // into the struct below.
         let show_driving_chain = settings_context.global.show_driving_chain;
+        // Inspector shell state (F-04): restored from the persisted settings;
+        // the width is clamped so an out-of-range hand-edited file cannot
+        // wedge the panel.
+        let inspector_expanded = settings_context.global.inspector_expanded;
+        let inspector_width = settings_context
+            .global
+            .inspector_width
+            .clamp(INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH);
 
         // Convert persisted settings to UI state
         let variant = match global_settings.theme {
@@ -1258,6 +1285,9 @@ impl CadenceApp {
             toasts: Vec::new(),
             next_toast_id: 1,
             show_driving_chain,
+            inspector_expanded,
+            inspector_width,
+            inspector_auto_collapsed: false,
             schedule_error_toast_id: None,
         }
     }
@@ -3302,6 +3332,15 @@ impl CadenceApp {
         let _ = cadence_core::settings::save_global_settings(&self.settings.global);
     }
 
+    /// Persist the inspector's collapsed/expanded state and size to the
+    /// global settings file (F-04). Best-effort: a failed write leaves the
+    /// session state intact and is retried on the next change.
+    fn persist_inspector_settings(&mut self) {
+        self.settings.global.inspector_expanded = self.inspector_expanded;
+        self.settings.global.inspector_width = self.inspector_width;
+        let _ = cadence_core::settings::save_global_settings(&self.settings.global);
+    }
+
     /// Render one frame of the application shell into `ui`.
     ///
     /// This is the entire UI entry point and is deliberately independent of
@@ -4192,13 +4231,77 @@ impl CadenceApp {
 
         match self.view_mode {
             ViewMode::Table => {
-                egui::Panel::right("inspector")
-                    .default_size(260.0)
-                    .show(ui, |ui| {
+                // F-04: the inspector auto-collapses when nothing is selected
+                // at widths under 1440 px, so an empty panel never eats a
+                // third of a small window. A manual expand within the same
+                // session is respected (`inspector_auto_collapsed`), and the
+                // user's own collapse/expand choice persists (deliverable 8).
+                if self.selected.is_none() && self.multi_selected.is_empty() {
+                    if ui.available_width() + self.inspector_width
+                        < INSPECTOR_AUTO_COLLAPSE_WIDTH
+                    {
+                        if self.inspector_expanded {
+                            self.inspector_expanded = false;
+                        }
+                        self.inspector_auto_collapsed = true;
+                    }
+                } else {
+                    self.inspector_auto_collapsed = false;
+                }
+                let inspector_response = egui::Panel::right("inspector")
+                    .default_size(self.inspector_width)
+                    .min_size(INSPECTOR_MIN_WIDTH)
+                    .max_size(INSPECTOR_MAX_WIDTH)
+                    .resizable(true)
+                    .show_collapsible(ui, &mut self.inspector_expanded, |ui| {
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 ui.heading("Inspector");
+                                if self.selected.is_none() && self.multi_selected.is_empty() {
+                                    // F-04: with nothing selected the panel
+                                    // shows a project summary, not
+                                    // instructions for a selection that has
+                                    // not happened.
+                                    let tokens = self.design_tokens();
+                                    ui.add_space(4.0);
+                                    ui.separator();
+                                    ui.label(
+                                        egui::RichText::new("Project summary")
+                                            .strong()
+                                            .size(14.0)
+                                            .color(tokens.accent),
+                                    );
+                                    let start = self.project.start_date;
+                                    ui.label(format!("Starts {}", start));
+                                    if let Some(finish) =
+                                        self.schedule.as_ref().ok().map(|schedule| schedule.project_finish)
+                                    {
+                                        ui.label(format!("Finishes {}", finish));
+                                    }
+                                    ui.label(format!(
+                                        "{} activities · {} critical",
+                                        self.project.activities.len(),
+                                        self.critical_count,
+                                    ));
+                                    ui.label(if self.baseline_active {
+                                        "Baseline set".to_string()
+                                    } else {
+                                        "No baseline".to_string()
+                                    });
+                                    ui.add_space(8.0);
+                                    ui.label(egui::RichText::new("Next actions").strong());
+                                    if self.project.activities.is_empty() {
+                                        ui.label("Create the first activity");
+                                        ui.label("Import a programme");
+                                        ui.label("Open the demo project");
+                                    } else {
+                                        ui.label("Select a row to edit it");
+                                        if !self.baseline_active {
+                                            ui.label("Capture a baseline");
+                                        }
+                                    }
+                                }
                                 if !self.multi_selected.is_empty() {
                                     // S2-5: the range selection deletes as one
                                     // undoable step. The ids are frozen now so
@@ -4717,6 +4820,19 @@ impl CadenceApp {
                                 }
                             });
                     });
+                // F-04: remember the panel size the resize handle settled on,
+                // so the user's chosen width survives a restart. `None` while
+                // the panel is fully collapsed (no drag happened).
+                if let Some(response) = inspector_response {
+                    let width = response.response.rect.width().clamp(
+                        INSPECTOR_MIN_WIDTH,
+                        INSPECTOR_MAX_WIDTH,
+                    );
+                    if (width - self.inspector_width).abs() > 0.5 {
+                        self.inspector_width = width;
+                        self.persist_inspector_settings();
+                    }
+                }
 
                 if self.show_split_gantt {
                     let activities: Vec<Activity> = self
