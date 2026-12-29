@@ -4289,7 +4289,7 @@ impl CadenceApp {
                         }
                         self.inspector_auto_collapsed = false;
                     }
-                    egui::Panel::right("inspector")
+                    let panel = egui::Panel::right("inspector")
                     .default_size(self.inspector_width)
                     .min_size(INSPECTOR_MIN_WIDTH)
                     .max_size(INSPECTOR_MAX_WIDTH)
@@ -4861,6 +4861,7 @@ impl CadenceApp {
                                 }
                             });
                     });
+                    Some(panel)
                 }
                 // F-04: remember the panel size the resize handle settled on,
                 // so the user's chosen width survives a restart. `None` while
@@ -5230,7 +5231,7 @@ impl CadenceApp {
                                 ui.add_space(ui.available_height() * 0.18);
                                 let card_width = 380.0_f32.min(ui.available_width() - 32.0);
                                 egui::Frame::group(ui.style())
-                                    .inner_margin(egui::Margin::same(24.0))
+                                    .inner_margin(egui::Margin::same(24))
                                     .show(ui, |ui| {
                                         ui.set_width(card_width);
                                         ui.vertical_centered(|ui| {
