@@ -5079,6 +5079,7 @@ impl CadenceApp {
                             }
                         }
 
+                        // Compute total column width to determine if we need horizontal scrolling
                         let fixed_sum: f32 = current_defs
                             .iter()
                             .filter(|(_, _, w)| *w > 0.0)
@@ -5086,9 +5087,13 @@ impl CadenceApp {
                             .sum();
                         let available = ui.available_width();
                         let flexible_budget = (available - fixed_sum - spacing * (current_defs.len() as f32 - 1.0)).max(0.0);
+                        // Total width = fixed columns + Activity min width + spacing between them
+                        let total_column_width = fixed_sum + ACTIVITY_MIN_WIDTH + spacing * (current_defs.len() as f32 - 1.0);
+                        let need_scroll = total_column_width > available && current_defs.len() > 1; // Only scroll if more than just Activity column
+
                         let mut widths: Vec<f32> = Vec::with_capacity(current_defs.len());
                         for (_, _, w) in &current_defs {
-                            widths.push(if *w == 0.0 { flexible_budget.max(ACTIVITY_MIN_WIDTH) } else { *w });
+                            widths.push(if *w == 0.0 { ACTIVITY_MIN_WIDTH } else { *w });
                         }
 
                         // Update defs to the shed version for rendering
@@ -5096,57 +5101,112 @@ impl CadenceApp {
 
                         // Sticky header: a fixed row of sort buttons above the
                         // virtualised body, so it stays visible while scrolling.
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = spacing;
-                            ui.add_sized(
-                                [widths[0], 22.0],
-                                egui::Label::new(egui::RichText::new("#").weak()),
-                            );
-                            for (index, col) in defs.iter().enumerate().skip(1) {
-                                let Some(key) = col.0 else {
-                                    continue;
-                                };
-                                // The active sort column shows its direction
-                                // with accent colour. The default WBS order is
-                                // not a sort mode: it draws no arrow (F-05
-                                // deliverable 7); a *descending* WBS click is
-                                // an explicit sort and keeps the arrow.
-                                let active_sort = self.sort_key == key
-                                    && !(key == SortKey::Wbs && self.is_wbs_order());
-                                let label_text = if active_sort {
-                                    format!(
-                                        "{} {}",
-                                        key.label(),
-                                        if self.sort_ascending { "▲" } else { "▼" }
-                                    )
-                                } else {
-                                    key.label().to_owned()
-                                };
-                                let label = if active_sort {
-                                    egui::RichText::new(label_text).color(ACCENT)
-                                } else {
-                                    egui::RichText::new(label_text)
-                                };
-                                if ui
-                                    .add_sized(
-                                        [widths[index], 22.0],
-                                        egui::Button::new(label).frame(false),
-                                    )
-                                    .on_hover_text(format!(
-                                        "Sort by {} ({} order)",
-                                        key.label(),
-                                        if self.sort_ascending {
-                                            "ascending"
-                                        } else {
-                                            "descending"
-                                        }
-                                    ))
-                                    .clicked()
-                                {
-                                    header_clicked = Some(key);
+                        if need_scroll {
+                            // Horizontal scroll area for table columns
+                            ScrollArea::horizontal().show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.x = spacing;
+                                ui.add_sized(
+                                    [widths[0], 22.0],
+                                    egui::Label::new(egui::RichText::new("#").weak()),
+                                );
+                                for (index, col) in defs.iter().enumerate().skip(1) {
+                                    let Some(key) = col.0 else {
+                                        continue;
+                                    };
+                                    // The active sort column shows its direction
+                                    // with accent colour. The default WBS order is
+                                    // not a sort mode: it draws no arrow (F-05
+                                    // deliverable 7); a *descending* WBS click is
+                                    // an explicit sort and keeps the arrow.
+                                    let active_sort = self.sort_key == key
+                                        && !(key == SortKey::Wbs && self.is_wbs_order());
+                                    let label_text = if active_sort {
+                                        format!(
+                                            "{} {}",
+                                            key.label(),
+                                            if self.sort_ascending { "▲" } else { "▼" }
+                                        )
+                                    } else {
+                                        key.label().to_owned()
+                                    };
+                                    let label = if active_sort {
+                                        egui::RichText::new(label_text).color(ACCENT)
+                                    } else {
+                                        egui::RichText::new(label_text)
+                                    };
+                                    if ui
+                                        .add_sized(
+                                            [widths[index], 22.0],
+                                            egui::Button::new(label).frame(false),
+                                        )
+                                        .on_hover_text(format!(
+                                            "Sort by {} ({} order)",
+                                            key.label(),
+                                            if self.sort_ascending {
+                                                "ascending"
+                                            } else {
+                                                "descending"
+                                            }
+                                        ))
+                                        .clicked()
+                                    {
+                                        header_clicked = Some(key);
+                                    }
                                 }
-                            }
-                        });
+                            });
+                        } else {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = spacing;
+                                ui.add_sized(
+                                    [widths[0], 22.0],
+                                    egui::Label::new(egui::RichText::new("#").weak()),
+                                );
+                                for (index, col) in defs.iter().enumerate().skip(1) {
+                                    let Some(key) = col.0 else {
+                                        continue;
+                                    };
+                                    // The active sort column shows its direction
+                                    // with accent colour. The default WBS order is
+                                    // not a sort mode: it draws no arrow (F-05
+                                    // deliverable 7); a *descending* WBS click is
+                                    // an explicit sort and keeps the arrow.
+                                    let active_sort = self.sort_key == key
+                                        && !(key == SortKey::Wbs && self.is_wbs_order());
+                                    let label_text = if active_sort {
+                                        format!(
+                                            "{} {}",
+                                            key.label(),
+                                            if self.sort_ascending { "▲" } else { "▼" }
+                                        )
+                                    } else {
+                                        key.label().to_owned()
+                                    };
+                                    let label = if active_sort {
+                                        egui::RichText::new(label_text).color(ACCENT)
+                                    } else {
+                                        egui::RichText::new(label_text)
+                                    };
+                                    if ui
+                                        .add_sized(
+                                            [widths[index], 22.0],
+                                            egui::Button::new(label).frame(false),
+                                        )
+                                        .on_hover_text(format!(
+                                            "Sort by {} ({} order)",
+                                            key.label(),
+                                            if self.sort_ascending {
+                                                "ascending"
+                                            } else {
+                                                "descending"
+                                            }
+                                        ))
+                                        .clicked()
+                                    {
+                                        header_clicked = Some(key);
+                                    }
+                                }
+                            });
+                        }
                         ui.separator();
 
                         if sorted.is_empty() && (!filter_text.trim().is_empty() || critical_only) {
