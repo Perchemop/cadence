@@ -170,9 +170,11 @@ fn inline_edit_name_escape_cancels() {
 
     // Verify edit was cancelled (buffer restored, editing mode exited)
     assert!(!is_editing_cell(&app.borrow(), 0, SortKey::Name));
-    // Row 0 is the first activity under the default Name sort: "Build".
-    // Escape cancels without committing and restores the original value.
-    assert_eq!(get_edit_buffer(&app.borrow()), "Build");
+    // Row 0 is the first activity under the default WBS (creation) order:
+    // "Survey" (F-05 changed the default from the old Name sort, where it
+    // was "Build"). Escape cancels without committing and restores the
+    // original value.
+    assert_eq!(get_edit_buffer(&app.borrow()), "Survey");
     assert!(edit_validation(&app.borrow()).is_none());
 }
 
@@ -260,8 +262,10 @@ fn inline_edit_duration_escape_cancels() {
     harness.step();
 
     assert!(!is_editing_cell(&app.borrow(), 0, SortKey::Duration));
-    // Row 0 is "Build" under the default Name sort, duration 3.
-    assert_eq!(get_edit_buffer(&app.borrow()), "3");
+    // Row 0 is "Survey" under the default WBS (creation) order, duration 2
+    // (F-05 changed the default from the old Name sort, where it was "Build"
+    // with duration 3).
+    assert_eq!(get_edit_buffer(&app.borrow()), "2");
     assert!(edit_validation(&app.borrow()).is_none());
 }
 
