@@ -824,6 +824,9 @@ pub struct CadenceApp {
     /// Set when the inspector was auto-collapsed by the width rule so the
     /// user's manual expand is not immediately re-collapsed (F-04).
     inspector_auto_collapsed: bool,
+    /// Draft project name typed into the empty-state card's name field
+    /// (F-03). Applied on "Create first activity" and cleared afterwards.
+    empty_project_name_buffer: String,
     /// Id of the currently displayed schedule-error toast, so we can dismiss
     /// it when the schedule recovers (GUI-006/008 integration).
     schedule_error_toast_id: Option<String>,
@@ -1288,6 +1291,7 @@ impl CadenceApp {
             inspector_expanded,
             inspector_width,
             inspector_auto_collapsed: false,
+            empty_project_name_buffer: String::new(),
             schedule_error_toast_id: None,
         }
     }
@@ -2539,6 +2543,32 @@ impl CadenceApp {
         self.selected = None;
         self.dirty = false;
         self.set_status("New project created.");
+    }
+
+    /// Rename the current project (F-03 empty-state card). Direct field
+    /// write: the project name is document metadata, not a scheduled
+    /// change, and no RenameProject command exists in the command layer.
+    /// Marks the document dirty so the change is surfaced to Save.
+    fn rename_project(&mut self, name: String) {
+        let trimmed = name.trim();
+        if trimmed.is_empty() || trimmed == self.project.name {
+            return;
+        }
+        self.project.name = trimmed.to_string();
+        self.dirty = true;
+    }
+
+    /// Replace the workspace with the built-in demo programme (F-03
+    /// empty-state card). Same reset shape as [`Self::new_project`].
+    fn open_demo_project(&mut self) {
+        let project = demo_project();
+        self.project = project;
+        self.project_path = None;
+        self.stack = CommandStack::new();
+        self.selected = None;
+        self.dirty = false;
+        self.recompute();
+        self.set_status("Demo programme loaded.");
     }
 
     /// Load the calendar editor buffers for the given calendar.
@@ -4236,19 +4266,30 @@ impl CadenceApp {
                 // third of a small window. A manual expand within the same
                 // session is respected (`inspector_auto_collapsed`), and the
                 // user's own collapse/expand choice persists (deliverable 8).
-                if self.selected.is_none() && self.multi_selected.is_empty() {
-                    if ui.available_width() + self.inspector_width
-                        < INSPECTOR_AUTO_COLLAPSE_WIDTH
-                    {
-                        if self.inspector_expanded {
-                            self.inspector_expanded = false;
-                        }
-                        self.inspector_auto_collapsed = true;
-                    }
+                // F-03: with no activities the panel is hidden entirely; the
+                // empty-state card carries onboarding instead.
+                let inspector_response = if self.project.activities.is_empty() {
+                    None
                 } else {
-                    self.inspector_auto_collapsed = false;
-                }
-                let inspector_response = egui::Panel::right("inspector")
+                    if self.selected.is_none() && self.multi_selected.is_empty() {
+                        if ui.available_width() + self.inspector_width
+                            < INSPECTOR_AUTO_COLLAPSE_WIDTH
+                        {
+                            if self.inspector_expanded {
+                                self.inspector_expanded = false;
+                            }
+                            self.inspector_auto_collapsed = true;
+                        }
+                    } else {
+                        // A selection appeared: undo an auto-collapse (but
+                        // never a user's own collapse).
+                        if self.inspector_auto_collapsed {
+                            self.inspector_expanded = true;
+                            self.persist_inspector_settings();
+                        }
+                        self.inspector_auto_collapsed = false;
+                    }
+                    egui::Panel::right("inspector")
                     .default_size(self.inspector_width)
                     .min_size(INSPECTOR_MIN_WIDTH)
                     .max_size(INSPECTOR_MAX_WIDTH)
@@ -4820,6 +4861,7 @@ impl CadenceApp {
                                 }
                             });
                     });
+                }
                 // F-04: remember the panel size the resize handle settled on,
                 // so the user's chosen width survives a restart. `None` while
                 // the panel is fully collapsed (no drag happened).
@@ -4834,7 +4876,7 @@ impl CadenceApp {
                     }
                 }
 
-                if self.show_split_gantt {
+                if self.show_split_gantt && !self.project.activities.is_empty() {
                     let activities: Vec<Activity> = self
                         .sorted_cache
                         .iter()
@@ -4967,6 +5009,8 @@ impl CadenceApp {
                 // after the panel closes (same pattern as `toggle_wbs`).
                 let mut clear_filter_requested = false;
                 let mut create_activity_requested = false;
+                let mut import_requested = false;
+                let mut demo_requested = false;
                 // Inline-edit commits are recorded inside the closure and
                 // applied after the panel closes: the closure borrows
                 // `self.schedule`, so a `&mut self` command cannot run there.
@@ -5105,48 +5149,70 @@ impl CadenceApp {
                         });
                         ui.separator();
 
-                        if sorted.is_empty() {
-                            ui.add_space(8.0);
-                            if !filter_text.trim().is_empty() || critical_only {
-                                // Empty filtered table: show message + clear filter CTA (GUI-008).
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        egui::RichText::new("No activities match the filter.")
-                                            .weak()
-                                            .small(),
-                                    );
-                                    if ui.button("Clear filter").clicked() {
-                                        clear_filter_requested = true;
-                                    }
-                                });
-                            } else {
-                                // Empty project: CTA to create first activity (GUI-008).
-                                ui.vertical_centered(|ui| {
-                                    ui.add_space(16.0);
-                                    ui.label(
-                                        egui::RichText::new("No activities yet.")
-                                            .heading()
-                                            .color(design::palette(self.variant).text_muted),
-                                    );
-                                    ui.add_space(8.0);
-                                    ui.label(
-                                        egui::RichText::new(
-                                            "Create your first activity to start planning.",
-                                        )
+                        if sorted.is_empty() && (!filter_text.trim().is_empty() || critical_only) {
+                            // Empty filtered table: show message + clear filter CTA (GUI-008).
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("No activities match the filter.")
                                         .weak()
                                         .small(),
-                                    );
-                                    ui.add_space(16.0);
-                                    if ui
-                                        .button(
-                                            egui::RichText::new("+  Create activity").size(14.0),
+                                );
+                                if ui.button("Clear filter").clicked() {
+                                    clear_filter_requested = true;
+                                }
+                            });
+                        } else if sorted.is_empty() {
+                            // F-03: with no activities this card is the whole
+                            // content area (split Gantt and inspector are
+                            // hidden): the product's first impression and
+                            // its onboarding in one screen.
+                            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Center), |ui| {
+                                ui.add_space(ui.available_height() * 0.18);
+                                let card_width = 380.0_f32.min(ui.available_width() - 32.0);
+                                egui::Frame::group(ui.style())
+                                    .inner_margin(egui::Margin::same(24.0))
+                                    .show(ui, |ui| {
+                                        ui.set_width(card_width);
+                                        ui.vertical_centered(|ui| {
+                                            ui.heading("Start a new project");
+                                            ui.add_space(4.0);
+                                            ui.label(
+                                                egui::RichText::new(
+                                                    "Name it, create the first activity, or explore with the demo programme.",
+                                                )
+                                                .weak()
+                                                .small(),
+                                            );
+                                            ui.add_space(12.0);
+                                        });
+                                        let name_label = ui.label("Project name");
+                                        ui.text_edit_singleline(
+                                            &mut self.empty_project_name_buffer,
                                         )
-                                        .clicked()
-                                    {
-                                        create_activity_requested = true;
-                                    }
-                                });
-                            }
+                                        .labelled_by(name_label.id);
+                                        ui.add_space(12.0);
+                                        ui.vertical_centered(|ui| {
+                                            if ui
+                                                .button(
+                                                    egui::RichText::new("+ Create first activity")
+                                                        .size(14.0),
+                                                )
+                                                .clicked()
+                                            {
+                                                create_activity_requested = true;
+                                            }
+                                            ui.add_space(4.0);
+                                            ui.horizontal(|ui| {
+                                                if ui.button("Import").clicked() {
+                                                    import_requested = true;
+                                                }
+                                                if ui.button("Open demo programme").clicked() {
+                                                    demo_requested = true;
+                                                }
+                                            });
+                                        });
+                                    });
+                            });
                         } else {
                             let selected_index = selected_id.and_then(|id| {
                                 sorted.iter().position(|activity| activity.id == id)
@@ -5734,7 +5800,19 @@ impl CadenceApp {
                     self.refresh_table_rows("", false);
                 }
                 if create_activity_requested {
+                    // F-03: apply the name typed into the empty-state card
+                    // before the first activity is created, so the document
+                    // the user saves carries the name they chose.
+                    let draft = std::mem::take(&mut self.empty_project_name_buffer);
+                    self.rename_project(draft);
                     self.create_activity();
+                }
+                if import_requested {
+                    self.show_import_dialog = true;
+                }
+                if demo_requested {
+                    self.empty_project_name_buffer.clear();
+                    self.open_demo_project();
                 }
                 // Apply the inline-edit commits collected by the table closure.
                 if let Some((id, name)) = pending_rename {
@@ -8864,6 +8942,43 @@ fn describe_delay(activity: &cadence_core::engine::LeveledActivity) -> String {
 /// Today, as a date, used as the default baseline capture and status date.
 fn today() -> Date {
     time::OffsetDateTime::now_utc().date()
+}
+
+/// The built-in demo programme (F-03 empty-state card): the same three
+/// linked activities the CLI's `cadence gui` opens with no file argument,
+/// rebuilt here so the GUI can offer it without a persistence round-trip.
+fn demo_project() -> Project {
+    let start = Date::from_calendar_date(2026, time::Month::January, 5).expect("valid demo date");
+    let mut project = Project::new("Cadence Demo Project", start);
+    let site = cadence_core::model::ActivityId::new(1);
+    let foundation = cadence_core::model::ActivityId::new(2);
+    let frame = cadence_core::model::ActivityId::new(3);
+    project
+        .activities
+        .push(cadence_core::model::Activity::new(site, "Site preparation", 3));
+    project
+        .activities
+        .push(cadence_core::model::Activity::new(foundation, "Foundation", 5));
+    project
+        .activities
+        .push(cadence_core::model::Activity::new(frame, "Frame erection", 4));
+    let relationship_id = project.next_relationship_id();
+    project.relationships.push(cadence_core::model::Relationship::new(
+        relationship_id,
+        site,
+        foundation,
+        cadence_core::model::LinkType::Fs,
+        0,
+    ));
+    let relationship_id = project.next_relationship_id();
+    project.relationships.push(cadence_core::model::Relationship::new(
+        relationship_id,
+        foundation,
+        frame,
+        cadence_core::model::LinkType::Fs,
+        0,
+    ));
+    project
 }
 
 /// Turn a project name into a safe file stem for exported reports.
