@@ -831,6 +831,38 @@ struct ActiveToast {
     expires_at: Option<Instant>,
 }
 
+/// The WBS outline position of an activity, used for the F-05 default row
+/// order: a path of sibling indexes from the root down to the activity's WBS
+/// node, so pre-order traversal of the tree equals lexical order of the path.
+/// Siblings keep outline/creation order (`WbsTree` children vec); activities
+/// without a WBS node sort first with an empty path.
+fn activity_wbs_path(wbs: &cadence_core::wbs::WbsTree, activity: &Activity) -> Vec<u64> {
+    let Some(node_id) = activity.wbs else {
+        return Vec::new();
+    };
+    // Walk to the root collecting (parent, child-index) pairs, then reverse.
+    let mut path: Vec<u64> = Vec::new();
+    let mut current = node_id;
+    while let Some(node) = wbs.node(current) {
+        if let Some(parent_id) = node.parent {
+            if let Some(parent) = wbs.node(parent_id) {
+                let index = parent
+                    .children
+                    .iter()
+                    .position(|child| *child == current)
+                    .unwrap_or(0) as u64;
+                path.push(index);
+                current = parent_id;
+                continue;
+            }
+        }
+        // Reached the root (or a node without a resolvable parent chain).
+        break;
+    }
+    path.reverse();
+    path
+}
+
 /// Whether an activity passes the table filter: a case-insensitive substring
 /// match on the name (an empty needle matches everything), and — when
 /// `critical_only` is set — only activities on the critical path.
@@ -1031,7 +1063,9 @@ impl CadenceApp {
             high_contrast,
             stack: CommandStack::new(),
             selected: None,
-            sort_key: SortKey::Name,
+            // F-05: the default row order is WBS tree order; column sorting is
+            // an explicit, reversible mode (deliverable 7).
+            sort_key: SortKey::Wbs,
             sort_ascending: true,
             view_mode: ViewMode::Table,
             pixels_per_day: 14.0,
@@ -1189,7 +1223,7 @@ impl CadenceApp {
             lookahead_window: None,
             sorted_cache: Vec::new(),
             sorted_edit_version: u64::MAX,
-            sorted_key: SortKey::Name,
+            sorted_key: SortKey::Wbs,
             sorted_ascending: true,
             table_filter_buffer: String::new(),
             table_critical_only: false,
@@ -1199,10 +1233,22 @@ impl CadenceApp {
             table_rows_filter: String::new(),
             table_rows_critical_only: false,
             table_rows_source_len: usize::MAX,
-            table_rows_sorted_key: SortKey::Name,
+            // F-05: WBS default order - the mirror must start at the same
+            // key as `sort_key` or the first `refresh_sorted` rebuild looks
+            // like a no-op and the cache stays empty.
+            table_rows_sorted_key: SortKey::Wbs,
             table_rows_sorted_ascending: true,
             show_split_gantt: true,
-            visible_columns: SortKey::all_columns(),
+            // F-01c: Sane defaults - five planner columns (Activity, Dur, Start, Finish, Float)
+            visible_columns: [
+                SortKey::Name,
+                SortKey::Duration,
+                SortKey::Start,
+                SortKey::Finish,
+                SortKey::Float,
+            ]
+            .into_iter()
+            .collect(),
             collapsed_wbs: HashSet::new(),
             pending_delete_activity_id: None,
             show_import_dialog: false,
@@ -3062,17 +3108,16 @@ impl CadenceApp {
             let ordering = match sort_key {
                 SortKey::Name => left.name.cmp(&right.name),
                 SortKey::Wbs => {
-                    let left_wbs = left
-                        .wbs
-                        .and_then(|id| self.project.wbs.node(id))
-                        .map(|n| n.name.clone())
-                        .unwrap_or_default();
-                    let right_wbs = right
-                        .wbs
-                        .and_then(|id| self.project.wbs.node(id))
-                        .map(|n| n.name.clone())
-                        .unwrap_or_default();
-                    left_wbs.cmp(&right_wbs)
+                    // F-05: WBS tree order, not a name sort. Siblings keep
+                    // outline/creation order (the `WbsTree` children vec),
+                    // parents draw before descendants, and ties fall back to
+                    // the activity id so rows without a WBS assignment stay
+                    // deterministic.
+                    let left_path = activity_wbs_path(&self.project.wbs, left);
+                    let right_path = activity_wbs_path(&self.project.wbs, right);
+                    left_path
+                        .cmp(&right_path)
+                        .then_with(|| left.id.cmp(&right.id))
                 }
                 SortKey::Duration => left.original_duration.cmp(&right.original_duration),
                 SortKey::RemainingDuration => {
@@ -3131,6 +3176,14 @@ impl CadenceApp {
     /// The cached sorted activities (the full programme, in row order).
     fn sorted(&self) -> &[Activity] {
         &self.sorted_cache
+    }
+
+    /// Whether the table is currently in the WBS default order (deliverable 7).
+    ///
+    /// WBS order is not a sort mode: it is the neutral state the table returns
+    /// to when the user dismisses an explicit column sort.
+    fn is_wbs_order(&self) -> bool {
+        self.sort_key == SortKey::Wbs && self.sort_ascending
     }
 
     /// Rebuild the filtered table rows when the filter, the sort order or the
@@ -3208,6 +3261,14 @@ impl CadenceApp {
         if !self.collapsed_wbs.remove(&node) {
             self.collapsed_wbs.insert(node);
         }
+    }
+
+    /// Return the table to the WBS default order (F-05 deliverable 7):
+    /// clears the explicit column sort so rows read in outline order again.
+    fn return_to_wbs_order(&mut self) {
+        self.sort_key = SortKey::Wbs;
+        self.sort_ascending = true;
+        self.refresh_sorted();
     }
 
     /// How many activities the given filter would show, for the row counter in
@@ -4707,6 +4768,10 @@ impl CadenceApp {
                 // Table filter row (S2-5): narrow the rows by name and/or to
                 // the critical path. Rendered as its own top panel so the
                 // widgets never borrow `self` inside the table's CentralPanel.
+                // F-05: the WBS-order affordance is set inside the filter
+                // panel's Columns menu (rendered above) and consumed after the
+                // table, so the flag is declared here, before the panel.
+                let mut return_to_wbs_requested = false;
                 egui::Panel::top("table_filter").show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let filter_label = ui.label("Filter:");
@@ -4751,6 +4816,13 @@ impl CadenceApp {
                         // (moved here from the former Window menu).
                         let split = ui.checkbox(&mut self.show_split_gantt, "Split Gantt");
                         split.on_hover_text("Show the Gantt chart beside the activity table");
+                        // F-05 deliverable 7: a visible affordance to leave an
+                        // explicit column sort and return to the WBS default
+                        // order. Hidden in the neutral WBS state, where there
+                        // is nothing to return to.
+                        if !self.is_wbs_order() && ui.button("WBS order").clicked() {
+                            return_to_wbs_requested = true;
+                        }
                     });
                 });
                 // Apply any change from this frame before the rows are drawn.
@@ -4799,9 +4871,11 @@ impl CadenceApp {
                         let row_height = 20.0;
                         let spacing = 12.0;
 
-                        // Column chooser: MS Project / P6 let the user pick which
-                        // columns show in the table. Row number is always first;
-                        // the Activity column flexes to fill remaining width.
+                        // Column budget with minimums and shedding (F-01b):
+                        // Activity column has a hard minimum of 220px; when space
+                        // is tight, shed columns by priority (Float, Critical,
+                        // Progress, Rem Dur) instead of collapsing Activity.
+                        const ACTIVITY_MIN_WIDTH: f32 = 220.0;
                         let mut defs: Vec<(Option<SortKey>, &'static str, f32)> =
                             vec![(None, "#", 36.0)];
                         for key in SortKey::ordered_columns() {
@@ -4809,18 +4883,56 @@ impl CadenceApp {
                                 defs.push((Some(key), key.label(), key.width()));
                             }
                         }
-                        let fixed_sum: f32 = defs
+
+                        // Calculate available space and try to shed columns if needed
+                        let available = ui.available_width();
+                        let mut current_defs = defs.clone();
+
+                        loop {
+                            let fixed_sum: f32 = current_defs
+                                .iter()
+                                .filter(|(_, _, w)| *w > 0.0)
+                                .map(|(_, _, w)| *w)
+                                .sum();
+                            let flexible_budget = (available - fixed_sum - spacing * (current_defs.len() as f32 - 1.0)).max(0.0);
+
+                            // Check if Activity column (flexible, width 0.0) meets minimum
+                            if flexible_budget >= ACTIVITY_MIN_WIDTH {
+                                break;
+                            }
+
+                            // Try to shed a column in priority order: Float, Critical, Progress, Rem Dur
+                            let shed_priority = [SortKey::Float, SortKey::Critical, SortKey::Progress, SortKey::RemainingDuration];
+                            let mut shed_found = false;
+
+                            for key_to_shed in &shed_priority {
+                                if let Some(pos) = current_defs.iter().position(|(key, _, _)| key.as_ref() == Some(key_to_shed)) {
+                                    current_defs.remove(pos);
+                                    shed_found = true;
+                                    break;
+                                }
+                            }
+
+                            // If no more columns to shed, use the current budget (will be < minimum)
+                            if !shed_found {
+                                break;
+                            }
+                        }
+
+                        let fixed_sum: f32 = current_defs
                             .iter()
                             .filter(|(_, _, w)| *w > 0.0)
                             .map(|(_, _, w)| *w)
                             .sum();
                         let available = ui.available_width();
-                        let flexible_budget =
-                            (available - fixed_sum - spacing * (defs.len() as f32 - 1.0)).max(0.0);
-                        let mut widths: Vec<f32> = Vec::with_capacity(defs.len());
-                        for (_, _, w) in &defs {
-                            widths.push(if *w == 0.0 { flexible_budget } else { *w });
+                        let flexible_budget = (available - fixed_sum - spacing * (current_defs.len() as f32 - 1.0)).max(0.0);
+                        let mut widths: Vec<f32> = Vec::with_capacity(current_defs.len());
+                        for (_, _, w) in &current_defs {
+                            widths.push(if *w == 0.0 { flexible_budget.max(ACTIVITY_MIN_WIDTH) } else { *w });
                         }
+
+                        // Update defs to the shed version for rendering
+                        defs = current_defs;
 
                         // Sticky header: a fixed row of sort buttons above the
                         // virtualised body, so it stays visible while scrolling.
@@ -4834,8 +4946,14 @@ impl CadenceApp {
                                 let Some(key) = col.0 else {
                                     continue;
                                 };
-                                // The active sort column shows its direction with accent colour.
-                                let label_text = if self.sort_key == key {
+                                // The active sort column shows its direction
+                                // with accent colour. The default WBS order is
+                                // not a sort mode: it draws no arrow (F-05
+                                // deliverable 7); a *descending* WBS click is
+                                // an explicit sort and keeps the arrow.
+                                let active_sort = self.sort_key == key
+                                    && !(key == SortKey::Wbs && self.is_wbs_order());
+                                let label_text = if active_sort {
                                     format!(
                                         "{} {}",
                                         key.label(),
@@ -4844,7 +4962,7 @@ impl CadenceApp {
                                 } else {
                                     key.label().to_owned()
                                 };
-                                let label = if self.sort_key == key {
+                                let label = if active_sort {
                                     egui::RichText::new(label_text).color(ACCENT)
                                 } else {
                                     egui::RichText::new(label_text)
@@ -5052,8 +5170,10 @@ impl CadenceApp {
                                                         if !committed && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                                                             self.table_edit_buffer = original_name;
                                                         }
-                                                    } else if ui
-                                                        .add_sized(
+                                                    } else {
+                                                        // Single-draw button: check double-click first,
+                                                        // then single-click (F-01a fix)
+                                                        let button_response = ui.add_sized(
                                                             [widths[col], row_height],
                                                             egui::Button::new(
                                                                 activity.name.as_str(),
@@ -5061,27 +5181,16 @@ impl CadenceApp {
                                                             .selected(selected)
                                                             .frame(selected)
                                                             .truncate(),
-                                                        )
-                                                        .double_clicked()
-                                                    {
-                                                        self.table_editing_cell =
-                                                            Some((index, SortKey::Name));
-                                                        self.table_edit_buffer =
-                                                            activity.name.clone();
-                                                        self.table_edit_validation = None;
-                                                    } else if ui
-                                                        .add_sized(
-                                                            [widths[col], row_height],
-                                                            egui::Button::new(
-                                                                activity.name.as_str(),
-                                                            )
-                                                            .selected(selected)
-                                                            .frame(selected)
-                                                            .truncate(),
-                                                        )
-                                                        .clicked()
-                                                    {
-                                                        clicked_activity = Some(activity.id);
+                                                        );
+                                                        if button_response.double_clicked() {
+                                                            self.table_editing_cell =
+                                                                Some((index, SortKey::Name));
+                                                            self.table_edit_buffer =
+                                                                activity.name.clone();
+                                                            self.table_edit_validation = None;
+                                                        } else if button_response.clicked() {
+                                                            clicked_activity = Some(activity.id);
+                                                        }
                                                     }
                                                 }
                                                 Some(SortKey::Wbs) => {
@@ -5576,6 +5685,10 @@ impl CadenceApp {
                         self.sort_ascending = true;
                     }
                     self.refresh_sorted();
+                    self.refresh_table_rows(&filter_text, critical_only);
+                }
+                if return_to_wbs_requested {
+                    self.return_to_wbs_order();
                     self.refresh_table_rows(&filter_text, critical_only);
                 }
                 if let Some(id) = clicked_activity {
