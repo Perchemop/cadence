@@ -5,6 +5,18 @@ follows Keep a Changelog; releases use git tags.
 
 ## [Unreleased]
 
+### Changed
+- **Gantt origin pad, label fallback, one timescale (v0.37.0 spec
+  deliverable 4, audit F-02)**: the timeline now begins with a left pad of
+  max(14 days, 48 px) before the project start date, so day-zero bars,
+  baseline ghosts and the month band containing the origin are no longer
+  clipped by the panel edge; timescale bands are clipped to the pad. Bar
+  labels are measured: centred when they fit the bar minus 8 px, placed
+  right of the bar in text colour when the row has room, otherwise
+  ellipsised with the full name on a tooltip. Exactly one timescale system
+  remains: the shared `timescale_bands` helper; the hand-rolled month-label
+  loop that overlapped the same header is deleted.
+
 ### Removed
 - **Repository cleanup**: removed process records, completed tickets and
   shipped-version specs, superseded audits and research notes, duplicate
