@@ -9049,6 +9049,7 @@ fn gantt_draggable_bar(
     row_height: f32,
     header_height: f32,
     origin: Date,
+    origin_x: f32,
     pixels_per_day: f32,
     schedule: &Schedule,
     project: &Project,
@@ -9065,7 +9066,7 @@ fn gantt_draggable_bar(
     let result = schedule.activity(activity.id)?;
     let start_days = (result.scheduled_start.to_julian_day() - origin.to_julian_day()) as f32;
     let finish_days = (result.scheduled_finish.to_julian_day() - origin.to_julian_day()) as f32;
-    let x0 = rect.min.x + start_days * pixels_per_day;
+    let x0 = origin_x + start_days * pixels_per_day;
     let width = ((finish_days - start_days + 1.0) * pixels_per_day).max(6.0);
     let y = rect.min.y + header_height + row as f32 * row_height;
     Some(Rect::from_min_max(
@@ -9258,7 +9259,6 @@ fn render_gantt(
 
     let origin = project.start_date;
     let finish = current_schedule.project_finish;
-    let total_days = (finish.to_julian_day() - origin.to_julian_day()).max(1) as f32 + 2.0;
     let row_height = 20.0;
     let header_height = 44.0;
     let total_height = activities.len() as f32 * row_height + header_height;
@@ -9307,7 +9307,15 @@ fn render_gantt(
     // Apply the (possibly just-changed) zoom before drawing so a button press
     // takes effect in the same frame instead of the next.
     let pixels_per_day = *pixels_per_day_out;
-    let timeline_width = total_days * pixels_per_day + 40.0;
+    // Origin pad (F-02): the visible window starts max(14 days, 48 px) before
+    // the project start date, so day-zero bars and the month band that
+    // contains them are never clipped by the panel edge. The +1 day of slack
+    // keeps the finish edge of the last scheduled day inside the width.
+    let pad_days = (((48.0 / pixels_per_day.max(1.0)).ceil() as i64) + 1).max(14);
+    let total_days = (finish.to_julian_day() - origin.to_julian_day()).max(1) as f32
+        + 2.0
+        + pad_days as f32;
+    let timeline_width = total_days * pixels_per_day;
 
     let mut pending_link = None;
     let mut pending_reschedule = None;
@@ -9321,6 +9329,9 @@ fn render_gantt(
         let mut painter = ui.painter_at(rect);
         let clip = ui.clip_rect().intersect(rect);
         painter.set_clip_rect(clip);
+        // Day zero (the project start) sits this far right of the panel edge;
+        // the strip left of it is the origin pad (F-02).
+        let origin_x = rect.min.x + pad_days as f32 * pixels_per_day;
 
         // Two-tier timescale header (V6): coarse bands above fine bands
         let palette = design::palette(variant);
@@ -9395,10 +9406,10 @@ fn render_gantt(
 
         // Fine timescale header (days/weeks) - weekly hairlines
         let grid_color = palette.grid;
-        let mut week_origin = origin;
+        let mut week_origin = origin - time::Duration::days(pad_days);
         while week_origin < finish {
             if week_origin > origin {
-                let x = rect.min.x
+                let x = origin_x
                     + (week_origin.to_julian_day() - origin.to_julian_day()) as f32
                         * pixels_per_day;
                 if x >= rect.min.x && x <= rect.max.x {
@@ -9417,8 +9428,8 @@ fn render_gantt(
         }
         let now = today();
         if now >= origin && now <= finish {
-            let x =
-                rect.min.x + (now.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
+            let x = origin_x
+                + (now.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
             painter.line_segment(
                 [Pos2::new(x, rect.min.y), Pos2::new(x, rect.max.y)],
                 egui::Stroke::new(2.0, ACCENT),
@@ -9441,7 +9452,7 @@ fn render_gantt(
         // Different from today line - shows the date values are computed against
         if let Some(status) = status_date {
             if status >= origin && status <= finish {
-                let x = rect.min.x
+                let x = origin_x
                     + (status.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
                 // Dotted line with small markers
                 let stroke = egui::Stroke::new(1.0, palette.status_date);
@@ -9466,7 +9477,7 @@ fn render_gantt(
             if project.calendar.is_working_day(date) {
                 continue;
             }
-            let x = rect.min.x + day as f32 * pixels_per_day;
+            let x = origin_x + day as f32 * pixels_per_day;
             let x_end = x + pixels_per_day;
             if x_end < clip.min.x || x > clip.max.x {
                 continue;
@@ -9484,7 +9495,7 @@ fn render_gantt(
             if project.calendar.is_working_day(date) {
                 continue;
             }
-            let x = rect.min.x + day as f32 * pixels_per_day;
+            let x = origin_x + day as f32 * pixels_per_day;
             let x_end = x + pixels_per_day;
             if x_end < clip.min.x || x > clip.max.x {
                 continue;
@@ -9518,7 +9529,7 @@ fn render_gantt(
                         let start_days = (result.scheduled_finish.to_julian_day()
                             - origin.to_julian_day())
                             as f32;
-                        let start_x = rect.min.x + (start_days + 1.0) * pixels_per_day;
+                        let start_x = origin_x + (start_days + 1.0) * pixels_per_day;
                         painter.line_segment(
                             [Pos2::new(start_x, start_y), pos],
                             egui::Stroke::new(1.5, palette.warn),
@@ -9578,6 +9589,7 @@ fn render_gantt(
                         row_height,
                         header_height,
                         origin,
+                        origin_x,
                         pixels_per_day,
                         current_schedule,
                         project,
@@ -9625,15 +9637,18 @@ fn render_gantt(
         // `timescale_bands` helper: a coarse band (month/quarter/year) on the
         // top row and a fine band (day/week) below it. Tiers are chosen by the
         // helper; this draw code only maps bands to pixels.
-        let (major_bands, minor_bands) =
-            cadence_core::engine::timescale_bands(origin, finish, f64::from(pixels_per_day));
+        let (major_bands, minor_bands) = cadence_core::engine::timescale_bands(
+            origin - time::Duration::days(pad_days),
+            finish,
+            f64::from(pixels_per_day),
+        );
         let major_top = rect.min.y;
         let major_bottom = rect.min.y + header_height / 2.0;
         let minor_bottom = rect.min.y + header_height;
         for band in &major_bands {
-            let x0 = rect.min.x
+            let x0 = origin_x
                 + (band.start.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
-            let x1 = rect.min.x
+            let x1 = origin_x
                 + (band.end.to_julian_day() + 1 - origin.to_julian_day()) as f32 * pixels_per_day;
             if x1 < clip.min.x || x0 > clip.max.x {
                 continue;
@@ -9660,9 +9675,9 @@ fn render_gantt(
             egui::Stroke::new(1.0, palette.grid),
         );
         for band in &minor_bands {
-            let x0 = rect.min.x
+            let x0 = origin_x
                 + (band.start.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
-            let x1 = rect.min.x
+            let x1 = origin_x
                 + (band.end.to_julian_day() + 1 - origin.to_julian_day()) as f32 * pixels_per_day;
             if x1 < clip.min.x || x0 > clip.max.x {
                 continue;
@@ -9693,7 +9708,7 @@ fn render_gantt(
                         {
                             let b_start = (bs.to_julian_day() - origin.to_julian_day()) as f32;
                             let b_finish = (bf.to_julian_day() - origin.to_julian_day()) as f32;
-                            let bx0 = rect.min.x + b_start * pixels_per_day;
+                            let bx0 = origin_x + b_start * pixels_per_day;
                             let bwidth = ((b_finish - b_start + 1.0) * pixels_per_day).max(6.0);
                             let bx1 = bx0 + bwidth;
                             let ghost = Rect::from_min_max(
@@ -9712,7 +9727,7 @@ fn render_gantt(
                     (result.scheduled_start.to_julian_day() - origin.to_julian_day()) as f32;
                 let finish_days =
                     (result.scheduled_finish.to_julian_day() - origin.to_julian_day()) as f32;
-                let x0 = rect.min.x + start_days * pixels_per_day;
+                let x0 = origin_x + start_days * pixels_per_day;
                 let width = ((finish_days - start_days + 1.0) * pixels_per_day).max(6.0);
                 let x1 = x0 + width;
                 let bar =
@@ -9752,9 +9767,9 @@ fn render_gantt(
                         }
                         let s = min_start.unwrap_or(origin);
                         let f = max_finish.unwrap_or(origin);
-                        let sx = rect.min.x
+                        let sx = origin_x
                             + (s.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
-                        let fx = rect.min.x
+                        let fx = origin_x
                             + (f.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day
                             + pixels_per_day;
                         Rect::from_min_max(
@@ -9784,7 +9799,7 @@ fn render_gantt(
                     tokens.normal
                 };
                 if is_milestone {
-                    let cx = rect.min.x + (finish_days + 0.5) * pixels_per_day;
+                    let cx = origin_x + (finish_days + 0.5) * pixels_per_day;
                     let cy = y + row_height / 2.0;
                     let size = row_height * 0.7;
                     let half = size / 2.0;
@@ -9880,7 +9895,7 @@ fn render_gantt(
                             if let Some(actual_start) = activity.actual_start {
                                 let start_days =
                                     (actual_start.to_julian_day() - origin.to_julian_day()) as f32;
-                                let actual_x = (rect.min.x + start_days * pixels_per_day)
+                                let actual_x = (origin_x + start_days * pixels_per_day)
                                     .clamp(bar.min.x, bar.max.x);
                                 painter.line_segment(
                                     [
@@ -9908,7 +9923,7 @@ fn render_gantt(
                         let constraint_x_start =
                             (constraint_date.to_julian_day() - origin.to_julian_day()) as f32
                                 * pixels_per_day;
-                        let constraint_x = rect.min.x + constraint_x_start;
+                        let constraint_x = origin_x + constraint_x_start;
 
                         // Only draw if the constraint date is within or adjacent to the bar
                         if constraint_x >= bar.min.x - pixels_per_day
@@ -10017,10 +10032,9 @@ fn render_gantt(
                     GanttDragKind::ResizeStart => (orig_start + delta, orig_finish),
                     GanttDragKind::ResizeFinish => (orig_start, orig_finish + delta),
                 };
-                let start_days = start_days.max(0.0);
                 let finish_days = finish_days.max(start_days);
                 let y = rect.min.y + header_height + row as f32 * row_height;
-                let x0 = rect.min.x + start_days * pixels_per_day;
+                let x0 = origin_x + start_days * pixels_per_day;
                 let width = ((finish_days - start_days + 1.0) * pixels_per_day).max(6.0);
                 let preview = Rect::from_min_max(
                     Pos2::new(x0, y + 2.0),
@@ -10091,8 +10105,8 @@ fn render_gantt(
             let succ_days = (succ_date.to_julian_day() - origin.to_julian_day()) as f32;
             let pred_offset = if pred_from_start { 0.0 } else { 1.0 };
             let succ_offset = if succ_at_finish { 1.0 } else { 0.0 };
-            let x0 = rect.min.x + (pred_days + pred_offset) * pixels_per_day;
-            let x1 = rect.min.x + (succ_days + succ_offset) * pixels_per_day;
+            let x0 = origin_x + (pred_days + pred_offset) * pixels_per_day;
+            let x1 = origin_x + (succ_days + succ_offset) * pixels_per_day;
             let y0 = rect.min.y + header_height + pred_row as f32 * row_height + row_height / 2.0;
             let y1 = rect.min.y + header_height + succ_row as f32 * row_height + row_height / 2.0;
             let mid_x = (x0 + x1) / 2.0;
