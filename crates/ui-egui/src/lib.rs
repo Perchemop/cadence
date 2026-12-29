@@ -9040,6 +9040,29 @@ fn gantt_drag_blocked(constraint: Constraint) -> Option<&'static str> {
     }
 }
 
+/// Where a Gantt bar label goes, given its measured width (F-02).
+///
+/// Centred when it fits the bar with 8 px of clearance, outside right of the
+/// bar when the row has room for it, and otherwise ellipsised so a long name
+/// never spills across neighbouring bars. The full text stays reachable
+/// through a tooltip in every outside case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GanttLabelPlacement {
+    Centered,
+    Outside,
+    Ellipsised,
+}
+
+fn gantt_label_placement(galley_width: f32, bar_width: f32, row_room: f32) -> GanttLabelPlacement {
+    if galley_width <= bar_width - 8.0 {
+        GanttLabelPlacement::Centered
+    } else if galley_width <= row_room {
+        GanttLabelPlacement::Outside
+    } else {
+        GanttLabelPlacement::Ellipsised
+    }
+}
+
 /// Pixel rectangle of a draggable activity bar, or `None` when the bar has no
 /// single movable start/finish edge (summary roll-up or milestone).
 #[allow(clippy::too_many_arguments)]
@@ -9144,6 +9167,35 @@ mod gantt_bar_drag_tests {
         assert!(gantt_drag_blocked(Constraint::StartNoEarlierThan(day)).is_none());
         assert!(gantt_drag_blocked(Constraint::MustStartOn(day)).is_some());
         assert!(gantt_drag_blocked(Constraint::MustFinishOn(day)).is_some());
+    }
+
+    #[test]
+    fn a_label_that_fits_the_bar_minus_eight_is_centred() {
+        assert_eq!(
+            gantt_label_placement(40.0, 100.0, 500.0),
+            GanttLabelPlacement::Centered
+        );
+        // Exactly 8 px of clearance counts as fitting.
+        assert_eq!(
+            gantt_label_placement(92.0, 100.0, 500.0),
+            GanttLabelPlacement::Centered
+        );
+    }
+
+    #[test]
+    fn a_label_too_wide_for_the_bar_moves_outside_right() {
+        assert_eq!(
+            gantt_label_placement(93.0, 100.0, 500.0),
+            GanttLabelPlacement::Outside
+        );
+    }
+
+    #[test]
+    fn a_label_with_no_row_room_is_ellipsised() {
+        assert_eq!(
+            gantt_label_placement(93.0, 100.0, 50.0),
+            GanttLabelPlacement::Ellipsised
+        );
     }
 }
 
@@ -9312,9 +9364,8 @@ fn render_gantt(
     // contains them are never clipped by the panel edge. The +1 day of slack
     // keeps the finish edge of the last scheduled day inside the width.
     let pad_days = (((48.0 / pixels_per_day.max(1.0)).ceil() as i64) + 1).max(14);
-    let total_days = (finish.to_julian_day() - origin.to_julian_day()).max(1) as f32
-        + 2.0
-        + pad_days as f32;
+    let total_days =
+        (finish.to_julian_day() - origin.to_julian_day()).max(1) as f32 + 2.0 + pad_days as f32;
     let timeline_width = total_days * pixels_per_day;
 
     let mut pending_link = None;
@@ -9360,8 +9411,8 @@ fn render_gantt(
         }
         let now = today();
         if now >= origin && now <= finish {
-            let x = origin_x
-                + (now.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
+            let x =
+                origin_x + (now.to_julian_day() - origin.to_julian_day()) as f32 * pixels_per_day;
             painter.line_segment(
                 [Pos2::new(x, rect.min.y), Pos2::new(x, rect.max.y)],
                 egui::Stroke::new(2.0, ACCENT),
@@ -9912,25 +9963,63 @@ fn render_gantt(
                 } else {
                     format!("{}{}", indent, activity.name)
                 };
-                let text_pos = if is_milestone {
-                    let cx = rect.min.x + (finish_days + 0.5) * pixels_per_day;
-                    let cy = y + row_height / 2.0;
-                    Pos2::new(cx + (row_height * 0.7) / 2.0 + 4.0, cy)
+                // Label placement (F-02): measure the label first, then
+                // centre it inside the bar when it fits with 8 px clearance,
+                // place it outside right in text colour when the row has
+                // room, or ellipsis it against the row. Outside placements
+                // carry the full name on a tooltip; inside labels keep the
+                // panel colour for contrast against the bar fill.
+                let label_font = egui::FontId::proportional(10.0);
+                let label_pos_y = y + row_height / 2.0;
+                if is_milestone {
+                    let cx = origin_x + (finish_days + 0.5) * pixels_per_day;
+                    painter.text(
+                        Pos2::new(cx + (row_height * 0.7) / 2.0 + 4.0, label_pos_y),
+                        Align2::LEFT_CENTER,
+                        &bar_label,
+                        label_font,
+                        palette.text,
+                    );
                 } else {
-                    bar.center()
-                };
-                let text_align = if is_milestone {
-                    Align2::LEFT_CENTER
-                } else {
-                    Align2::CENTER_CENTER
-                };
-                painter.text(
-                    text_pos,
-                    text_align,
-                    &bar_label,
-                    egui::FontId::proportional(10.0),
-                    palette.panel,
-                );
+                    let galley =
+                        painter.layout_no_wrap(bar_label.clone(), label_font.clone(), palette.text);
+                    let row_room = rect.max.x - bar.max.x - 4.0;
+                    let outside: Option<Arc<egui::Galley>> =
+                        match gantt_label_placement(galley.size().x, bar.width(), row_room) {
+                            GanttLabelPlacement::Centered => {
+                                painter.text(
+                                    bar.center(),
+                                    Align2::CENTER_CENTER,
+                                    &bar_label,
+                                    label_font,
+                                    palette.panel,
+                                );
+                                None
+                            }
+                            GanttLabelPlacement::Outside => Some(galley),
+                            GanttLabelPlacement::Ellipsised => {
+                                let mut job = egui::text::LayoutJob::simple(
+                                    bar_label.clone(),
+                                    label_font,
+                                    palette.text,
+                                    row_room,
+                                );
+                                job.wrap = egui::text::TextWrapping::truncate_at_width(row_room);
+                                Some(painter.layout_job(job))
+                            }
+                        };
+                    if let Some(galley) = outside {
+                        let pos = Pos2::new(bar.max.x + 4.0, label_pos_y - galley.size().y / 2.0);
+                        painter.galley(pos, galley.clone(), palette.text);
+                        let label_rect = Rect::from_min_size(pos, galley.size());
+                        ui.interact(
+                            label_rect,
+                            egui::Id::unique(("gantt_label", activity.id)),
+                            Sense::hover(),
+                        )
+                        .on_hover_text(&bar_label);
+                    }
+                }
 
                 // Click-to-select: clicking a bar selects its activity. A
                 // drag on the bar is drag-to-link, so only a plain click (no
