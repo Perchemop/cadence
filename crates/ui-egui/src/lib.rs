@@ -4288,7 +4288,7 @@ impl CadenceApp {
                             self.persist_inspector_settings();
                         }
                         self.inspector_auto_collapsed = false;
-                    }
+                    };
                     let panel = egui::Panel::right("inspector")
                     .default_size(self.inspector_width)
                     .min_size(INSPECTOR_MIN_WIDTH)
