@@ -99,6 +99,11 @@ jobs:
   #
   # Use gl (llvmpipe) backend directly to avoid intermittent lavapipe SIGSEGV
   # on CI runners. Lavapipe is known to crash on some CI runner configurations.
+  #
+  # The design-QA gate (F-24) runs the tests/ suite in the same job after the
+  # evidence render: those kittest tests assert layout invariants (labels
+  # inside the window, empty-state CTA visible) so a reintroduced F-01/F-03
+  # defect fails this job. They need the same software-GL backend.
   evidence:
     name: Evidence (rendered)
     runs-on: ubuntu-latest
@@ -126,6 +131,13 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p cadence-ui-egui --lib -- --ignored evidence_ 2>&1 | tee /tmp/evidence_run.log
+
+      - name: Run design-QA gate (F-24 layout invariants)
+        env:
+          WGPU_BACKEND: gl
+        run: |
+          set -o pipefail
+          cargo test -p cadence-ui-egui --test design_qa_gate 2>&1 | tee /tmp/design_qa_gate.log
 
       - name: Upload rendered evidence
         if: always()
