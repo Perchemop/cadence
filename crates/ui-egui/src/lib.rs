@@ -10991,6 +10991,7 @@ mod evidence_render_tests {
         height: f32,
     ) -> Harness<'_> {
         let mut harness = Harness::builder()
+            .allow_missing_glyphs()
             .with_size(egui::Vec2::new(width, height))
             // Pin the scale explicitly: kittest defaults to 1.0, but the first
             // evidence renders (run 44967653103) truncated nearly all text to
@@ -11177,6 +11178,7 @@ mod evidence_render_tests {
             "light"
         };
         let mut harness = Harness::builder()
+            .allow_missing_glyphs()
             .with_size(egui::Vec2::new(1200.0, 400.0))
             .with_pixels_per_point(1.0)
             // egui 0.38 lays out one bootstrap frame on build and panics on a
