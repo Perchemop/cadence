@@ -249,7 +249,7 @@ fn labels_outside_screen(
 #[test]
 fn every_visible_label_stays_inside_the_default_window() {
     let mut app = app_for(realistic_project());
-    let mut harness = harness_for(&mut app, ThemeVariant::Light, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    let harness = harness_for(&mut app, ThemeVariant::Light, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     let offenders = labels_outside_screen(&harness, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     assert!(
         offenders.is_empty(),
@@ -263,7 +263,7 @@ fn every_visible_label_stays_inside_the_default_window() {
 #[test]
 fn empty_state_cta_is_reachable_and_fully_visible() {
     let mut app = app_for(empty_project());
-    let mut harness = harness_for(&mut app, ThemeVariant::Light, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    let harness = harness_for(&mut app, ThemeVariant::Light, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     let ctas: Vec<_> = harness
         .get_all_by_label_contains("Create first activity")
         .filter(|node| node.accesskit_node().role() == Role::Button)
@@ -303,7 +303,7 @@ fn realistic_fixture_renders_at_all_evidence_sizes() {
         for view in [ViewMode::Table, ViewMode::Gantt] {
             let mut app = app_for(realistic_project());
             app.set_view_mode(view);
-            let mut harness = harness_for(&mut app, ThemeVariant::Light, width, height);
+            let harness = harness_for(&mut app, ThemeVariant::Light, width, height);
             let buttons = harness.get_all_by_role(Role::Button).count();
             assert!(
                 buttons > 3,
@@ -356,7 +356,7 @@ fn empty_and_error_states_render_at_all_evidence_sizes() {
 #[test]
 fn narrow_window_keeps_labels_inside_the_window() {
     let mut app = app_for(narrow_project());
-    let mut harness = harness_for(&mut app, ThemeVariant::Light, 480.0, 800.0);
+    let harness = harness_for(&mut app, ThemeVariant::Light, 480.0, 800.0);
     let offenders = labels_outside_screen(&harness, 480.0, 800.0);
     assert!(
         offenders.is_empty(),
@@ -376,7 +376,7 @@ fn label_visibility_gate_holds_in_every_theme() {
         ThemeVariant::HighContrast,
     ] {
         let mut app = app_for(realistic_project());
-        let mut harness = harness_for(&mut app, variant, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+        let harness = harness_for(&mut app, variant, DEFAULT_WIDTH, DEFAULT_HEIGHT);
         let offenders = labels_outside_screen(&harness, DEFAULT_WIDTH, DEFAULT_HEIGHT);
         assert!(
             offenders.is_empty(),
