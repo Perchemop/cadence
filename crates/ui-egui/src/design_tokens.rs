@@ -1521,6 +1521,19 @@ pub fn install_fonts(ctx: &Context) {
         fonts.families.insert(FontFamily::Name(name.into()), family);
     }
 
+    // Monospace keeps the default faces but inherits the Proportional
+    // fallbacks (Ubuntu-Light in egui's default set) so text egui itself
+    // paints in Monospace (e.g. the debug duplicate-id warning's fire-emoji
+    // prefix) never hits a missing-glyph panic in headless test harnesses
+    // (epaint panics on U+1F525 when no face covers the emoji plane).
+    let monospace_defaults = fonts
+        .families
+        .remove(&FontFamily::Monospace)
+        .unwrap_or_default();
+    let mut monospace = monospace_defaults.clone();
+    monospace.extend(fallbacks.iter().cloned());
+    fonts.families.insert(FontFamily::Monospace, monospace);
+
     ctx.set_fonts(fonts);
 }
 
