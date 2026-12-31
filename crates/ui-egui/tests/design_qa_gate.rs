@@ -56,7 +56,7 @@ fn realistic_project() -> Project {
     let mut project = Project::new("Riverside Bridge", jan(5));
 
     // WBS: root + 5 phases (depth 2).
-    let mut wbs = WbsTree::default();
+    let mut wbs = WbsTree::new();
     let root = wbs.root();
     let phase_names = [
         "Enabling works",
@@ -67,7 +67,7 @@ fn realistic_project() -> Project {
     ];
     let mut phase_ids = Vec::new();
     for (index, name) in phase_names.iter().enumerate() {
-        let id = WbsId((index as u64) + 1);
+        let id = WbsId((index as u64) + 2);
         wbs.add(id, *name, root, None).expect("unique wbs id");
         phase_ids.push(id);
     }
