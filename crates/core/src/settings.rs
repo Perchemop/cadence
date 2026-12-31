@@ -227,6 +227,7 @@ pub const SCHEMA_VERSION: u32 = 10;
 /// Fields (in order of persistence priority, also matching JSON order):
 /// - theme, density, shortcuts, assistant_config, update_channel, high_contrast, reduced_motion
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GlobalSettings {
     /// UI theme: System / Light / Dark.
     pub theme: ThemePreference,
