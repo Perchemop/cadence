@@ -4268,6 +4268,7 @@ impl CadenceApp {
                 // user's own collapse/expand choice persists (deliverable 8).
                 // F-03: with no activities the panel is hidden entirely; the
                 // empty-state card carries onboarding instead.
+                let mut inspector_expanded = self.inspector_expanded;
                 let inspector_response = if self.project.activities.is_empty() {
                     None
                 } else {
@@ -4289,7 +4290,6 @@ impl CadenceApp {
                         }
                         self.inspector_auto_collapsed = false;
                     };
-                    let mut inspector_expanded = self.inspector_expanded;
                     let panel = egui::Panel::right("inspector")
                         .default_size(self.inspector_width)
                         .min_size(INSPECTOR_MIN_WIDTH)
