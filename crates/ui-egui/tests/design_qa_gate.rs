@@ -91,11 +91,16 @@ fn realistic_project() -> Project {
         for step in 1..=12u32 {
             let id = ActivityId(next_id);
             next_id += 1;
-            let mut activity =
-                Activity::new(id, format!("{} activity {step}", phase_names[phase_index]), 3);
+            let mut activity = Activity::new(
+                id,
+                format!("{} activity {step}", phase_names[phase_index]),
+                3,
+            );
             activity.wbs = Some(*phase);
             if step % 3 == 1 {
-                activity.resources.push(resource_ids[step as usize % resource_ids.len()]);
+                activity
+                    .resources
+                    .push(resource_ids[step as usize % resource_ids.len()]);
             }
             // Progress on the first phase: some activities started and one
             // finished, so the Progress column and EVM have something to show.
@@ -133,9 +138,12 @@ fn realistic_project() -> Project {
             baseline_finish: Some(jan(9)),
         })
         .collect();
-    project
-        .baselines
-        .push(Baseline::from_snapshots(BaselineId(1), "Board-approved", jan(5), snapshots));
+    project.baselines.push(Baseline::from_snapshots(
+        BaselineId(1),
+        "Board-approved",
+        jan(5),
+        snapshots,
+    ));
 
     project
 }
@@ -156,9 +164,11 @@ fn error_project() -> Project {
 fn narrow_project() -> Project {
     let mut project = Project::new("Narrow window fixture", jan(5));
     for index in 1..=6u64 {
-        project
-            .activities
-            .push(Activity::new(ActivityId(index), format!("Activity {index}"), 2));
+        project.activities.push(Activity::new(
+            ActivityId(index),
+            format!("Activity {index}"),
+            2,
+        ));
     }
     project
 }
@@ -327,7 +337,10 @@ fn empty_and_error_states_render_at_all_evidence_sizes() {
         );
 
         let mut error = app_for(error_project());
-        assert!(error.schedule.is_err(), "error fixture must fail to schedule");
+        assert!(
+            error.schedule.is_err(),
+            "error fixture must fail to schedule"
+        );
         let mut harness = harness_for(&mut error, ThemeVariant::Light, width, height);
         let buttons = harness.get_all_by_role(Role::Button).count();
         assert!(
@@ -357,7 +370,11 @@ fn narrow_window_keeps_labels_inside_the_window() {
 /// asserts at least the default one for each).
 #[test]
 fn label_visibility_gate_holds_in_every_theme() {
-    for variant in [ThemeVariant::Light, ThemeVariant::Dark, ThemeVariant::HighContrast] {
+    for variant in [
+        ThemeVariant::Light,
+        ThemeVariant::Dark,
+        ThemeVariant::HighContrast,
+    ] {
         let mut app = app_for(realistic_project());
         let mut harness = harness_for(&mut app, variant, DEFAULT_WIDTH, DEFAULT_HEIGHT);
         let offenders = labels_outside_screen(&harness, DEFAULT_WIDTH, DEFAULT_HEIGHT);
