@@ -189,6 +189,10 @@ fn harness_for<'a>(
     height: f32,
 ) -> egui_kittest::Harness<'a> {
     let mut harness = egui_kittest::Harness::builder()
+        // egui paints a fire emoji in its debug duplicate-id warning; the
+        // harness would panic on the missing glyph instead of surfacing the
+        // warning text, so allow tofu for these headless tests.
+        .allow_missing_glyphs()
         .with_size(egui::Vec2::new(width, height))
         .with_pixels_per_point(1.0)
         .with_context_setup(move |ctx| {

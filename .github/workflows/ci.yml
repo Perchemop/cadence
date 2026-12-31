@@ -68,7 +68,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Tests
-        run: cargo test --workspace
+        run: cargo test --workspace --features cadence-ui-egui/test-support
 
       # bash is present on every runner; PowerShell is the Windows default and
       # does not understand this redirection.

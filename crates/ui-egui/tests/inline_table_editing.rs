@@ -43,6 +43,10 @@ fn build_harness(
 ) -> egui_kittest::Harness<'static> {
     let render_app = std::rc::Rc::clone(app);
     let mut harness = egui_kittest::Harness::builder()
+        // egui paints a fire emoji in its debug duplicate-id warning; the
+        // harness would panic on the missing glyph instead of surfacing the
+        // warning text, so allow tofu for these headless tests.
+        .allow_missing_glyphs()
         .with_size(egui::Vec2::new(1200.0, 800.0))
         .with_max_steps(16)
         // egui_kittest 0.38 lays out one bootstrap frame on build with the
