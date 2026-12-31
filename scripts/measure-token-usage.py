@@ -53,10 +53,7 @@ PROJECT_SESSIONS = {
     "session_deer_1798545082510_3ce11592a0069c8d",
 }
 
-# Release publication boundaries (GitHub releases, UTC). v0.37.0's end bound
-# is a placeholder until that release is published: fill in the v0.37.0
-# publish time (GitHub release timestamp, UTC) and run
-# `measure-token-usage.py 0.37.0` for the release notes token block.
+# Release publication boundaries (GitHub releases, UTC).
 RELEASE_WINDOWS = {
     "0.37.0": ("2026-12-29T00:00:00Z", "2026-12-31T12:00:00Z"),
 }

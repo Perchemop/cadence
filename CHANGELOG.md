@@ -3,7 +3,24 @@
 All notable changes to Cadence are documented here. The format loosely
 follows Keep a Changelog; releases use git tags.
 
-## [Unreleased]
+## [0.37.0] - 2026-12-31
+
+### Added
+- **Column budget with horizontal-scroll fallback (F-01/F-01b, PR #305)**: the
+  table sheds low-priority columns (Float, Critical, Progress, Rem Dur) before
+  touching the Activity column; when even minimum widths cannot fit, the table
+  switches to a horizontal ScrollArea sized to the full column sum instead of
+  collapsing Activity below its 220 px minimum.
+- **Full-screen empty-state card (F-03, PR #307)**: on an empty project the
+  shell shows an onboarding card with a "Create first activity" CTA; the
+  design-QA gate asserts the CTA is fully visible inside the default window.
+- **Collapsible, resizable inspector (F-04, PR #307)**: the right inspector
+  panel collapses and resizes with remembered state across the session.
+- **Design-QA gate (F-24, PR #307)**: kittest evidence job is now a gate -
+  layout invariants (labels inside their panel, CTA visibility, realistic
+  fixture at 1000x700/1200x800/1920x1080 in Table/Gantt/empty/error/narrow
+  states) are asserted against the AccessKit tree via `bounding_box()`;
+  reintroducing a layout defect fails CI.
 
 ### Changed
 - **Gantt origin pad, label fallback, one timescale (v0.37.0 spec
@@ -16,6 +33,8 @@ follows Keep a Changelog; releases use git tags.
   ellipsised with the full name on a tooltip. Exactly one timescale system
   remains: the shared `timescale_bands` helper; the hand-rolled month-label
   loop that overlapped the same header is deleted.
+- **Sane defaults + WBS sort (F-05, PR #305)**: WBS default sort and sane
+  default settings shipped with the layout budget column work.
 
 ### Removed
 - **Repository cleanup**: removed process records, completed tickets and

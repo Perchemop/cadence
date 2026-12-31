@@ -11,15 +11,12 @@ where CI cannot see it).
 
 ### Current slice
 
-**v0.37.0 — layout budget.** ✅ F-01/F-05 merged (PR #305), F-02/F-03/F-04/F-24 in flight.
-F-01 column budget shedding with minimum column widths. F-02 Gantt overhaul:
-origin pad, measured labels, single timescale. F-03 full-screen empty-state card
-with onboarding CTA. F-04 collapsible, resizable inspector with remembered state.
-F-24 design-QA gate for layout invariants. Slice opening 2026-12-29:
+**v0.37.0 — layout budget.** ✅ shipped 2026-12-31: F-01/F-05 (PR #305), F-02
+(PR #306), F-03/F-04/F-24/F-01b (PR #307) all merged.
 [`crates/ui-egui/tests/design_qa_gate.rs`](crates/ui-egui/tests/design_qa_gate.rs)
 asserts layout invariants (labels inside window, empty-state CTA visible).
 Gate bookkeeping: F-01/F-05 layout budget closed, F-02/Gantt/F-03/empty-state/F-24
-in this PR. Spec:
+shipped across PRs #305-#307. Spec:
 [`docs/specs/v0.37.0-layout-budget.spec.md`](docs/specs/v0.37.0-layout-budget.spec.md).
 Note: v0.35.0 (resource curves and EVM) shipped previously; see CHANGELOG.
 
