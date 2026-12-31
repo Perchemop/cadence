@@ -4290,587 +4290,605 @@ impl CadenceApp {
                         self.inspector_auto_collapsed = false;
                     };
                     let panel = egui::Panel::right("inspector")
-                    .default_size(self.inspector_width)
-                    .min_size(INSPECTOR_MIN_WIDTH)
-                    .max_size(INSPECTOR_MAX_WIDTH)
-                    .resizable(true)
-                    .show_collapsible(ui, &mut self.inspector_expanded, |ui| {
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                ui.heading("Inspector");
-                                if self.selected.is_none() && self.multi_selected.is_empty() {
-                                    // F-04: with nothing selected the panel
-                                    // shows a project summary, not
-                                    // instructions for a selection that has
-                                    // not happened.
-                                    let tokens = self.design_tokens();
-                                    ui.add_space(4.0);
-                                    ui.separator();
-                                    ui.label(
-                                        egui::RichText::new("Project summary")
-                                            .strong()
-                                            .size(14.0)
-                                            .color(tokens.accent),
-                                    );
-                                    let start = self.project.start_date;
-                                    ui.label(format!("Starts {}", start));
-                                    if let Some(finish) =
-                                        self.schedule.as_ref().ok().map(|schedule| schedule.project_finish)
-                                    {
-                                        ui.label(format!("Finishes {}", finish));
-                                    }
-                                    ui.label(format!(
-                                        "{} activities · {} critical",
-                                        self.project.activities.len(),
-                                        self.critical_count,
-                                    ));
-                                    ui.label(if self.baseline_active {
-                                        "Baseline set".to_string()
-                                    } else {
-                                        "No baseline".to_string()
-                                    });
-                                    ui.add_space(8.0);
-                                    ui.label(egui::RichText::new("Next actions").strong());
-                                    if self.project.activities.is_empty() {
-                                        ui.label("Create the first activity");
-                                        ui.label("Import a programme");
-                                        ui.label("Open the demo project");
-                                    } else {
-                                        ui.label("Select a row to edit it");
-                                        if !self.baseline_active {
-                                            ui.label("Capture a baseline");
-                                        }
-                                    }
-                                }
-                                if !self.multi_selected.is_empty() {
-                                    // S2-5: the range selection deletes as one
-                                    // undoable step. The ids are frozen now so
-                                    // the dialog's count cannot drift.
-                                    let count = self.multi_selected.len();
-                                    if ui.button(format!("Delete {count} selected")).clicked() {
-                                        self.confirm_delete_ids =
-                                            self.multi_selected.iter().copied().collect();
-                                        self.confirm_delete_selection = true;
-                                    }
-                                }
-                                if let Some(id) = self.selected {
-                                    if ui.button("Delete activity").clicked() {
-                                        self.confirm_delete_activity = true;
-                                    }
-                                    ui.label(
-                                        egui::RichText::new(format!("Activity {}", id)).monospace(),
-                                    );
-                                    let tokens = self.design_tokens();
-                                    let section = |ui: &mut Ui, icon: &str, title: &str| {
+                        .default_size(self.inspector_width)
+                        .min_size(INSPECTOR_MIN_WIDTH)
+                        .max_size(INSPECTOR_MAX_WIDTH)
+                        .resizable(true)
+                        .show_collapsible(ui, &mut self.inspector_expanded, |ui| {
+                            egui::ScrollArea::vertical()
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    ui.heading("Inspector");
+                                    if self.selected.is_none() && self.multi_selected.is_empty() {
+                                        // F-04: with nothing selected the panel
+                                        // shows a project summary, not
+                                        // instructions for a selection that has
+                                        // not happened.
+                                        let tokens = self.design_tokens();
                                         ui.add_space(4.0);
                                         ui.separator();
                                         ui.label(
-                                            egui::RichText::new(format!("{icon} {title}"))
+                                            egui::RichText::new("Project summary")
                                                 .strong()
                                                 .size(14.0)
                                                 .color(tokens.accent),
-                                        )
-                                    };
-                                    let icon_basic = egui_phosphor::regular::INFO;
-                                    let icon_calendar = egui_phosphor::regular::CALENDAR;
-                                    let icon_plan = egui_phosphor::regular::TARGET;
-                                    let icon_progress = egui_phosphor::regular::TREND_UP;
-                                    let icon_links = egui_phosphor::regular::TREE_STRUCTURE;
-                                    section(ui, icon_basic, "Basic info");
-                                    let name_label = ui.label("Name");
-                                    ui.text_edit_singleline(&mut self.name_buffer)
-                                        .labelled_by(name_label.id);
-                                    let duration_label = ui.label("Duration (working days)");
-                                    ui.text_edit_singleline(&mut self.duration_buffer)
-                                        .labelled_by(duration_label.id);
-                                    let constraint_label = ui.label("Constraint");
-                                    let labels = CONSTRAINT_LABELS;
-                                    ComboBox::from_id_salt("constraint_kind")
-                                        .selected_text(CONSTRAINT_LABELS[self.constraint_kind])
-                                        .show_ui(ui, |ui| {
-                                            for (index, label) in labels.iter().enumerate() {
-                                                ui.selectable_value(
-                                                    &mut self.constraint_kind,
-                                                    index,
-                                                    *label,
-                                                );
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(constraint_label.id);
-                                    if self.constraint_kind >= 2 {
-                                        date_field(
-                                            ui,
-                                            self.variant,
-                                            "Constraint date",
-                                            &mut self.constraint_date_buffer,
                                         );
-                                    }
-
-                                    let calendar_section = section(ui, icon_calendar, "Calendar");
-                                    let calendar_names =
-                                        self.project.calendars.calendars().to_vec();
-                                    let current = self
-                                        .project
-                                        .activity(id)
-                                        .and_then(|activity| activity.calendar);
-                                    let selected_text = current
-                                        .and_then(|current| {
-                                            calendar_names
-                                                .iter()
-                                                .find(|named| named.id == current)
-                                                .map(|named| named.name.clone())
-                                        })
-                                        .unwrap_or_else(|| "Project default".to_string());
-                                    ComboBox::from_id_salt("activity_calendar")
-                                        .selected_text(selected_text)
-                                        .show_ui(ui, |ui| {
-                                            if ui
-                                                .selectable_label(
-                                                    current.is_none(),
-                                                    "Project default",
-                                                )
-                                                .clicked()
-                                                && current.is_some()
-                                            {
-                                                let _ = self.stack.execute(
-                                                    &mut self.project,
-                                                    Box::new(SetActivityCalendar {
-                                                        activity: id,
-                                                        calendar: None,
-                                                    }),
-                                                );
-                                                self.recompute();
+                                        let start = self.project.start_date;
+                                        ui.label(format!("Starts {}", start));
+                                        if let Some(finish) = self
+                                            .schedule
+                                            .as_ref()
+                                            .ok()
+                                            .map(|schedule| schedule.project_finish)
+                                        {
+                                            ui.label(format!("Finishes {}", finish));
+                                        }
+                                        ui.label(format!(
+                                            "{} activities · {} critical",
+                                            self.project.activities.len(),
+                                            self.critical_count,
+                                        ));
+                                        ui.label(if self.baseline_active {
+                                            "Baseline set".to_string()
+                                        } else {
+                                            "No baseline".to_string()
+                                        });
+                                        ui.add_space(8.0);
+                                        ui.label(egui::RichText::new("Next actions").strong());
+                                        if self.project.activities.is_empty() {
+                                            ui.label("Create the first activity");
+                                            ui.label("Import a programme");
+                                            ui.label("Open the demo project");
+                                        } else {
+                                            ui.label("Select a row to edit it");
+                                            if !self.baseline_active {
+                                                ui.label("Capture a baseline");
                                             }
-                                            for named in &calendar_names {
-                                                let picked = current == Some(named.id);
+                                        }
+                                    }
+                                    if !self.multi_selected.is_empty() {
+                                        // S2-5: the range selection deletes as one
+                                        // undoable step. The ids are frozen now so
+                                        // the dialog's count cannot drift.
+                                        let count = self.multi_selected.len();
+                                        if ui.button(format!("Delete {count} selected")).clicked() {
+                                            self.confirm_delete_ids =
+                                                self.multi_selected.iter().copied().collect();
+                                            self.confirm_delete_selection = true;
+                                        }
+                                    }
+                                    if let Some(id) = self.selected {
+                                        if ui.button("Delete activity").clicked() {
+                                            self.confirm_delete_activity = true;
+                                        }
+                                        ui.label(
+                                            egui::RichText::new(format!("Activity {}", id))
+                                                .monospace(),
+                                        );
+                                        let tokens = self.design_tokens();
+                                        let section = |ui: &mut Ui, icon: &str, title: &str| {
+                                            ui.add_space(4.0);
+                                            ui.separator();
+                                            ui.label(
+                                                egui::RichText::new(format!("{icon} {title}"))
+                                                    .strong()
+                                                    .size(14.0)
+                                                    .color(tokens.accent),
+                                            )
+                                        };
+                                        let icon_basic = egui_phosphor::regular::INFO;
+                                        let icon_calendar = egui_phosphor::regular::CALENDAR;
+                                        let icon_plan = egui_phosphor::regular::TARGET;
+                                        let icon_progress = egui_phosphor::regular::TREND_UP;
+                                        let icon_links = egui_phosphor::regular::TREE_STRUCTURE;
+                                        section(ui, icon_basic, "Basic info");
+                                        let name_label = ui.label("Name");
+                                        ui.text_edit_singleline(&mut self.name_buffer)
+                                            .labelled_by(name_label.id);
+                                        let duration_label = ui.label("Duration (working days)");
+                                        ui.text_edit_singleline(&mut self.duration_buffer)
+                                            .labelled_by(duration_label.id);
+                                        let constraint_label = ui.label("Constraint");
+                                        let labels = CONSTRAINT_LABELS;
+                                        ComboBox::from_id_salt("constraint_kind")
+                                            .selected_text(CONSTRAINT_LABELS[self.constraint_kind])
+                                            .show_ui(ui, |ui| {
+                                                for (index, label) in labels.iter().enumerate() {
+                                                    ui.selectable_value(
+                                                        &mut self.constraint_kind,
+                                                        index,
+                                                        *label,
+                                                    );
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(constraint_label.id);
+                                        if self.constraint_kind >= 2 {
+                                            date_field(
+                                                ui,
+                                                self.variant,
+                                                "Constraint date",
+                                                &mut self.constraint_date_buffer,
+                                            );
+                                        }
+
+                                        let calendar_section =
+                                            section(ui, icon_calendar, "Calendar");
+                                        let calendar_names =
+                                            self.project.calendars.calendars().to_vec();
+                                        let current = self
+                                            .project
+                                            .activity(id)
+                                            .and_then(|activity| activity.calendar);
+                                        let selected_text = current
+                                            .and_then(|current| {
+                                                calendar_names
+                                                    .iter()
+                                                    .find(|named| named.id == current)
+                                                    .map(|named| named.name.clone())
+                                            })
+                                            .unwrap_or_else(|| "Project default".to_string());
+                                        ComboBox::from_id_salt("activity_calendar")
+                                            .selected_text(selected_text)
+                                            .show_ui(ui, |ui| {
                                                 if ui
-                                                    .selectable_label(picked, &named.name)
+                                                    .selectable_label(
+                                                        current.is_none(),
+                                                        "Project default",
+                                                    )
                                                     .clicked()
-                                                    && !picked
+                                                    && current.is_some()
                                                 {
                                                     let _ = self.stack.execute(
                                                         &mut self.project,
                                                         Box::new(SetActivityCalendar {
                                                             activity: id,
-                                                            calendar: Some(named.id),
+                                                            calendar: None,
                                                         }),
                                                     );
                                                     self.recompute();
                                                 }
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(calendar_section.id);
-
-                                    section(ui, icon_plan, "Field planning");
-                                    let wbs_label = ui.label("WBS");
-                                    let selected_text = self
-                                        .wbs_buffer
-                                        .and_then(|id| self.project.wbs.node(id))
-                                        .map(|node| {
-                                            if let Some(code) = &node.external_code {
-                                                format!("{} · {}", code, node.name)
-                                            } else {
-                                                node.name.clone()
-                                            }
-                                        })
-                                        .unwrap_or_else(|| "None".to_string());
-                                    let wbs_nodes: Vec<(WbsId, String)> = self
-                                        .project
-                                        .wbs
-                                        .nodes()
-                                        .iter()
-                                        .map(|node| {
-                                            let depth =
-                                                self.project.wbs.depth(node.id).unwrap_or(0);
-                                            let indent = "  ".repeat(depth);
-                                            let display = if let Some(code) = &node.external_code {
-                                                format!("{indent}{} · {}", code, node.name)
-                                            } else {
-                                                format!("{indent}{}", node.name)
-                                            };
-                                            (node.id, display)
-                                        })
-                                        .collect();
-                                    ComboBox::from_id_salt("activity_wbs")
-                                        .selected_text(selected_text)
-                                        .show_ui(ui, |ui| {
-                                            if ui
-                                                .selectable_label(self.wbs_buffer.is_none(), "None")
-                                                .clicked()
-                                                && self.wbs_buffer.is_some()
-                                            {
-                                                if let Some(id) = self.selected {
-                                                    match self.stack.execute(
-                                                        &mut self.project,
-                                                        Box::new(AssignActivityWbs {
-                                                            activity: id,
-                                                            wbs: None,
-                                                        }),
-                                                    ) {
-                                                        Ok(()) => {
-                                                            self.wbs_buffer = None;
-                                                            self.recompute();
-                                                        }
-                                                        Err(error) => self.set_status(error),
+                                                for named in &calendar_names {
+                                                    let picked = current == Some(named.id);
+                                                    if ui
+                                                        .selectable_label(picked, &named.name)
+                                                        .clicked()
+                                                        && !picked
+                                                    {
+                                                        let _ = self.stack.execute(
+                                                            &mut self.project,
+                                                            Box::new(SetActivityCalendar {
+                                                                activity: id,
+                                                                calendar: Some(named.id),
+                                                            }),
+                                                        );
+                                                        self.recompute();
                                                     }
                                                 }
-                                            }
-                                            for (node_id, label_text) in &wbs_nodes {
-                                                let picked = self.wbs_buffer == Some(*node_id);
-                                                if ui.selectable_label(picked, label_text).clicked()
-                                                    && !picked
+                                            })
+                                            .response
+                                            .labelled_by(calendar_section.id);
+
+                                        section(ui, icon_plan, "Field planning");
+                                        let wbs_label = ui.label("WBS");
+                                        let selected_text = self
+                                            .wbs_buffer
+                                            .and_then(|id| self.project.wbs.node(id))
+                                            .map(|node| {
+                                                if let Some(code) = &node.external_code {
+                                                    format!("{} · {}", code, node.name)
+                                                } else {
+                                                    node.name.clone()
+                                                }
+                                            })
+                                            .unwrap_or_else(|| "None".to_string());
+                                        let wbs_nodes: Vec<(WbsId, String)> = self
+                                            .project
+                                            .wbs
+                                            .nodes()
+                                            .iter()
+                                            .map(|node| {
+                                                let depth =
+                                                    self.project.wbs.depth(node.id).unwrap_or(0);
+                                                let indent = "  ".repeat(depth);
+                                                let display =
+                                                    if let Some(code) = &node.external_code {
+                                                        format!("{indent}{} · {}", code, node.name)
+                                                    } else {
+                                                        format!("{indent}{}", node.name)
+                                                    };
+                                                (node.id, display)
+                                            })
+                                            .collect();
+                                        ComboBox::from_id_salt("activity_wbs")
+                                            .selected_text(selected_text)
+                                            .show_ui(ui, |ui| {
+                                                if ui
+                                                    .selectable_label(
+                                                        self.wbs_buffer.is_none(),
+                                                        "None",
+                                                    )
+                                                    .clicked()
+                                                    && self.wbs_buffer.is_some()
                                                 {
                                                     if let Some(id) = self.selected {
                                                         match self.stack.execute(
                                                             &mut self.project,
                                                             Box::new(AssignActivityWbs {
                                                                 activity: id,
-                                                                wbs: Some(*node_id),
+                                                                wbs: None,
                                                             }),
                                                         ) {
                                                             Ok(()) => {
-                                                                self.wbs_buffer = Some(*node_id);
+                                                                self.wbs_buffer = None;
                                                                 self.recompute();
                                                             }
                                                             Err(error) => self.set_status(error),
                                                         }
                                                     }
                                                 }
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(wbs_label.id);
-
-                                    let owner_label = ui.label("Owner");
-                                    ui.text_edit_singleline(&mut self.owner_buffer)
-                                        .labelled_by(owner_label.id);
-                                    let location_label = ui.label("Location");
-                                    ui.text_edit_singleline(&mut self.location_buffer)
-                                        .labelled_by(location_label.id);
-                                    ui.checkbox(
-                                        &mut self.promised_buffer,
-                                        "Promised in the lookahead",
-                                    );
-                                    let delay_reason_label =
-                                        ui.label("Delay reason (why dates moved)");
-                                    ui.text_edit_singleline(&mut self.delay_reason_buffer)
-                                        .labelled_by(delay_reason_label.id);
-                                    if ui.button("Apply field planning").clicked() {
-                                        self.apply_field_planning(id);
-                                    }
-
-                                    section(ui, icon_progress, "Progress");
-                                    let progress_label = ui.label("Percent complete");
-                                    ui.text_edit_singleline(&mut self.progress_buffer)
-                                        .labelled_by(progress_label.id)
-                                        .on_hover_text("Percent complete, from 0 to 100.");
-                                    let budget_label = ui.label("Budget at completion");
-                                    ui.text_edit_singleline(&mut self.budget_buffer)
-                                        .labelled_by(budget_label.id);
-                                    let actual_cost_label = ui.label("Actual cost");
-                                    ui.text_edit_singleline(&mut self.actual_cost_buffer)
-                                        .labelled_by(actual_cost_label.id);
-                                    date_field(
-                                        ui,
-                                        self.variant,
-                                        "Actual start",
-                                        &mut self.actual_start_buffer,
-                                    );
-                                    date_field(
-                                        ui,
-                                        self.variant,
-                                        "Actual finish",
-                                        &mut self.actual_finish_buffer,
-                                    );
-
-                                    if ui.button("Apply").clicked() {
-                                        self.apply_edits();
-                                    }
-
-                                    // Per-assignment cost overrides: what each
-                                    // assigned resource charges on this
-                                    // activity instead of its own rate. An
-                                    // empty field clears the override.
-                                    let icon_cost = egui_phosphor::regular::COINS;
-                                    section(ui, icon_cost, "Cost overrides");
-                                    let assigned: Vec<ResourceId> = self
-                                        .project
-                                        .activity(id)
-                                        .map(|activity| activity.resources.clone())
-                                        .unwrap_or_default();
-                                    let mut pending_override: Option<(
-                                        ActivityId,
-                                        ResourceId,
-                                        Option<i64>,
-                                    )> = None;
-                                    for &resource_id in &assigned {
-                                        let resource_name = self
-                                            .project
-                                            .resource(resource_id)
-                                            .map(|resource| resource.name.clone())
-                                            .unwrap_or_else(|| resource_id.to_string());
-                                        let current =
-                                            self.project.activity(id).and_then(|activity| {
-                                                activity.cost_override_for(resource_id)
-                                            });
-                                        let current_text = current.map(format_money);
-                                        // `Some(value)` = a change is pending;
-                                        // `None` = nothing to do this frame.
-                                        let mut pending: Option<Option<i64>> = None;
-                                        let mut bad_override = false;
-                                        {
-                                            let entry = self
-                                                .assignment_cost_override_buffers
-                                                .entry((id, resource_id))
-                                                .or_insert_with(|| {
-                                                    current_text.clone().unwrap_or_default()
-                                                });
-                                            let label =
-                                                ui.label(format!("{resource_name} override"));
-                                            let field = ui
-                                                .text_edit_singleline(entry)
-                                                .labelled_by(label.id)
-                                                .on_hover_text(
-                                                    "Rate charged per unit per working day on \
-                                                     this activity only; empty uses the \
-                                                     resource's rate",
-                                                );
-                                            // Read and commit the typed value while
-                                            // the buffer borrow is alive, before
-                                            // any resync can overwrite it.
-                                            if field.lost_focus() {
-                                                let text = entry.trim().to_string();
-                                                if text.is_empty() {
-                                                    if current.is_some() {
-                                                        pending = Some(None);
-                                                    }
-                                                } else if let Some(rate) = parse_money(&text) {
-                                                    if Some(rate) != current {
-                                                        pending = Some(Some(rate));
-                                                    }
-                                                } else {
-                                                    bad_override = true;
-                                                }
-                                            }
-                                            // Only resync when the field is not
-                                            // being edited, so the typed value
-                                            // survives to the next frame.
-                                            if !field.has_focus() && pending.is_none() {
-                                                let model_text = current_text.unwrap_or_default();
-                                                if *entry != model_text {
-                                                    *entry = model_text;
-                                                }
-                                            }
-                                        }
-                                        if bad_override {
-                                            self.set_status(
-                                                "Cost override must be a number (or empty).",
-                                            );
-                                        }
-                                        if let Some(rate) = pending {
-                                            pending_override = Some((id, resource_id, rate));
-                                        }
-                                    }
-                                    if let Some((activity_id, resource_id, override_rate)) =
-                                        pending_override
-                                    {
-                                        let command: Box<dyn Command> = match override_rate {
-                                            Some(rate) => Box::new(SetAssignmentCostOverride {
-                                                activity_id,
-                                                resource_id,
-                                                cost_per_unit: rate,
-                                            }),
-                                            None => Box::new(ClearAssignmentCostOverride {
-                                                activity_id,
-                                                resource_id,
-                                            }),
-                                        };
-                                        match self.stack.execute(&mut self.project, command) {
-                                            Ok(()) => {
-                                                self.status_message = None;
-                                                self.recompute();
-                                            }
-                                            Err(error) => self.set_status(error),
-                                        }
-                                    }
-
-                                    let links_section = section(ui, icon_links, "Relationships");
-                                    ComboBox::from_id_salt("relationship_select")
-                                        .selected_text(
-                                            self.selected_relationship
-                                                .and_then(|id| self.project.relationship(id))
-                                                .map(|r| format!("rel {}", r.id))
-                                                .unwrap_or_else(|| {
-                                                    "Select relationship".to_string()
-                                                }),
-                                        )
-                                        .show_ui(ui, |ui| {
-                                            for rel in self.project.relationships.clone() {
-                                                ui.selectable_value(
-                                                    &mut self.selected_relationship,
-                                                    Some(rel.id),
-                                                    format!(
-                                                        "{} -> {}",
-                                                        rel.predecessor, rel.successor
-                                                    ),
-                                                );
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(links_section.id);
-
-                                    if self.last_rel != self.selected_relationship {
-                                        self.last_rel = self.selected_relationship;
-                                        self.lag_buffer = self
-                                            .selected_relationship
-                                            .and_then(|id| self.project.relationship(id))
-                                            .map(|r| r.lag.to_string())
-                                            .unwrap_or_default();
-                                    }
-
-                                    if self.selected_relationship.is_some() {
-                                        let relationship = self
-                                            .selected_relationship
-                                            .and_then(|id| self.project.relationship(id))
-                                            .map(|rel| (rel.id, rel.link_type));
-                                        if let Some((rel_id, current_type)) = relationship {
-                                            // S2-8: retype an existing
-                                            // relationship instead of only
-                                            // reading its type back.
-                                            let current_index = link_type_index(current_type);
-                                            let type_label = ui.label("Type");
-                                            ComboBox::from_id_salt("relationship_type")
-                                                .selected_text(LINK_TYPE_LABELS[current_index])
-                                                .show_ui(ui, |ui| {
-                                                    for (index, label) in
-                                                        LINK_TYPE_LABELS.iter().enumerate()
+                                                for (node_id, label_text) in &wbs_nodes {
+                                                    let picked = self.wbs_buffer == Some(*node_id);
+                                                    if ui
+                                                        .selectable_label(picked, label_text)
+                                                        .clicked()
+                                                        && !picked
                                                     {
-                                                        let response = ui.selectable_label(
-                                                            index == current_index,
-                                                            *label,
-                                                        );
-                                                        if response.clicked() {
-                                                            self.set_relationship_type(
-                                                                rel_id,
-                                                                link_type_from_index(index),
-                                                            );
+                                                        if let Some(id) = self.selected {
+                                                            match self.stack.execute(
+                                                                &mut self.project,
+                                                                Box::new(AssignActivityWbs {
+                                                                    activity: id,
+                                                                    wbs: Some(*node_id),
+                                                                }),
+                                                            ) {
+                                                                Ok(()) => {
+                                                                    self.wbs_buffer =
+                                                                        Some(*node_id);
+                                                                    self.recompute();
+                                                                }
+                                                                Err(error) => {
+                                                                    self.set_status(error)
+                                                                }
+                                                            }
                                                         }
                                                     }
-                                                })
-                                                .response
-                                                .labelled_by(type_label.id);
-                                        }
-                                        let lag_label = ui.label("Lag (working days)");
-                                        ui.text_edit_singleline(&mut self.lag_buffer)
-                                            .labelled_by(lag_label.id);
-                                        if ui.button("Apply lag").clicked() {
-                                            if let (Some(id), Ok(lag)) = (
-                                                self.selected_relationship,
-                                                self.lag_buffer.trim().parse::<i64>(),
-                                            ) {
-                                                let _ = self.stack.execute(
-                                                    &mut self.project,
-                                                    Box::new(SetRelationshipLag { id, lag }),
-                                                );
-                                                self.recompute();
-                                            }
-                                        }
-                                        if ui.button("Delete relationship").clicked() {
-                                            self.confirm_delete_relationship = true;
-                                        }
-                                    }
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(wbs_label.id);
 
-                                    ui.separator();
-                                    ui.heading("Add relationship");
-                                    ui.label(
-                                        "This form is the keyboard path; dragging between \
+                                        let owner_label = ui.label("Owner");
+                                        ui.text_edit_singleline(&mut self.owner_buffer)
+                                            .labelled_by(owner_label.id);
+                                        let location_label = ui.label("Location");
+                                        ui.text_edit_singleline(&mut self.location_buffer)
+                                            .labelled_by(location_label.id);
+                                        ui.checkbox(
+                                            &mut self.promised_buffer,
+                                            "Promised in the lookahead",
+                                        );
+                                        let delay_reason_label =
+                                            ui.label("Delay reason (why dates moved)");
+                                        ui.text_edit_singleline(&mut self.delay_reason_buffer)
+                                            .labelled_by(delay_reason_label.id);
+                                        if ui.button("Apply field planning").clicked() {
+                                            self.apply_field_planning(id);
+                                        }
+
+                                        section(ui, icon_progress, "Progress");
+                                        let progress_label = ui.label("Percent complete");
+                                        ui.text_edit_singleline(&mut self.progress_buffer)
+                                            .labelled_by(progress_label.id)
+                                            .on_hover_text("Percent complete, from 0 to 100.");
+                                        let budget_label = ui.label("Budget at completion");
+                                        ui.text_edit_singleline(&mut self.budget_buffer)
+                                            .labelled_by(budget_label.id);
+                                        let actual_cost_label = ui.label("Actual cost");
+                                        ui.text_edit_singleline(&mut self.actual_cost_buffer)
+                                            .labelled_by(actual_cost_label.id);
+                                        date_field(
+                                            ui,
+                                            self.variant,
+                                            "Actual start",
+                                            &mut self.actual_start_buffer,
+                                        );
+                                        date_field(
+                                            ui,
+                                            self.variant,
+                                            "Actual finish",
+                                            &mut self.actual_finish_buffer,
+                                        );
+
+                                        if ui.button("Apply").clicked() {
+                                            self.apply_edits();
+                                        }
+
+                                        // Per-assignment cost overrides: what each
+                                        // assigned resource charges on this
+                                        // activity instead of its own rate. An
+                                        // empty field clears the override.
+                                        let icon_cost = egui_phosphor::regular::COINS;
+                                        section(ui, icon_cost, "Cost overrides");
+                                        let assigned: Vec<ResourceId> = self
+                                            .project
+                                            .activity(id)
+                                            .map(|activity| activity.resources.clone())
+                                            .unwrap_or_default();
+                                        let mut pending_override: Option<(
+                                            ActivityId,
+                                            ResourceId,
+                                            Option<i64>,
+                                        )> = None;
+                                        for &resource_id in &assigned {
+                                            let resource_name = self
+                                                .project
+                                                .resource(resource_id)
+                                                .map(|resource| resource.name.clone())
+                                                .unwrap_or_else(|| resource_id.to_string());
+                                            let current =
+                                                self.project.activity(id).and_then(|activity| {
+                                                    activity.cost_override_for(resource_id)
+                                                });
+                                            let current_text = current.map(format_money);
+                                            // `Some(value)` = a change is pending;
+                                            // `None` = nothing to do this frame.
+                                            let mut pending: Option<Option<i64>> = None;
+                                            let mut bad_override = false;
+                                            {
+                                                let entry = self
+                                                    .assignment_cost_override_buffers
+                                                    .entry((id, resource_id))
+                                                    .or_insert_with(|| {
+                                                        current_text.clone().unwrap_or_default()
+                                                    });
+                                                let label =
+                                                    ui.label(format!("{resource_name} override"));
+                                                let field = ui
+                                                    .text_edit_singleline(entry)
+                                                    .labelled_by(label.id)
+                                                    .on_hover_text(
+                                                        "Rate charged per unit per working day on \
+                                                     this activity only; empty uses the \
+                                                     resource's rate",
+                                                    );
+                                                // Read and commit the typed value while
+                                                // the buffer borrow is alive, before
+                                                // any resync can overwrite it.
+                                                if field.lost_focus() {
+                                                    let text = entry.trim().to_string();
+                                                    if text.is_empty() {
+                                                        if current.is_some() {
+                                                            pending = Some(None);
+                                                        }
+                                                    } else if let Some(rate) = parse_money(&text) {
+                                                        if Some(rate) != current {
+                                                            pending = Some(Some(rate));
+                                                        }
+                                                    } else {
+                                                        bad_override = true;
+                                                    }
+                                                }
+                                                // Only resync when the field is not
+                                                // being edited, so the typed value
+                                                // survives to the next frame.
+                                                if !field.has_focus() && pending.is_none() {
+                                                    let model_text =
+                                                        current_text.unwrap_or_default();
+                                                    if *entry != model_text {
+                                                        *entry = model_text;
+                                                    }
+                                                }
+                                            }
+                                            if bad_override {
+                                                self.set_status(
+                                                    "Cost override must be a number (or empty).",
+                                                );
+                                            }
+                                            if let Some(rate) = pending {
+                                                pending_override = Some((id, resource_id, rate));
+                                            }
+                                        }
+                                        if let Some((activity_id, resource_id, override_rate)) =
+                                            pending_override
+                                        {
+                                            let command: Box<dyn Command> = match override_rate {
+                                                Some(rate) => Box::new(SetAssignmentCostOverride {
+                                                    activity_id,
+                                                    resource_id,
+                                                    cost_per_unit: rate,
+                                                }),
+                                                None => Box::new(ClearAssignmentCostOverride {
+                                                    activity_id,
+                                                    resource_id,
+                                                }),
+                                            };
+                                            match self.stack.execute(&mut self.project, command) {
+                                                Ok(()) => {
+                                                    self.status_message = None;
+                                                    self.recompute();
+                                                }
+                                                Err(error) => self.set_status(error),
+                                            }
+                                        }
+
+                                        let links_section =
+                                            section(ui, icon_links, "Relationships");
+                                        ComboBox::from_id_salt("relationship_select")
+                                            .selected_text(
+                                                self.selected_relationship
+                                                    .and_then(|id| self.project.relationship(id))
+                                                    .map(|r| format!("rel {}", r.id))
+                                                    .unwrap_or_else(|| {
+                                                        "Select relationship".to_string()
+                                                    }),
+                                            )
+                                            .show_ui(ui, |ui| {
+                                                for rel in self.project.relationships.clone() {
+                                                    ui.selectable_value(
+                                                        &mut self.selected_relationship,
+                                                        Some(rel.id),
+                                                        format!(
+                                                            "{} -> {}",
+                                                            rel.predecessor, rel.successor
+                                                        ),
+                                                    );
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(links_section.id);
+
+                                        if self.last_rel != self.selected_relationship {
+                                            self.last_rel = self.selected_relationship;
+                                            self.lag_buffer = self
+                                                .selected_relationship
+                                                .and_then(|id| self.project.relationship(id))
+                                                .map(|r| r.lag.to_string())
+                                                .unwrap_or_default();
+                                        }
+
+                                        if self.selected_relationship.is_some() {
+                                            let relationship = self
+                                                .selected_relationship
+                                                .and_then(|id| self.project.relationship(id))
+                                                .map(|rel| (rel.id, rel.link_type));
+                                            if let Some((rel_id, current_type)) = relationship {
+                                                // S2-8: retype an existing
+                                                // relationship instead of only
+                                                // reading its type back.
+                                                let current_index = link_type_index(current_type);
+                                                let type_label = ui.label("Type");
+                                                ComboBox::from_id_salt("relationship_type")
+                                                    .selected_text(LINK_TYPE_LABELS[current_index])
+                                                    .show_ui(ui, |ui| {
+                                                        for (index, label) in
+                                                            LINK_TYPE_LABELS.iter().enumerate()
+                                                        {
+                                                            let response = ui.selectable_label(
+                                                                index == current_index,
+                                                                *label,
+                                                            );
+                                                            if response.clicked() {
+                                                                self.set_relationship_type(
+                                                                    rel_id,
+                                                                    link_type_from_index(index),
+                                                                );
+                                                            }
+                                                        }
+                                                    })
+                                                    .response
+                                                    .labelled_by(type_label.id);
+                                            }
+                                            let lag_label = ui.label("Lag (working days)");
+                                            ui.text_edit_singleline(&mut self.lag_buffer)
+                                                .labelled_by(lag_label.id);
+                                            if ui.button("Apply lag").clicked() {
+                                                if let (Some(id), Ok(lag)) = (
+                                                    self.selected_relationship,
+                                                    self.lag_buffer.trim().parse::<i64>(),
+                                                ) {
+                                                    let _ = self.stack.execute(
+                                                        &mut self.project,
+                                                        Box::new(SetRelationshipLag { id, lag }),
+                                                    );
+                                                    self.recompute();
+                                                }
+                                            }
+                                            if ui.button("Delete relationship").clicked() {
+                                                self.confirm_delete_relationship = true;
+                                            }
+                                        }
+
+                                        ui.separator();
+                                        ui.heading("Add relationship");
+                                        ui.label(
+                                            "This form is the keyboard path; dragging between \
                                          Gantt bars is a shortcut.",
-                                    );
-                                    let activity_choices = self.project.activities.clone();
-                                    let predecessor_text = self
-                                        .link_predecessor
-                                        .and_then(|id| self.project.activity(id))
-                                        .map(|activity| activity.name.clone())
-                                        .unwrap_or_else(|| "Select activity".to_string());
-                                    let predecessor_label = ui.label("Predecessor");
-                                    ComboBox::from_id_salt("link_predecessor")
-                                        .selected_text(predecessor_text)
-                                        .show_ui(ui, |ui| {
-                                            for activity in &activity_choices {
-                                                ui.selectable_value(
-                                                    &mut self.link_predecessor,
-                                                    Some(activity.id),
-                                                    &activity.name,
-                                                );
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(predecessor_label.id);
-                                    let successor_text = self
-                                        .link_successor
-                                        .and_then(|id| self.project.activity(id))
-                                        .map(|activity| activity.name.clone())
-                                        .unwrap_or_else(|| "Select activity".to_string());
-                                    let successor_label = ui.label("Successor");
-                                    ComboBox::from_id_salt("link_successor")
-                                        .selected_text(successor_text)
-                                        .show_ui(ui, |ui| {
-                                            for activity in &activity_choices {
-                                                ui.selectable_value(
-                                                    &mut self.link_successor,
-                                                    Some(activity.id),
-                                                    &activity.name,
-                                                );
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(successor_label.id);
-                                    let link_type_combo_label = ui.label("Type");
-                                    let link_types = LINK_TYPE_LABELS;
-                                    ComboBox::from_id_salt("link_type")
-                                        .selected_text(link_type_label(self.link_type_index))
-                                        .show_ui(ui, |ui| {
-                                            for (index, label) in link_types.iter().enumerate() {
-                                                ui.selectable_value(
-                                                    &mut self.link_type_index,
-                                                    index,
-                                                    *label,
-                                                );
-                                            }
-                                        })
-                                        .response
-                                        .labelled_by(link_type_combo_label.id);
-                                    let link_lag_label = ui.label("Lag (working days)");
-                                    ui.text_edit_singleline(&mut self.link_lag_buffer)
-                                        .labelled_by(link_lag_label.id);
-                                    if ui.button("Add link").clicked() {
-                                        self.add_link_from_form();
-                                    }
-                                } else {
-                                    ui.label(
-                                        egui::RichText::new(
-                                            "No activity selected. Choose a row in the table, \
+                                        );
+                                        let activity_choices = self.project.activities.clone();
+                                        let predecessor_text = self
+                                            .link_predecessor
+                                            .and_then(|id| self.project.activity(id))
+                                            .map(|activity| activity.name.clone())
+                                            .unwrap_or_else(|| "Select activity".to_string());
+                                        let predecessor_label = ui.label("Predecessor");
+                                        ComboBox::from_id_salt("link_predecessor")
+                                            .selected_text(predecessor_text)
+                                            .show_ui(ui, |ui| {
+                                                for activity in &activity_choices {
+                                                    ui.selectable_value(
+                                                        &mut self.link_predecessor,
+                                                        Some(activity.id),
+                                                        &activity.name,
+                                                    );
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(predecessor_label.id);
+                                        let successor_text = self
+                                            .link_successor
+                                            .and_then(|id| self.project.activity(id))
+                                            .map(|activity| activity.name.clone())
+                                            .unwrap_or_else(|| "Select activity".to_string());
+                                        let successor_label = ui.label("Successor");
+                                        ComboBox::from_id_salt("link_successor")
+                                            .selected_text(successor_text)
+                                            .show_ui(ui, |ui| {
+                                                for activity in &activity_choices {
+                                                    ui.selectable_value(
+                                                        &mut self.link_successor,
+                                                        Some(activity.id),
+                                                        &activity.name,
+                                                    );
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(successor_label.id);
+                                        let link_type_combo_label = ui.label("Type");
+                                        let link_types = LINK_TYPE_LABELS;
+                                        ComboBox::from_id_salt("link_type")
+                                            .selected_text(link_type_label(self.link_type_index))
+                                            .show_ui(ui, |ui| {
+                                                for (index, label) in link_types.iter().enumerate()
+                                                {
+                                                    ui.selectable_value(
+                                                        &mut self.link_type_index,
+                                                        index,
+                                                        *label,
+                                                    );
+                                                }
+                                            })
+                                            .response
+                                            .labelled_by(link_type_combo_label.id);
+                                        let link_lag_label = ui.label("Lag (working days)");
+                                        ui.text_edit_singleline(&mut self.link_lag_buffer)
+                                            .labelled_by(link_lag_label.id);
+                                        if ui.button("Add link").clicked() {
+                                            self.add_link_from_form();
+                                        }
+                                    } else {
+                                        ui.label(
+                                            egui::RichText::new(
+                                                "No activity selected. Choose a row in the table, \
                                              or press Up/Down to move the selection.",
-                                        )
-                                        .weak()
-                                        .small(),
-                                    );
-                                }
-                            });
-                    });
+                                            )
+                                            .weak()
+                                            .small(),
+                                        );
+                                    }
+                                });
+                        });
                     panel
                 };
                 // F-04: remember the panel size the resize handle settled on,
                 // so the user's chosen width survives a restart. `None` while
                 // the panel is fully collapsed (no drag happened).
                 if let Some(response) = inspector_response {
-                    let width = response.response.rect.width().clamp(
-                        INSPECTOR_MIN_WIDTH,
-                        INSPECTOR_MAX_WIDTH,
-                    );
+                    let width = response
+                        .response
+                        .rect
+                        .width()
+                        .clamp(INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH);
                     if (width - self.inspector_width).abs() > 0.5 {
                         self.inspector_width = width;
                         self.persist_inspector_settings();
@@ -9014,31 +9032,41 @@ fn demo_project() -> Project {
     let site = cadence_core::model::ActivityId::new(1);
     let foundation = cadence_core::model::ActivityId::new(2);
     let frame = cadence_core::model::ActivityId::new(3);
-    project
-        .activities
-        .push(cadence_core::model::Activity::new(site, "Site preparation", 3));
-    project
-        .activities
-        .push(cadence_core::model::Activity::new(foundation, "Foundation", 5));
-    project
-        .activities
-        .push(cadence_core::model::Activity::new(frame, "Frame erection", 4));
-    let relationship_id = project.next_relationship_id();
-    project.relationships.push(cadence_core::model::Relationship::new(
-        relationship_id,
+    project.activities.push(cadence_core::model::Activity::new(
         site,
+        "Site preparation",
+        3,
+    ));
+    project.activities.push(cadence_core::model::Activity::new(
         foundation,
-        cadence_core::model::LinkType::Fs,
-        0,
+        "Foundation",
+        5,
+    ));
+    project.activities.push(cadence_core::model::Activity::new(
+        frame,
+        "Frame erection",
+        4,
     ));
     let relationship_id = project.next_relationship_id();
-    project.relationships.push(cadence_core::model::Relationship::new(
-        relationship_id,
-        foundation,
-        frame,
-        cadence_core::model::LinkType::Fs,
-        0,
-    ));
+    project
+        .relationships
+        .push(cadence_core::model::Relationship::new(
+            relationship_id,
+            site,
+            foundation,
+            cadence_core::model::LinkType::Fs,
+            0,
+        ));
+    let relationship_id = project.next_relationship_id();
+    project
+        .relationships
+        .push(cadence_core::model::Relationship::new(
+            relationship_id,
+            foundation,
+            frame,
+            cadence_core::model::LinkType::Fs,
+            0,
+        ));
     project
 }
 
