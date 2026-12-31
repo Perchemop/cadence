@@ -4289,12 +4289,13 @@ impl CadenceApp {
                         }
                         self.inspector_auto_collapsed = false;
                     };
+                    let mut inspector_expanded = self.inspector_expanded;
                     let panel = egui::Panel::right("inspector")
                         .default_size(self.inspector_width)
                         .min_size(INSPECTOR_MIN_WIDTH)
                         .max_size(INSPECTOR_MAX_WIDTH)
                         .resizable(true)
-                        .show_collapsible(ui, &mut self.inspector_expanded, |ui| {
+                        .show_collapsible(ui, &mut inspector_expanded, |ui| {
                             egui::ScrollArea::vertical()
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
@@ -4880,6 +4881,12 @@ impl CadenceApp {
                         });
                     panel
                 };
+                // Write back the collapse toggle: show_collapsible mutated the
+                // hoisted local, not the field, to avoid an E0500 double
+                // borrow of `self` inside the panel closure.
+                if self.inspector_expanded != inspector_expanded {
+                    self.inspector_expanded = inspector_expanded;
+                }
                 // F-04: remember the panel size the resize handle settled on,
                 // so the user's chosen width survives a restart. `None` while
                 // the panel is fully collapsed (no drag happened).
@@ -5105,7 +5112,6 @@ impl CadenceApp {
                             .map(|(_, _, w)| *w)
                             .sum();
                         let available = ui.available_width();
-                        let flexible_budget = (available - fixed_sum - spacing * (current_defs.len() as f32 - 1.0)).max(0.0);
                         // Total width = fixed columns + Activity min width + spacing between them
                         let total_column_width = fixed_sum + ACTIVITY_MIN_WIDTH + spacing * (current_defs.len() as f32 - 1.0);
                         let need_scroll = total_column_width > available && current_defs.len() > 1; // Only scroll if more than just Activity column
