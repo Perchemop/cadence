@@ -36,3 +36,8 @@ jiff = { version = "1", default-features = false, features = ["std"] }
 # adds no new resolutions.
 egui_kittest = { version = "0.38.0", features = ["wgpu", "eframe"] }
 image = { version = "0.25", features = ["png"] }
+
+[features]
+# Exposes cached state (schedule) for integration tests in tests/ to assert
+# fixture invariants without making internals public in release builds.
+test-support = []

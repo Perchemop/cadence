@@ -133,6 +133,10 @@ fn build_app() -> CadenceApp {
 /// post-install frame so queries see the themed shell.
 fn build_harness(app: &mut CadenceApp, variant: ThemeVariant) -> egui_kittest::Harness<'_> {
     let mut harness = egui_kittest::Harness::builder()
+        // egui paints a fire emoji in its debug duplicate-id warning; the
+        // harness would panic on the missing glyph instead of surfacing the
+        // warning text, so allow tofu for these headless tests.
+        .allow_missing_glyphs()
         .with_size(egui::Vec2::new(1024.0, 768.0))
         // Generous headroom past the bootstrap frames; `run` stops as soon as
         // no *immediate* repaint is requested, which the fixture shell never

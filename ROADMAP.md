@@ -11,23 +11,17 @@ where CI cannot see it).
 
 ### Current slice
 
-**v0.35.0 — gate 4 resource curves and over-allocation.** Closes the
-resources half of gate 4 (resources and earned value); with the EVM half
-(v0.32.0) the gate is fully closed. Slice opening 2026-12-27:
-[`crates/core/tests/known_resources.rs`](crates/core/tests/known_resources.rs)
-reconciles a two-resource four-activity FS chain — one seeded overload day
-with the measured units and capacity asserted on the `AUDIT-OVERLOAD`
-finding, one exactly-at-capacity day that must pass — against hand
-computation, with the daily units reconciled against the assignment model
-and the daily cost bill reconciled against the D25 rate-table arithmetic;
-the curve lands in the Markdown report and the capacity check joins the
-audit with a configurable tolerance (`AuditConfig`, `CheckId::ResourceOverload`).
-Gate bookkeeping: `docs/next-steps.md` gate 4 fully closed, `docs/gaps.md`
-resources/earned-value row updated, `docs/scheduling-method.md` gains a
-"Resource capacity" note naming the worked example. Spec:
-[`docs/specs/v0.35.0-resource-curves.spec.md`](docs/specs/v0.35.0-resource-curves.spec.md).
-Note: v0.34.0 (stated performance budget with measurements, gate 7) shipped
-previously; see CHANGELOG.
+**v0.37.0 — layout budget.** ✅ F-01/F-05 merged (PR #305), F-02/F-03/F-04/F-24 in flight.
+F-01 column budget shedding with minimum column widths. F-02 Gantt overhaul:
+origin pad, measured labels, single timescale. F-03 full-screen empty-state card
+with onboarding CTA. F-04 collapsible, resizable inspector with remembered state.
+F-24 design-QA gate for layout invariants. Slice opening 2026-12-29:
+[`crates/ui-egui/tests/design_qa_gate.rs`](crates/ui-egui/tests/design_qa_gate.rs)
+asserts layout invariants (labels inside window, empty-state CTA visible).
+Gate bookkeeping: F-01/F-05 layout budget closed, F-02/Gantt/F-03/empty-state/F-24
+in this PR. Spec:
+[`docs/specs/v0.37.0-layout-budget.spec.md`](docs/specs/v0.37.0-layout-budget.spec.md).
+Note: v0.35.0 (resource curves and EVM) shipped previously; see CHANGELOG.
 
 **v0.34.0 — stated performance budget with measurements (gate 7).** ✅
 Budgets stated 2026-12-26 — `docs/performance-budget.md` states every budget
