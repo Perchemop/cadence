@@ -331,7 +331,7 @@ fn realistic_fixture_renders_at_all_evidence_sizes() {
 fn empty_and_error_states_render_at_all_evidence_sizes() {
     for (width, height) in GATE_SIZES {
         let mut empty = app_for(empty_project());
-        let mut harness = harness_for(&mut empty, ThemeVariant::Light, width, height);
+        let harness = harness_for(&mut empty, ThemeVariant::Light, width, height);
         assert!(
             harness
                 .get_all_by_label_contains("Create first activity")
@@ -345,7 +345,7 @@ fn empty_and_error_states_render_at_all_evidence_sizes() {
             error.schedule.is_err(),
             "error fixture must fail to schedule"
         );
-        let mut harness = harness_for(&mut error, ThemeVariant::Light, width, height);
+        let harness = harness_for(&mut error, ThemeVariant::Light, width, height);
         let buttons = harness.get_all_by_role(Role::Button).count();
         assert!(
             buttons > 3,
