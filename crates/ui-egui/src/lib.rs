@@ -4861,8 +4861,8 @@ impl CadenceApp {
                                 }
                             });
                     });
-                    Some(panel)
-                }
+                    panel
+                };
                 // F-04: remember the panel size the resize handle settled on,
                 // so the user's chosen width survives a restart. `None` while
                 // the panel is fully collapsed (no drag happened).
