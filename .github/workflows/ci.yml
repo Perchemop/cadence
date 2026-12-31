@@ -137,7 +137,7 @@ jobs:
           WGPU_BACKEND: gl
         run: |
           set -o pipefail
-          cargo test -p cadence-ui-egui --test design_qa_gate 2>&1 | tee /tmp/design_qa_gate.log
+          cargo test -p cadence-ui-egui --test design_qa_gate --features test-support 2>&1 | tee /tmp/design_qa_gate.log
 
       - name: Upload rendered evidence
         if: always()
