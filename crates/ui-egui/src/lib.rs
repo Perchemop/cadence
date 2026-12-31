@@ -565,6 +565,11 @@ pub struct CadenceApp {
     project_path: Option<PathBuf>,
     /// Recently opened project files (most recent first, max 10).
     recent_files: Vec<PathBuf>,
+    /// Cached schedule result; exposed to integration tests for asserting
+    /// fixture invariants (F-24 design QA gate).
+    #[cfg(any(test, feature = "test-support"))]
+    pub schedule: Result<Schedule, String>,
+    #[cfg(not(any(test, feature = "test-support")))]
     schedule: Result<Schedule, String>,
     /// Theme variant: Light, Dark, or HighContrast.
     variant: ThemeVariant,
